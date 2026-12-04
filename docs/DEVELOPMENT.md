@@ -8,6 +8,7 @@
 | `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document; `replace` makes it an exact copy, used when turning Google sync off), `copyAll` (used when turning Google sync on) and `KNOWN`, every field of the Google Tasks API. No UI, no I/O of its own: the backend and the file access come in as objects. |
 | `tests/sync.test.cjs` | Sync scenarios, offline (in-memory Google) or live (real Google Tasks) |
 | `tests/ui.test.cjs` | The page in the browser preview (mock Google) under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, the due-date window, export/restore (with gzip), the background check and Sync dot, a failed sync keeping its error, the unknown-field warning, About, turning Google sync off and on, the sample tasks and Start using Tasker, the welcome screen, and sign-in in the preview |
+| `tests/platform.test.cjs` | Windows and Linux: the preview with `?platform=win32` / `linux` (menu button, Ctrl, wording, tray icon, Ctrl+N), and finding and starting `gws` against a fake desktop API |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
 | `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user |
 | `docs/GUIDE.md` | The illustrated user guide |
@@ -22,7 +23,7 @@ Node 26 (`.nvmrc`, `engines` in `package.json`):
 
 ```sh
 npm ci
-npm test            # offline sync scenarios + UI test; this is what CI runs
+npm test            # offline sync scenarios, UI test, platform test; this is what CI runs
 npm run test:live   # the same sync scenarios against the real Google Tasks API
 ```
 

@@ -6,7 +6,8 @@
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](https://github.com/klaushofrichter/tasker/blob/main/.github/dependabot.yml)
 <!-- No version numbers in this README: the release badge and the releases page carry them. -->
 
-A Mac app for your tasks, with its own window and a menu-bar list of what is due. Tasker is a
+A Mac app for your tasks, with its own window and a menu-bar list of what is due; it also runs on
+Windows and Linux (new, see [Windows and Linux](#windows-and-linux)). Tasker is a
 [Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app.
 
 ## Try it first
@@ -144,10 +145,25 @@ doesn't know, a warning names it.
 
 ## Requirements
 
-- macOS with the [Claude desktop app](https://claude.ai/download), signed in.
+- macOS, Windows or Linux with the [Claude desktop app](https://claude.ai/download), signed in.
+  Windows and Linux are new and not yet tried on a real machine; see [Windows and Linux](#windows-and-linux).
 - For Google sync only: the `gws` command-line tool, signed in to the Google account that holds
   your tasks through a Google Cloud project of your own. **[docs/SETUP.md](docs/SETUP.md)** walks
   through it.
+
+### Windows and Linux
+
+The same artifact installs as a Windows or Linux app; nothing to build separately. Differences:
+
+- There is no app menu bar: the **≡** button in the toolbar opens the same menu (About, New Task,
+  Refresh, Sync, Settings, Sign in, sample tasks, Export, Restore, the filters, Load and Help).
+  Shortcuts use **Ctrl** instead of ⌘ (Ctrl+N, Ctrl+R, Ctrl+S, Ctrl+L, Ctrl+1…9, Ctrl+,).
+- The menu-bar list is a **system tray icon** (the app's colored icon, with the number of tasks due
+  today or overdue on it); its menu is the same.
+- Files are in the same place under your home folder (`~/.config/tasker`, on Windows
+  `C:\Users\<you>\.config\tasker`).
+- `gws` is installed differently: see [docs/SETUP.md](docs/SETUP.md#windows-and-linux). Windows
+  needs an x86-64 PC (Google publishes no `gws` for Windows on Arm).
 
 ## Install
 

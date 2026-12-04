@@ -4,6 +4,10 @@ A tour of the app. The screenshots show a made-up account (`alex.rivera@example.
 sample tasks; they come from the browser preview and are regenerated with `npm run screenshots`
 (see [DEVELOPMENT.md](https://github.com/klaushofrichter/tasker/blob/main/docs/DEVELOPMENT.md#screenshots-and-the-mock-user)).
 
+The guide describes the Mac. On **Windows and Linux** the **File**, **View** and **Help** menus are
+in the **≡** button in the toolbar, shortcuts use **Ctrl** instead of ⌘, and the menu-bar list is a
+tray icon.
+
 ## First start and sample tasks
 
 ![Welcome screen](images/welcome.png)
@@ -171,7 +175,8 @@ tasks are due today or overdue.
 ![Tasker's menu in the menu bar](images/menu-bar.png)
 
 *macOS draws this menu itself, so the picture is an illustration made from the same items, icon
-and count that Tasker gives macOS.*
+and count that Tasker gives macOS.* On Windows and Linux it is a tray icon: the app's colored icon
+with the count on it, and the same menu.
 
 Tasker's menu-bar item lists the ten nearest tasks with a due date, overdue first. Choose one to
 open it in the main window. It also has **New task…**, **Open Tasker**, **Refresh** and, when there

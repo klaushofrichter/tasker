@@ -18,8 +18,9 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,Ubuntu,Cantarell,"Helvetica Neue",Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
+.notmac .tbar{padding-left:14px;app-region:no-drag;-webkit-app-region:no-drag}
 .tbar{app-region:drag;-webkit-app-region:drag;display:flex;align-items:center;justify-content:space-between;gap:10px;height:36px;padding:0 14px 0 84px;background:var(--bar);flex:none;user-select:none}
 .tbar h1{font-size:13px;font-weight:700;margin:0;letter-spacing:-.01em}
 header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line);flex:none}
@@ -275,7 +276,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 <div id="ssheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="sTitle">
   <form class="sh" id="sform">
     <h4 id="sTitle">Tasker Settings</h4>
-    <label class="chk"><input type="checkbox" id="sSync"><span>Sync with Google Tasks<small>Your tasks are also in Google Tasks, so you can see and change them in Gmail, Calendar, the Google Tasks apps and anything else that uses Google Tasks. Off: tasks are kept only on this Mac (~/.config/tasker/tasks.json) and no Google sign-in is needed.</small></span></label>
+    <label class="chk"><input type="checkbox" id="sSync"><span>Sync with Google Tasks<small>Your tasks are also in Google Tasks, so you can see and change them in Gmail, Calendar, the Google Tasks apps and anything else that uses Google Tasks. Off: tasks are kept only on <span class="here">this Mac</span> (~/.config/tasker/tasks.json) and no Google sign-in is needed.</small></span></label>
     <div class="acctrow"><small id="sAcct"></small><button type="button" class="btn" id="sSignIn">Sign in to Google…</button></div>
     <label class="fld"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label class="fld"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
@@ -385,7 +386,13 @@ let FILTERS = DEFAULT_FILTERS();
 try { S.filter = localStorage.getItem('tasker.filter') || 'default'; } catch {}
 
 const GITHUB = 'https://github.com/klaushofrichter/tasker';
-let desktop = null, GWS = null, ENV = [], DIR = null, ROOT = null;   // ROOT: ~/.config/tasker; DIR: ROOT, or ROOT/sample while trying sample tasks
+let desktop = null, GWS = null, ENV = [], DIR = null, ROOT = null;
+/* The system Tasker runs on: 'darwin' (macOS), 'win32' or 'linux'. The browser preview looks like
+   the Mac app unless ?platform= says otherwise (for tests and screenshots). */
+let PLATFORM = new URLSearchParams(location.search).get('platform') || 'darwin';
+const isMac = () => PLATFORM === 'darwin';
+const here = () => isMac() ? 'this Mac' : PLATFORM === 'win32' ? 'this PC' : 'this computer';   // where local files live
+const keyName = k => (isMac() ? '⌘' : 'Ctrl+') + k;   // ROOT: ~/.config/tasker; DIR: ROOT, or ROOT/sample while trying sample tasks
 const lsKey = name => 'tasker.' + (S.trying ? 'sample.' : '') + name;   // the same split in browser storage
 
 /* Files in ~/.config/tasker when installed; this browser's storage otherwise. */
@@ -442,10 +449,20 @@ const nPending = () => Object.keys(S.records).length;
 function recompute() { S.tasks = E.view(S.remote, S.records).filter(t => t.title || t.notes); }
 
 /* ---------- gws bridge ---------- */
+/* Starts gws with Tasker's profile settings (env: ['NAME=value', …]). On macOS and Linux through
+   /usr/bin/env, which adds them to the app's own environment. Windows has no env command, so there
+   gws gets the full environment (read once with `set`) plus Tasker's settings. */
+let WIN_ENV = null;
+function gwsSpawn(args, env = ENV) {
+  if (PLATFORM !== 'win32') return desktop.childProcess.spawn('/usr/bin/env', [...env, GWS, ...args]);
+  const extra = Object.fromEntries(env.map(e => [e.slice(0, e.indexOf('=')), e.slice(e.indexOf('=') + 1)]));
+  return desktop.childProcess.spawn(GWS, args, { env: { ...WIN_ENV, ...extra } });
+}
+const parseSet = out => Object.fromEntries(out.split(/\r?\n/).map(l => l.match(/^([^=\s][^=]*)=(.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
 function run(args) {
   return new Promise((resolve, reject) => {
     let out = '', err = '', done = false;
-    const p = desktop.childProcess.spawn('/usr/bin/env', [...ENV, GWS, ...args]);
+    const p = gwsSpawn(args);
     p.stdout.on('data', c => out += c);
     p.stderr.on('data', c => err += c);
     p.on('error', e => { if (!done) { done = true; reject(e); } });
@@ -500,16 +517,48 @@ const googleApi = () => S.sample ? sapi : gapi;
 const isLocal = () => SET.backend === 'local';
 const api = () => isLocal() ? localStore() : googleApi();
 
+/* Where gws is: the usual install folders first (an app doesn't get the PATH of your shell), then
+   the shell's own lookup. npm installs a script that needs Node; Tasker runs the gws program the
+   npm package downloaded next to it instead (bin/gws, on Windows bin\gws.exe). */
+const NPM_GWS = '/node_modules/@googleworkspace/cli/bin/gws';
+const GWS_INSTALL = {
+  darwin: 'Install it with: brew install googleworkspace-cli',
+  linux: 'Install it with npm install -g @googleworkspace/cli, or with Homebrew, or put the gws program from github.com/googleworkspace/cli/releases in ~/.local/bin',
+  win32: 'Install it with npm install -g @googleworkspace/cli, or put gws.exe from github.com/googleworkspace/cli/releases in a folder on your PATH',
+};
 async function findGws() {
-  for (const p of ['/opt/homebrew/bin/gws', '/usr/local/bin/gws']) if (await desktop.fs.exists(p).catch(() => false)) return p;
-  const r = await desktop.childProcess.exec('/bin/zsh -lc "command -v gws"').catch(() => null);
-  const p = r?.stdout?.trim();
-  if (p) return p;
-  throw new Error('The gws command was not found. Install it with: brew install googleworkspace-cli');
+  const home = await desktop.os.homedir(), exists = p => desktop.fs.exists(p).catch(() => false);
+  const out = async cmd => (await desktop.childProcess.exec(cmd).catch(() => null))?.stdout || '';
+  if (PLATFORM === 'win32') {
+    const npm = `${home}/AppData/Roaming/npm`;
+    for (const p of [npm + NPM_GWS + '.exe', `${home}/.cargo/bin/gws.exe`]) if (await exists(p)) return p;
+    for (const p of (await out('where gws')).split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
+      if (/\.exe$/i.test(p)) return p;
+      const exe = p.replace(/[\\/][^\\/]+$/, '') + NPM_GWS + '.exe';   // gws.cmd from npm: its program
+      if (await exists(exe)) return exe;
+    }
+  } else {
+    const dirs = PLATFORM === 'linux'
+      ? [`${home}/.local/bin`, `${home}/.cargo/bin`, '/home/linuxbrew/.linuxbrew/bin', `${home}/.npm-global/bin`, '/usr/local/bin', '/usr/bin']
+      : ['/opt/homebrew/bin', '/usr/local/bin', `${home}/.cargo/bin`];
+    let p = null;
+    for (const d of dirs) if (await exists(d + '/gws')) { p = d + '/gws'; break; }
+    if (!p) for (const sh of PLATFORM === 'linux' ? ['bash -lc', 'bash -ic'] : ['/bin/zsh -lc']) {
+      p = (await out(`${sh} "command -v gws"`)).split('\n').map(l => l.trim()).filter(l => l.startsWith('/')).pop();
+      if (p) break;
+    }
+    if (p) {
+      const real = await desktop.fs.realpath(p).catch(() => p);
+      if (real.endsWith('/run.js') && await exists(real.replace(/run\.js$/, 'bin/gws'))) return real.replace(/run\.js$/, 'bin/gws');
+      return p;
+    }
+  }
+  throw new Error('The gws command was not found. ' + (GWS_INSTALL[PLATFORM] || GWS_INSTALL.linux));
 }
 
 async function initGws() {
   if (S.sample || GWS) return;
+  if (PLATFORM === 'win32' && !WIN_ENV) WIN_ENV = parseSet((await desktop.childProcess.exec('set').catch(() => null))?.stdout || '');
   GWS = await findGws();
   const dir = (await desktop.os.homedir()) + '/.config/gws-tasker';
   if (await desktop.fs.exists(dir + '/credentials.enc').catch(() => false)) ENV = ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
@@ -557,9 +606,9 @@ async function checkGoogle() {
 function syncTip(np) {
   if (S.syncing) return 'Syncing with Google Tasks…';
   const why = [np && plural(np, 'change') + ' made here', S.googleAhead && 'Google Tasks has changes'].filter(Boolean);
-  if (why.length) return `Sync needed: ${why.join(', ')} (⌘S)`;
+  if (why.length) return `Sync needed: ${why.join(', ')} (${keyName('S')})`;
   if (S.checkError) return `Could not check Google Tasks: ${S.checkError}`;
-  return 'Up to date with Google Tasks' + (S.checkedAt ? `, checked ${new Date(S.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '') + ' (⌘S syncs)';
+  return 'Up to date with Google Tasks' + (S.checkedAt ? `, checked ${new Date(S.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '') + ` (${keyName('S')} syncs)`;
 }
 
 /* Refresh = import Google data, then compare with local changes.
@@ -713,8 +762,8 @@ function rowHtml(t, ck) {
 
 function render() {
   document.body.classList.toggle('first', S.firstRun && !S.needsAccess);
-  $('#acct').textContent = S.trying ? 'Sample tasks' : S.firstRun ? '' : isLocal() ? 'Tasks on this Mac' : S.account || '';
-  $('#refresh').title = isLocal() ? 'Reload tasks from this Mac (⌘R)' : 'Refresh from Google (⌘R)';
+  $('#acct').textContent = S.trying ? 'Sample tasks' : S.firstRun ? '' : isLocal() ? `Tasks on ${here()}` : S.account || '';
+  $('#refresh').title = isLocal() ? `Reload tasks from ${here()} (${keyName('R')})` : `Refresh from Google (${keyName('R')})`;
   const F = curF(); S.filter = F.id;
   $('#filters').innerHTML = FILTERS.map(f => {
     const c = filterCounts(f);
@@ -738,12 +787,12 @@ function render() {
   if (S.error) html += `<div class="note err"><span><b>Something went wrong.</b> ${esc(S.error)}</span><button class="btn" id="retry">Try again</button></div>`;
   else if (S.info) html += `<div class="note ok"><span>${esc(S.info)}</span><button class="btn" id="okInfo">OK</button></div>`;
   if (S.newFields?.length) html += `<div class="note warn"><span><b>Google Tasks sent data Tasker doesn't know yet:</b> ${esc(S.newFields.join(', '))}. Tasker leaves it as it is in Google, and exports keep it, but Tasker doesn't show or edit it. Updating Tasker may add support.</span><button class="btn" id="ackFields">OK</button></div>`;
-  if (S.offerLocal && !isLocal()) html += `<div class="note"><span><b>Can't reach Google Tasks.</b> You can keep working with tasks on this Mac only and turn Google sync on later in Settings.</span><button class="btn" id="signIn">Sign in to Google…</button><button class="btn" id="goLocal">Continue on this Mac</button></div>`;
+  if (S.offerLocal && !isLocal()) html += `<div class="note"><span><b>Can't reach Google Tasks.</b> You can keep working with tasks on ${here()} only and turn Google sync on later in Settings.</span><button class="btn" id="signIn">Sign in to Google…</button><button class="btn" id="goLocal">Continue on ${here()}</button></div>`;
   if (S.conflicts.length) html += `<div class="note warn"><span><b>${plural(S.conflicts.length, 'task')} changed in Google</b> while you had unsynced changes.</span><button class="btn pri" id="review">Review</button></div>`;
-  if (S.needsAccess) html += `<div class="note"><span><b>Allow access.</b> Tasker keeps your tasks and settings in files on this Mac and, with Google sync on, talks to Google Tasks through the gws command. Both need full access.</span><button class="btn pri" id="grant">Allow access</button></div>`;
+  if (S.needsAccess) html += `<div class="note"><span><b>Allow access.</b> Tasker keeps your tasks and settings in files on ${here()} and, with Google sync on, talks to Google Tasks through the gws command. Both need full access.</span><button class="btn pri" id="grant">Allow access</button></div>`;
   if (S.firstRun && !S.needsAccess) html += `<div class="welcome"><h2>Welcome to Tasker</h2><p>Where should your tasks live? You can change this later in Settings.</p>
     <button type="button" class="wopt pri" data-start="google"><b>Google Tasks</b><span>Synced with Google, so your tasks are also in Gmail, Calendar and the Google Tasks apps. Needs a one-time setup of the gws tool and a Google Cloud project.</span></button>
-    <button type="button" class="wopt" data-start="local"><b>Only on this Mac</b><span>No account and no setup. You can turn Google sync on later.</span></button>
+    <button type="button" class="wopt" data-start="local"><b>Only on ${here()}</b><span>No account and no setup. You can turn Google sync on later.</span></button>
     <button type="button" class="wopt" data-start="sample"><b>Try it with sample tasks</b><span>Look around with made-up tasks first. When you're done, choose where your own tasks live.</span></button></div>`;
   if (!items.length && !S.loading && !S.needsAccess && !S.firstRun) html += `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
   if (F.group === 'flat') {
@@ -958,7 +1007,7 @@ function openSheet(t) {
   const f = curF();
   $('#fList').value = t?.listId || (f.lists.length === 1 ? f.lists[0] : (lists.find(l => lname(l) === 'Current') || lists[0])?.id) || '';
   $('#fNotes').innerHTML = t?.notes ? mdToHtml(t.notes) : '';
-  $('#fMsg').textContent = isLocal() ? 'Saved on this Mac.' : 'Saved on this Mac. Sync writes it to Google.';
+  $('#fMsg').textContent = isLocal() ? `Saved on ${here()}.` : `Saved on ${here()}. Sync writes it to Google.`;
   $('#lk').classList.remove('open');
   $('#sheet').classList.add('open');
   setTimeout(() => $('#fTitle').focus(), 30);
@@ -1014,7 +1063,7 @@ function feRender() {
   $('#feWords').value = f.words || '';
   for (const g of ['Dates', 'Group']) for (const r of document.querySelectorAll(`[name=fe${g}]`)) r.checked = r.value === f[g.toLowerCase()];
   $('#feDel').disabled = FD.length < 2;
-  $('#feMsg').textContent = DIR || S.appLook ? 'Saved on this Mac in ~/.config/tasker/filters.json' : 'Saved in this browser.';
+  $('#feMsg').textContent = DIR || S.appLook ? `Saved on ${here()} in ~/.config/tasker/filters.json` : 'Saved in this browser.';
 }
 $('#feList').addEventListener('click', e => {
   const b = e.target.closest('[data-fid]'); if (b) { FSel = b.dataset.fid; return feRender(); }
@@ -1084,7 +1133,7 @@ $('#sform').addEventListener('submit', async e => {
    Off: unsynced changes are synced first; then this Mac gets an exact copy of Google Tasks (every
         field kept) and Tasker stops using Google. Google keeps its copy.
    Filters refer to lists by name across the switch, since list ids differ. */
-const backendName = (b = SET.backend) => b === 'local' ? 'this Mac' : 'Google Tasks';
+const backendName = (b = SET.backend) => b === 'local' ? here() : 'Google Tasks';
 function busy(text, onCancel) {
   $('#busyT').textContent = text || ''; $('#busy').classList.toggle('on', !!text);
   $('#busyL').hidden = true; $('#busyX').hidden = !onCancel; $('#busyX').onclick = onCancel || null;
@@ -1094,7 +1143,7 @@ async function switchBackend(to) {
   const local = localStore(), google = googleApi();
   if (to === 'google' && nPending()) {
     await saveLocal();
-    if (nPending()) { S.error = 'Some changes on this Mac could not be saved, so Google sync was not turned on.'; render(); return false; }
+    if (nPending()) { S.error = `Some changes on ${here()} could not be saved, so Google sync was not turned on.`; render(); return false; }
   }
   if (to === 'local' && nPending()) {
     const go = await ask(`Sync ${plural(nPending(), 'change')} first?`, 'Your unsynced changes are written to Google Tasks before sync is turned off.',
@@ -1107,8 +1156,8 @@ async function switchBackend(to) {
   const nLocal = to === 'google' ? (await Promise.all((await local.lists()).map(l => local.list(l.id, true)))).flat().length : 0;
   const ok = await ask(to === 'google' ? 'Turn on Google sync?' : 'Turn off Google sync?',
     to === 'google'
-      ? `Tasker connects to Google Tasks with your gws sign-in and syncs now.${nLocal ? ` The ${plural(nLocal, 'task')} on this Mac ${nLocal === 1 ? 'is' : 'are'} added to Google Tasks; tasks already there are not added twice.` : ''} If it can't reach Google, Tasker keeps working on this Mac.`
-      : 'Tasker keeps a copy of your Google tasks on this Mac and stops using Google. Google Tasks keeps its tasks, but changes made here reach it only when you turn sync on again.',
+      ? `Tasker connects to Google Tasks with your gws sign-in and syncs now.${nLocal ? ` The ${plural(nLocal, 'task')} on ${here()} ${nLocal === 1 ? 'is' : 'are'} added to Google Tasks; tasks already there are not added twice.` : ''} If it can't reach Google, Tasker keeps working on ${here()}.`
+      : `Tasker keeps a copy of your Google tasks on ${here()} and stops using Google. Google Tasks keeps its tasks, but changes made here reach it only when you turn sync on again.`,
     [{ label: 'Cancel', value: false }, { label: to === 'google' ? 'Turn on and sync' : 'Turn off sync', value: true, pri: true }]);
   if (!ok) return false;
   $('#ssheet').classList.remove('open');
@@ -1119,9 +1168,9 @@ async function switchBackend(to) {
       busy('Signing in to Google Tasks and syncing…');
       titled(await local.lists());
       const r = await E.copyAll(local, google);
-      msg = `Google sync is on.${r.tasks ? ` Added ${plural(r.tasks, 'task')} from this Mac to Google Tasks${r.lists ? `, with ${plural(r.lists, 'new list')}` : ''}.` : ''}`;
+      msg = `Google sync is on.${r.tasks ? ` Added ${plural(r.tasks, 'task')} from ${here()} to Google Tasks${r.lists ? `, with ${plural(r.lists, 'new list')}` : ''}.` : ''}`;
     } else {
-      busy('Copying your Google tasks to this Mac…');
+      busy(`Copying your Google tasks to ${here()}…`);
       let lists, tasks, note = '';
       try { tasks = await fetchFrom(google, true); lists = tasks.lists; tasks = tasks.tasks; }
       catch (e) {
@@ -1132,11 +1181,11 @@ async function switchBackend(to) {
       titled(lists);
       await local.replace(lists, tasks);
       if (!lists.length) await local.insertList('My Tasks');
-      msg = `Google sync is off. ${plural(tasks.length, 'task')} in ${plural(lists.length, 'list')} are now on this Mac.` + note;
+      msg = `Google sync is off. ${plural(tasks.length, 'task')} in ${plural(lists.length, 'list')} are now on ${here()}.` + note;
     }
   } catch (e) {
     busy();
-    S.error = to === 'google' ? `Google sync could not be turned on: ${e.message} Tasker continues on this Mac.` : `Google sync is still on: ${e.message}`;
+    S.error = to === 'google' ? `Google sync could not be turned on: ${e.message} Tasker continues on ${here()}.` : `Google sync is still on: ${e.message}`;
     render(); return false;
   }
   SET = { ...SET, backend: to }; S.remote = []; S.conflicts = []; S.googleAhead = false; S.offerLocal = false;
@@ -1146,7 +1195,7 @@ async function switchBackend(to) {
   if (!fine && to === 'google') {               // signed out or offline after all: back to this Mac
     const err = S.error;
     SET = { ...SET, backend: 'local' }; await saveSettings(); S.error = null; await refresh('manual');
-    S.error = `Google sync could not be turned on: ${err} Tasker continues on this Mac.`; render(); return false;
+    S.error = `Google sync could not be turned on: ${err} Tasker continues on ${here()}.`; render(); return false;
   }
   S.info = msg; render(); if (desktop?.Menu) appMenu();
   return true;
@@ -1157,7 +1206,7 @@ async function continueLocally() {
   await saveSettings();
   if (!(await localStore().lists()).length) await localStore().insertList('My Tasks');
   await refresh('manual');
-  S.info = 'Tasks are kept on this Mac. Turn on Google sync in Settings whenever you like.'; render(); if (desktop?.Menu) appMenu();
+  S.info = `Tasks are kept on ${here()}. Turn on Google sync in Settings whenever you like.`; render(); if (desktop?.Menu) appMenu();
 }
 
 /* ---------- first start, sample tasks, Google sign-in ---------- */
@@ -1207,7 +1256,7 @@ async function startUsing(choice) {
       ? 'The sample tasks are deleted and your own tasks, filters and settings come back.'
       : 'The sample tasks are deleted. Where should your tasks live? You can change this later in Settings.',
     before ? [{ label: 'Cancel', value: null }, { label: 'Back to my tasks', value: 'back', pri: true }]
-      : [{ label: 'Cancel', value: null }, { label: 'Only on this Mac', value: 'local' }, { label: 'Google Tasks', value: 'google', pri: true }]);
+      : [{ label: 'Cancel', value: null }, { label: `Only on ${here()}`, value: 'local' }, { label: 'Google Tasks', value: 'google', pri: true }]);
   if (!choice) return;
   await clearSample();
   S.trying = false; if (ROOT) DIR = ROOT;
@@ -1224,11 +1273,11 @@ async function signIn() {
   const help = why => ask('Set up Google sync', `${why} The setup guide walks through it once (about 15 minutes); then choose Sign in to Google again.`,
     [{ label: 'Close', value: false }, { label: 'Open the setup guide', href: SETUP_URL, pri: true }]);
   if (S.sample) { S.info = 'The preview has no Google sign-in. Install Tasker as an app to use Google Tasks.'; return render(); }
-  try { GWS ||= await findGws(); } catch (e) { return help(e.message + '.'); }
+  try { await initGws(); } catch (e) { return help(e.message + '.'); }   // finds gws (and on Windows reads the environment)
   const dir = (await desktop.os.homedir()) + '/.config/gws-tasker';
   if (!(await desktop.fs.exists(dir + '/client_secret.json').catch(() => false))) return help('Google sync needs a Google Cloud project of your own, which gws uses to sign in.');
   const env = ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
-  const p = desktop.childProcess.spawn('/usr/bin/env', [...env, GWS, 'auth', 'login', '--scopes', 'https://www.googleapis.com/auth/tasks']);
+  const p = gwsSpawn(['auth', 'login', '--scopes', 'https://www.googleapis.com/auth/tasks'], env);
   let out = '', cancelled = false;
   busy('Finish signing in to Google in your browser…', () => { cancelled = true; p.kill().catch(() => {}); });
   const seen = c => { out += c; const u = out.match(/https:\/\/accounts\.google\.com\/\S+/); if (u) { $('#busyL').href = u[0]; $('#busyL').hidden = false; } };
@@ -1250,7 +1299,7 @@ const version = () => document.querySelector('meta[name=tasker-version]')?.conte
 function openAbout() {
   const v = version();
   $('#abBody').innerHTML = `<p><b style="font-size:17px">Tasker</b><br>Version ${esc(v)}</p>
-    <p>Your tasks on the Mac, ${S.trying ? 'showing sample tasks right now' : isLocal() ? 'kept on this Mac only' : `synced with Google Tasks${S.account ? ' (' + esc(S.account) + ')' : ''}`}.</p>
+    <p>Your tasks on ${here()}, ${S.trying ? 'showing sample tasks right now' : isLocal() ? `kept on ${here()} only` : `synced with Google Tasks${S.account ? ' (' + esc(S.account) + ')' : ''}`}.</p>
     <p class="ablinks"><a href="${GITHUB}/blob/main/docs/GUIDE.md" target="_blank" rel="noopener">User guide</a>
       · <a href="${v === 'dev' ? GITHUB + '/releases' : `${GITHUB}/releases/tag/v${esc(v)}`}" target="_blank" rel="noopener">${v === 'dev' ? 'Releases' : 'What’s new in this version'}</a>
       · MIT License</p>`;
@@ -1290,8 +1339,20 @@ $('#split').addEventListener('keydown', e => {
 
 /* The Settings gear shows in the toolbar only while the window fills the screen
    (maximized or full screen); otherwise Settings is in the File menu. */
+const MENU_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+/* Windows and Linux: Ctrl instead of ⌘, "this PC" / "this computer", no room for the Mac's window
+   buttons, and the toolbar button becomes the app menu. */
+function platformLook() {
+  document.body.classList.toggle('notmac', !isMac());
+  for (const el of document.querySelectorAll('[title*="⌘"]')) el.title = el.title.replace(/⌘/g, isMac() ? '⌘' : 'Ctrl+');
+  for (const el of document.querySelectorAll('.here')) el.textContent = here();
+  if (!isMac()) {
+    const b = $('#settingsBtn'); b.hidden = false; b.title = 'Menu'; b.setAttribute('aria-label', 'Menu'); b.innerHTML = MENU_ICON;
+  }
+}
+/* On the Mac the Settings button shows only in full screen, where the menu bar hides. */
 function updateGear() {
-  if (!desktop?.fs) return;
+  if (!desktop?.fs || !isMac()) return;
   const sw = screen.availWidth || screen.width, sh = screen.availHeight || screen.height;
   const full = window.outerWidth >= sw - 16 && window.outerHeight >= sh - 40;
   $('#settingsBtn').hidden = !full;
@@ -1398,12 +1459,12 @@ async function previewRestore(text, name, error) {
     catch (e) { tasksPart = `<p style="margin:8px 0 0;color:var(--acc-ink)">${backendName()} could not be read, so tasks cannot be restored now: ${esc(e.message)}</p>`; }
     const p = RS.plan;
     if (p) tasksPart = `<label><input type="checkbox" id="rsTasks" ${p.tasks.length ? 'checked' : 'disabled'}><span>${p.tasks.length
-      ? `Put back ${plural(p.tasks.length, 'open task')} missing from ${isLocal() ? 'this Mac' : 'Google'}<small>${isLocal() ? 'Added straight away.' : 'Added here as new tasks; Sync writes them to Google.'}${p.createLists.length ? ` Creates ${plural(p.createLists.length, 'missing list')} ${isLocal() ? 'on this Mac' : 'in Google'} now: ${esc(p.createLists.map(l => l.title).join(', '))}.` : ''} Subtasks come back as ordinary tasks.</small>`
+      ? `Put back ${plural(p.tasks.length, 'open task')} missing from ${isLocal() ? here() : 'Google'}<small>${isLocal() ? 'Added straight away.' : 'Added here as new tasks; Sync writes them to Google.'}${p.createLists.length ? ` Creates ${plural(p.createLists.length, 'missing list')} ${isLocal() ? `on ${here()}` : 'in Google'} now: ${esc(p.createLists.map(l => l.title).join(', '))}.` : ''} Subtasks come back as ordinary tasks.</small>`
       : `No tasks to put back<small>Every open task in this export is still in ${isLocal() ? 'Tasker' : 'Google Tasks'}.</small>`}</span></label>`;
   }
   $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><ul>
     <li>Exported ${esc(new Date(RS.exportedAt).toLocaleString())}${RS.account ? ' from ' + esc(RS.account) : ''}</li>
-    ${g ? `<li>${g.source === 'local' ? 'Tasks on this Mac' : 'Google Tasks'}: ${plural(g.lists.length, 'list')}, ${plural(g.tasks.length, 'task')} (${g.tasks.filter(t => t.status !== 'completed').length} open)</li>` : '<li>No Google Tasks data (an export of local data only)</li>'}
+    ${g ? `<li>${g.source === 'local' ? `Tasks on ${here()}` : 'Google Tasks'}: ${plural(g.lists.length, 'list')}, ${plural(g.tasks.length, 'task')} (${g.tasks.filter(t => t.status !== 'completed').length} open)</li>` : '<li>No Google Tasks data (an export of local data only)</li>'}
     <li>${plural(RS.filters.length, 'filter')}: ${esc(RS.filters.map(f => f.name).join(', '))}</li>
     <li>${plural(n, 'unsynced change')}</li></ul>
     <label><input type="checkbox" id="rsLocal" checked><span>Restore filters, settings and unsynced changes${cur ? `<small style="color:var(--acc-ink)">Replaces your ${plural(cur, 'unsynced change')} here.</small>` : ''}</span></label>
@@ -1455,7 +1516,10 @@ $('#rsGo').onclick = async () => {
 
 /* ---------- events ---------- */
 $('#editF').onclick = () => openFE();
-$('#settingsBtn').onclick = () => openSettings();
+$('#settingsBtn').onclick = () => {
+  if (isMac() || !desktop?.Menu) return openSettings();
+  desktop.Menu.popup(menuPopup()).catch(() => openSettings());
+};
 $('#loadBtn').onclick = () => openLoad();
 $('#syncBtn').onclick = () => sync();
 $('#discard').onclick = async () => {
@@ -1498,8 +1562,12 @@ document.addEventListener('keydown', e => {
     if (open) return open.classList.remove('open');
     if (S.sel) { S.sel = null; render(); }
   }
-  if (!desktop?.fs && (e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); openSheet(); }
-  if (!desktop?.fs && (e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); sync(); }
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (desktop?.fs && isMac())) return;   // on the Mac the menu bar has them
+  const k = e.key.toLowerCase(), app = !!desktop?.fs;   // the browser preview keeps the browser's own reload and tab keys
+  const act = k === 'n' ? () => openSheet() : k === 's' ? () => sync()
+    : !app ? null : k === 'r' ? () => refresh('manual') : k === 'l' ? () => openLoad() : k === ',' ? () => openSettings()
+    : /^[1-9]$/.test(k) && FILTERS[+k - 1] ? () => setFilter(FILTERS[+k - 1].id) : null;
+  if (act && !$('.modal.open, #asheet.open, #csheet.open')) { e.preventDefault(); act(); }
 });
 window.addEventListener('focus', () => { if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) > 60e3) checkGoogle(); });
 setInterval(() => { if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) >= SET.autoRefresh * 60e3) checkGoogle(); }, 30e3);
@@ -1512,10 +1580,10 @@ window.addEventListener('beforeunload', e => {
   e.preventDefault(); e.returnValue = '';
   desktop.window.show().catch(() => {});
   const n = nPending();
-  ask('Quit with unsynced changes?', `${n} change${n === 1 ? ' is' : 's are'} not in Google Tasks yet. ${n === 1 ? 'It stays' : 'They stay'} saved on this Mac and will be here next time you open Tasker.`,
+  ask('Quit with unsynced changes?', `${n} change${n === 1 ? ' is' : 's are'} not in Google Tasks yet. ${n === 1 ? 'It stays' : 'They stay'} saved on ${here()} and will be here next time you open Tasker.`,
     [{ label: 'Cancel', value: 'cancel' }, { label: 'Quit anyway', value: 'quit' }, { label: 'Sync now', value: 'sync', pri: true }]).then(v => {
     if (v === 'sync') sync();
-    if (v === 'quit') { allowQuit = true; S.info = 'Press ⌘Q again to quit.'; render(); }
+    if (v === 'quit') { allowQuit = true; S.info = isMac() ? 'Press ⌘Q again to quit.' : 'Close Tasker again to quit.'; render(); }
   });
 });
 
@@ -1539,6 +1607,24 @@ function drawTray() {
   g.beginPath(); g.moveTo(11, 18.5); g.lineTo(16, 23.5); g.lineTo(25, 13); g.stroke();
   return c.toDataURL('image/png');
 }
+/* Windows and Linux: the app's colored icon (a black template icon would vanish on a dark taskbar),
+   with the count on it, as Windows shows no text beside a tray icon. */
+const TRAY_COLOR = {};
+function drawTrayColor(n) {
+  if (TRAY_COLOR[n]) return TRAY_COLOR[n];
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const img = new Image(); img.src = APP_ICON ||= drawIcon();
+  try { g.drawImage(img, 0, 0, 64, 64); } catch {}
+  if (!img.complete) { g.fillStyle = '#f2470f'; g.beginPath(); g.roundRect(4, 4, 56, 56, 13); g.fill(); }
+  if (n) {
+    const t = n > 99 ? '99+' : String(n), w = Math.max(34, 14 + 13 * t.length);
+    g.fillStyle = '#c8102e'; g.beginPath(); g.roundRect(64 - w, 0, w, 34, 17); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 26px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(t, 64 - w / 2, 18);
+  }
+  return TRAY_COLOR[n] = c.toDataURL('image/png');
+}
+let APP_ICON = null;
 async function showTask(key) {
   await desktop.window.show().catch(() => {});
   reveal(key);
@@ -1559,14 +1645,15 @@ function trayModel() {
     ...(np ? [{ label: `Sync ${plural(np, 'change')}`, click: async () => { await desktop.window.show().catch(() => {}); sync(); } }] : []),
   ];
   const due = dueNow();
+  if (!isMac()) return { icon: drawTrayColor(due), iconIsTemplate: false, title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu };
   return { icon: TRAY_ICON ||= drawTray(), title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu };
 }
 async function updateTray() {
   if (!desktop?.tray || !trayOk) return;
   desktop.tray.set(trayModel()).catch(() => {});
 }
-function appMenu() {
-  desktop.Menu.setApplicationMenu([
+function menuTemplate() {
+  return [
     { label: 'File', submenu: [
       { label: 'About Tasker', click: () => openAbout() },
       { type: 'separator' },
@@ -1585,8 +1672,17 @@ function appMenu() {
     { label: 'Help', submenu: [
       { label: 'About Tasker', click: () => openAbout() },
       { label: 'Tasker on GitHub', href: GITHUB, click: () => {} },
-      { label: 'Setting up Google sync', href: 'https://github.com/klaushofrichter/tasker/blob/main/docs/SETUP.md', click: () => {} } ] },
-  ]).catch(() => {});
+      { label: 'Setting up Google sync', href: SETUP_URL, click: () => {} } ] },
+  ];
+}
+/* macOS: the menu bar. Windows and Linux have none for the app, so the toolbar's menu button opens
+   the same items. */
+function appMenu() {
+  if (isMac()) desktop.Menu.setApplicationMenu(menuTemplate()).catch(() => {});
+}
+function menuPopup() {
+  const [file, , view, help] = menuTemplate();
+  return [...file.submenu, { type: 'separator' }, view, help];
 }
 
 const REAL_FILES = ['settings.json', 'state.json', 'filters.json', 'google-cache.json', 'tasks.json'];
@@ -1675,13 +1771,14 @@ async function sample() {
   /* ?look=app shows the preview as the installed app looks (for screenshots): no sample banner,
      no preview-only Settings button, the app's footer wording. */
   S.appLook = new URLSearchParams(location.search).get('look') === 'app';
-  $('#settingsBtn').hidden = S.appLook;   // a browser has no app menu, so the preview keeps a Settings button
+  $('#settingsBtn').hidden = S.appLook && isMac();   // a browser has no app menu, so the preview keeps a Settings button
+  platformLook();
   S.sample = true;
   S.firstRun = S.appLook && new URLSearchParams(location.search).has('welcome');   // screenshot of the welcome screen
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, platform: { findGws, gwsSpawn, parseSet, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();
@@ -1692,7 +1789,9 @@ render();
 (async () => {
   desktop = await window.claude?.use?.('desktop').catch(() => null);
   if (!desktop?.fs) return sample();
-  desktop.app.dock.setIcon(drawIcon()).catch(() => {});
+  desktop.app.dock.setIcon(APP_ICON ||= drawIcon()).catch(() => {});
+  PLATFORM = await desktop.os.platform().catch(() => 'darwin');
+  platformLook();
   updateGear();
   desktop.window.setOptions({ titleBarStyle: 'hiddenInset', dragHeight: 36, trafficLightPosition: { x: 16, y: 11 }, width: 1100, height: 720, minWidth: 720, minHeight: 480 }).catch(() => {});
   const st = await desktop.permissions.state().catch(() => ({}));

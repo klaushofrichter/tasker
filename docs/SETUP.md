@@ -25,6 +25,8 @@ gws --version
 Use the formula `googleworkspace-cli`. Homebrew also has an unrelated formula called `gws`
 (a git workspace manager) that installs a command with the same name.
 
+On Windows or Linux, see [Windows and Linux](#windows-and-linux) below.
+
 ## 2. Create a Google Cloud project
 
 Sign in to the [Google Cloud Console](https://console.cloud.google.com/) **with the Google account
@@ -74,7 +76,8 @@ What the two variables do:
 - `GOOGLE_WORKSPACE_CLI_CONFIG_DIR` keeps this login in `~/.config/gws-tasker` instead of
   `~/.config/gws`.
 - `GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file` keeps this login's encryption key as a file in that
-  folder, so it does not replace the macOS keychain entry of your default `gws` login.
+  folder, so it does not replace the keychain entry (on Windows and Linux the system's credential store) of
+your default `gws` login.
 
 Plain `gws` commands keep using your default login.
 
@@ -113,3 +116,39 @@ rm -rf ~/.config/tasker        # Tasker's settings, filters, copies and backups
 
 Then delete the Cloud project in the Console, or revoke Tasker's access at
 [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
+
+## Windows and Linux
+
+The steps are the same; only installing `gws` and the commands differ. Signing in can be done from
+Tasker itself (**≡ → Sign in to Google…**), so a terminal is needed only for steps 1 and 3.
+
+**Install `gws`.** Any of these; Tasker looks in the usual places and then asks the shell:
+
+- With Node.js: `npm install -g @googleworkspace/cli`. Tasker runs the `gws` program the package
+  downloads, so Node does not have to be on the app's path.
+- The download from [github.com/googleworkspace/cli/releases](https://github.com/googleworkspace/cli/releases):
+  on Linux put `gws` in `~/.local/bin`; on Windows put `gws.exe` in a folder on your `PATH`.
+  Windows on Arm has no download.
+- Linux with Homebrew: `brew install googleworkspace-cli`.
+
+**Put the client file in place** (step 3). Linux, as on the Mac:
+
+```sh
+mkdir -p ~/.config/gws-tasker && chmod 700 ~/.config/gws-tasker
+mv ~/Downloads/client_secret_*.json ~/.config/gws-tasker/client_secret.json
+```
+
+Windows (PowerShell):
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.config\gws-tasker"
+Move-Item "$HOME\Downloads\client_secret_*.json" "$HOME\.config\gws-tasker\client_secret.json"
+```
+
+**Check it** (step 5) on Windows (PowerShell):
+
+```powershell
+$env:GOOGLE_WORKSPACE_CLI_CONFIG_DIR = "$HOME\.config\gws-tasker"
+$env:GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND = "file"
+gws tasks tasklists list
+```
