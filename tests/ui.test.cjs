@@ -101,7 +101,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#ldClose').click();
   // one-line previews strip formatting and bullets
   const subs = [...d.querySelectorAll('.row .s')].map(x => x.textContent);
-  check(subs.length && subs.every(t => !/\*|<u>|^- /.test(t)), 'previews show no Markdown markers');
+  check(subs.length && subs.every(t => !/\*|<u>|(^|· )[-*•] /.test(t)), 'previews show no Markdown markers');
+  const plainOf = md => { const r = [...d.querySelectorAll('.row')].find(x => x.textContent.includes(md)); return r?.querySelector('.s')?.textContent; };
+  check(plainOf('The Overstory') === 'borrow it from Sam · start before the trip', '* bullets with italics preview cleanly');
   // export / restore of local data
   const snap = T.exportData();
   check(snap.app === 'tasker' && snap.format === 1 && snap.filters.length === 2 && 'records' in snap.state, 'export contains filters, settings and changes');

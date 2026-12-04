@@ -39,10 +39,10 @@ async function open(browser, scheme) {
   }, FILTERS);
   return page;
 }
-// Footers in the preview say "saved in this browser"; show what the installed app says.
+// Footers in the preview say "saved in this browser"; show exactly what the installed app says.
 const appWording = page => page.evaluate(() => {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let n; (n = w.nextNode());) n.nodeValue = n.nodeValue.replace(/Saved in this browser\./, 'Saved on this Mac.').replace(/saved in this browser/, 'saved on this Mac').replace(/^Tasker dev\b/, 'Tasker');
+  for (let n; (n = w.nextNode());) n.nodeValue = n.nodeValue.replace(/Saved in this browser\./, 'Saved on this Mac in ~/.config/tasker/filters.json').replace(/saved in this browser/, 'saved in ~/.config/tasker/settings.json').replace(/^Tasker dev\b/, 'Tasker');
 });
 const shot = async (page, name) => { await page.waitForTimeout(450); await appWording(page); await page.screenshot({ path: path.join(out, name) }); console.log('docs/images/' + name); };
 const clickTask = (page, title) => page.locator('.row', { hasText: title }).first().click();

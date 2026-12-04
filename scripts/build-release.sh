@@ -17,7 +17,8 @@ grep -q "content=\"${VERSION}\"" "$OUT/app/index.html" || { echo "version stamp 
 cp app/engine.js "$OUT/app/"
 cp README.md LICENSE "$OUT/"
 cp docs/SETUP.md "$OUT/docs/"
-cp docs/GUIDE.md "$OUT/docs/" && cp -R docs/images "$OUT/docs/"
+cp docs/GUIDE.md "$OUT/docs/"
+cp -R docs/images "$OUT/docs/"
 echo "$VERSION" > "$OUT/VERSION"
 (cd dist && zip -qr "tasker-${VERSION}.zip" "tasker-${VERSION}")
 echo "dist/tasker-${VERSION}.zip"

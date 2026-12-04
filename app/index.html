@@ -517,11 +517,12 @@ function mdToHtml(md) {
 }
 /* One-line text for previews: links become their text, formatting markers and bullets go. */
 const plain = md => String(md || '')
+  .replace(/^\s*[-*•]\s+/gm, '')
   .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
   .replace(/\*\*([^*\n]+)\*\*/g, '$1')
   .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2')
+  .replace(/\*\*/g, '')
   .replace(/<\/?u>/g, '')
-  .replace(/^\s*[-*•]\s+/gm, '')
   .replace(/\s*\n\s*/g, ' · ');
 
 /* ---------- rendering ---------- */
@@ -536,7 +537,7 @@ function dayName(k) {
   if (diff > 1 && diff < 7) return keyDate(k).toLocaleDateString(undefined, { weekday: 'long' });
   return fmtShort(k);
 }
-const byDue = (a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || (a.position || '').localeCompare(b.position || '') || (a.title || '').localeCompare(b.title || '');
+const byDue = (a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || (a.position || '\uffff').localeCompare(b.position || '\uffff') || (a.title || '').localeCompare(b.title || '');
 const visible = () => { const f = curF(); return S.tasks.filter(t => matchF(f, t)).sort(byDue); };
 const conflictKeys = () => new Set(S.conflicts.map(c => c.key));
 
@@ -1120,7 +1121,7 @@ async function sample() {
     ['Prepare slides for the team offsite', 3, 'a', ''],
     ['Send birthday card to Grandma Rose', 5, 'a', ''],
     ['Quarterly budget check-in', 8, 'a', 'Bring the *savings* numbers.'],
-    ['Read "The Overstory"', null, 'a', ''],
+    ['Read "The Overstory"', null, 'a', '* borrow it from *Sam*\n* start before the trip'],
     ['Call the plumber about the boiler', -1, 'b', 'It clicks twice before starting.'],
     ['Repaint the front door', 4, 'b', '- sand\n- primer\n- two coats of **Hale Navy**'],
     ['Plan the vegetable garden beds', 9, 'b', ''],

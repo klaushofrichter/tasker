@@ -2,7 +2,7 @@
 
 A tour of the app. The screenshots show a made-up account (`alex.rivera@example.com`) with
 sample tasks; they come from the browser preview and are regenerated with `npm run screenshots`
-(see [DEVELOPMENT.md](DEVELOPMENT.md#screenshots-and-the-mock-user)).
+(see [DEVELOPMENT.md](https://github.com/klaushofrichter/tasker/blob/main/docs/DEVELOPMENT.md#screenshots-and-the-mock-user)).
 
 ## The main window
 
