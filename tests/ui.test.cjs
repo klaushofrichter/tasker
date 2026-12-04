@@ -97,6 +97,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#loadBtn').click(); await sleep(30);
   check(d.querySelectorAll('#ldChart .lcol').length === 31, 'days setting is capped at 30');
   $('#ldClose').click();
+  // in the app the Settings button is hidden; the [hidden] rule must beat .ib{display:grid}
+  $('#settingsBtn').hidden = true;
+  check(w.getComputedStyle($('#settingsBtn')).display === 'none', 'hidden toolbar button really is hidden');
   check(errors.length === 0, 'no script errors ' + errors.join('; '));
   process.exit();
 })().catch(e => { console.error('FATAL', e); process.exit(2); });
