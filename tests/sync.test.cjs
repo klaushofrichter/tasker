@@ -10,8 +10,9 @@ const E = require('../app/engine.js');
 const LIVE = process.env.TASKER_LIVE === '1';
 const TEST_LIST = 'Tasker Testing';
 const TEST_LIST2 = 'Tasker Testing 2';     // created for the move scenarios, deleted at the end
-let LIST = null, LIST2 = null;
-const guard = id => { if (!id || (id !== LIST && id !== LIST2)) throw new Error(`GUARD: refused call on list ${id}`); };
+const TEST_LIST3 = 'Tasker Testing New';   // created by a push in the new-list scenario, deleted right after
+let LIST = null, LIST2 = null, LIST3 = null;
+const guard = id => { if (!id || (id !== LIST && id !== LIST2 && id !== LIST3)) throw new Error(`GUARD: refused call on list ${id}`); };
 const one = out => { const i = out.indexOf('{'); return i < 0 ? null : JSON.parse(out.slice(i)); };
 
 /* ---- live backend: gws with the Tasker profile ---- */
@@ -72,7 +73,13 @@ const api = {
   async patch(listId, id, body) { guard(listId); this.calls++; return B.patch(listId, id, body); },
   async update(listId, id, body) { guard(listId); this.calls++; return B.update(listId, id, body); },
   async del(listId, id) { guard(listId); this.calls++; return B.del(listId, id); },
+  /* Only the one test list name may be created; its id then passes the guard. */
+  async insertList(title) {
+    if (title !== TEST_LIST3 || LIST3) throw new Error(`GUARD: refused to create list "${title}"`);
+    this.calls++; const l = await B.createList(title); LIST3 = l.id; return l;
+  },
 };
+async function dropList3() { if (LIST3) { const id = LIST3; LIST3 = null; await B.deleteList(id); } }
 async function remoteOf(listId, opts = {}) { guard(listId); return (await B.list(listId, !!opts.completed)).map(t => ({ ...t, listId })); }
 const remote = opts => remoteOf(LIST, opts);
 const remoteAll = async opts => [...await remoteOf(LIST, opts), ...await remoteOf(LIST2, opts)];
@@ -97,7 +104,7 @@ async function scenario(name, fn) {
   const lists = await B.lists();
   LIST = lists.find(l => l.title.trim() === TEST_LIST)?.id;
   if (!LIST) throw new Error(`No "${TEST_LIST}" list. Create it first (docs/DEVELOPMENT.md).`);
-  if (lists.some(l => l.title.trim() === TEST_LIST2)) throw new Error(`"${TEST_LIST2}" already exists, probably left by an interrupted run. Delete it in Google Tasks first.`);
+  for (const t of [TEST_LIST2, TEST_LIST3]) if (lists.some(l => l.title.trim() === t)) throw new Error(`"${t}" already exists, probably left by an interrupted run. Delete it in Google Tasks first.`);
   LIST2 = (await B.createList(TEST_LIST2)).id;
   console.log(LIVE ? `Live: Google Tasks list "${TEST_LIST}"` : 'Offline: in-memory Google Tasks');
 
@@ -106,6 +113,58 @@ async function scenario(name, fn) {
     const before = api.calls; let threw = false;
     try { await api.patch('SOME-OTHER-LIST', 'x', { title: 'nope' }); } catch (e) { threw = /GUARD/.test(e.message); }
     ok(threw && api.calls === before, 'guard did not stop the call');
+  });
+
+  await scenario('guard refuses creating any other list', async () => {
+    const before = api.calls; let threw = false;
+    try { await api.insertList('Groceries'); } catch (e) { threw = /GUARD/.test(e.message); }
+    ok(threw && api.calls === before, 'guard did not stop the list creation');
+  });
+
+  await scenario('new list with tasks made locally, synced, read back from Google', async () => {
+    try {
+      let { records, listId } = E.createList({}, TEST_LIST3);
+      const want = [
+        { title: 'First in the new list', notes: '**bold**, *italic* and [a link](https://example.com)', due: today, status: 'needsAction' },
+        { title: 'Ünïcödé ✓ "quotes" & <angle>', notes: 'line one\nline two', due: tomorrow, status: 'needsAction' },
+        { title: 'No date, no notes', notes: '', due: null, status: 'needsAction' },
+        { title: 'Already done', notes: 'finished before the first sync', due: today, status: 'completed' },
+      ];
+      for (const w of want) records = E.create(records, { ...w, listId }).records;
+      // before Sync: the list and its tasks exist only here
+      const shown = E.lists(await B.lists(), records);
+      ok(shown.some(l => l.id === listId && l.title === TEST_LIST3 && l.pending), 'pending list not shown');
+      const local = E.view([], records);
+      eq(local.length, want.length, 'local tasks');
+      ok(local.every(t => t.listId === listId && t.pending && t.isNew), 'local tasks not in the new list');
+      ok(!(await B.lists()).some(l => l.title === TEST_LIST3), 'list reached Google before push');
+      // Sync
+      const r = await E.push(records, api);
+      eq(Object.keys(r.records).length, 0, 'records left after push');
+      ok(LIST3 && r.results.find(x => x.key.startsWith('list:'))?.id === LIST3, 'list result');
+      // compare with what Google now returns
+      const gl = (await B.lists()).filter(l => l.title === TEST_LIST3);
+      eq(gl.length, 1, 'lists named ' + TEST_LIST3 + ' in Google');
+      eq(gl[0].id, LIST3, 'list id');
+      const back = (await remoteOf(LIST3, { completed: true })).map(E.fieldsOf);
+      const byTitle = a => [...a].sort((x, y) => x.title.localeCompare(y.title));
+      eq(byTitle(back), byTitle(want), 'tasks in Google');
+      const before = byTitle(local.map(t => E.fieldsOf(t)));
+      const after = byTitle(E.view((await remoteOf(LIST3, { completed: true })), {}).map(t => E.fieldsOf(t)));
+      eq(after, before, 'view after sync equals view before sync');
+    } finally { await dropList3(); }
+  });
+
+  await scenario('a task in a new list waits if the list cannot be created', async () => {
+    pushMayFail = true;
+    try {
+      let { records, listId } = E.createList({}, 'Not an allowed name');
+      records = E.create(records, { title: 'Orphan', notes: '', due: null, status: 'needsAction', listId }).records;
+      const r = await E.push(records, api);
+      eq(Object.keys(r.records).length, 2, 'list and task both kept for the next sync');
+      ok(r.results.every(x => !x.ok), 'both reported as failed');
+      ok(Object.values(r.records).find(x => x.kind === 'create').listId === listId, 'task still points at the new list');
+    } finally { pushMayFail = false; }
   });
 
   await scenario('local create is not written until push', async () => {
@@ -389,5 +448,6 @@ async function scenario(name, fn) {
 })().catch(async e => {
   console.error('FATAL', e.message);
   if (LIST2) await B.deleteList(LIST2).catch(() => console.error(`Could not delete "${TEST_LIST2}"; remove it in Google Tasks.`));
+  await dropList3().catch(() => console.error(`Could not delete "${TEST_LIST3}"; remove it in Google Tasks.`));
   process.exit(2);
 });

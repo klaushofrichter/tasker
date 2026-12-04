@@ -5,9 +5,12 @@
    api.patch(listId, id, body) -> task      (no nulls: gws rejects them)
    api.update(listId, id, body) -> task     (full replace; used to clear fields)
    api.del(listId, id) -> void
+   api.insertList(title) -> list            (only when a new list is pushed)
    A record holds one task's unsynced change:
    { key, kind: 'update'|'create', listId, id, base: fields|null, changes: {title?, notes?, due?, status?, listId?}, at }
-   `base` is the Google state the change was made against. */
+   `base` is the Google state the change was made against.
+   A new list made here is a record too, { key: 'list:<tmp>', kind: 'list', listId: 'newlist:<tmp>', changes: {title} };
+   tasks put in it carry that listId until push creates the list and swaps in Google's id. */
 (function (root) {
   const F = ['title', 'notes', 'due', 'status'];
   const keyOf = (listId, id) => listId + '|' + id;
@@ -44,6 +47,17 @@
     return { records: { ...records, [key]: { key, kind: 'create', listId: next.listId, id, base: null, changes, at: Date.now() } }, key };
   }
 
+  /* A list created locally; returns its temporary id for tasks to use. */
+  function createList(records, title) {
+    const id = tmpId(), key = 'list:' + id, listId = 'newlist:' + id;
+    return { records: { ...records, [key]: { key, kind: 'list', listId, id, base: null, changes: { title }, at: Date.now() } }, listId };
+  }
+  const isNewList = id => typeof id === 'string' && id.startsWith('newlist:');
+  /* Lists to show: Google's, plus the ones created here and not yet pushed. */
+  function lists(remoteLists, records) {
+    return [...remoteLists, ...Object.values(records).filter(r => r.kind === 'list').map(r => ({ id: r.listId, title: r.changes.title, pending: true }))];
+  }
+
   function revert(records, key) { const r = { ...records }; delete r[key]; return r; }
 
   /* Tasks to display: Google tasks with local changes applied, plus local-only ones. */
@@ -56,7 +70,7 @@
       out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, srcListId: r.listId, ...cur, base, position: r.position, parent: r.parent, webViewLink: r.webViewLink, pending: !!rec, isNew: false });
     }
     for (const rec of Object.values(records)) {
-      if (seen.has(rec.key)) continue;
+      if (seen.has(rec.key) || rec.kind === 'list') continue;
       const cur = { ...(rec.base || fieldsOf({})), ...pickF(rec.changes) };
       out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, srcListId: rec.listId, ...cur, base: rec.base, pending: true, isNew: rec.kind === 'create' });
     }
@@ -126,9 +140,21 @@
 
   /* Write every record to Google. Successful ones leave the record set. */
   async function push(records, api) {
-    const left = { ...records }, results = [];
-    for (const rec of Object.values(records)) {
+    const left = { ...records }, results = [], made = {};
+    /* New lists first: the tasks in them need Google's list id. */
+    for (const rec of Object.values(records).filter(r => r.kind === 'list')) {
       try {
+        const l = await api.insertList(rec.changes.title);
+        made[rec.listId] = l.id; delete left[rec.key];
+        results.push({ key: rec.key, ok: true, id: l.id });
+      } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); }
+    }
+    const real = id => made[id] || id;
+    for (const rec0 of Object.values(records)) {
+      if (rec0.kind === 'list') continue;
+      const rec = { ...rec0, listId: real(rec0.listId), changes: rec0.changes.listId ? { ...rec0.changes, listId: real(rec0.changes.listId) } : rec0.changes };
+      try {
+        if (isNewList(rec.listId) || isNewList(rec.changes.listId)) throw new Error('Its new list could not be created in Google');
         const target = rec.changes.listId || rec.listId;
         if (rec.kind === 'create' || target !== rec.listId) {
           const full = { ...(rec.base || {}), ...pickF(rec.changes) };
@@ -140,12 +166,12 @@
           results.push({ key: rec.key, ok: true, id: rec.id });
         }
         delete left[rec.key];
-      } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); }
+      } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); if (rec.key in left) left[rec.key] = rec; }
     }
     return { records: left, results };
   }
 
-  const api = { F, keyOf, fieldsOf, diff, edit, create, revert, view, detect, resolve, push, bodyOf };
+  const api = { F, keyOf, fieldsOf, diff, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

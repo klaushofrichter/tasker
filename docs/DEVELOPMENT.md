@@ -43,6 +43,10 @@ a task is written as a full update rather than a patch (see `writeUpdate` in `en
 - **`Tasker Testing 2`**, created by the run for the move-between-lists scenarios and deleted at the
   end. If a run is interrupted and leaves it behind, the next run refuses to start until you delete
   it.
+- **`Tasker Testing New`**, created by Sync itself in the "new list" scenario (a list and its tasks
+  made locally, pushed, then compared with what Google returns) and deleted right after. The
+  test's `insertList` refuses any other name, and a run that finds this list already there refuses
+  to start.
 
 Every API call in the tests goes through a guard that throws before `gws` runs if the call targets
 any other list. Never weaken that guard: the live tests run against a real account.
