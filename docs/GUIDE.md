@@ -4,6 +4,24 @@ A tour of the app. The screenshots show a made-up account (`alex.rivera@example.
 sample tasks; they come from the browser preview and are regenerated with `npm run screenshots`
 (see [DEVELOPMENT.md](https://github.com/klaushofrichter/tasker/blob/main/docs/DEVELOPMENT.md#screenshots-and-the-mock-user)).
 
+## First start and sample tasks
+
+![Welcome screen](images/welcome.png)
+
+The first time Tasker opens, it asks where your tasks should live:
+
+- **Google Tasks:** synced with Google. Needs the one-time [setup](SETUP.md); if Tasker can't reach
+  Google, it offers **Sign in to Google…** and **Continue on this Mac**.
+- **Only on this Mac:** no account and no setup.
+- **Try it with sample tasks:** made-up tasks in four lists (Current, Home Projects, Work,
+  Errands) with matching filters. Change, add and tick off anything. They are kept apart from your
+  own data, in `~/.config/tasker/sample/`, and Google sync stays off while you try them.
+
+A banner shows while you try sample tasks. **Start using Tasker** (in the banner or the File menu)
+deletes them, then either brings your own tasks, filters and settings back or, if you haven't used
+Tasker before, asks where your tasks should live. **File → Try Sample Tasks…** works any time; your
+own tasks wait untouched, unsynced changes included.
+
 ## The main window
 
 ![Main window](images/main.png)
@@ -81,7 +99,11 @@ away with its copy and checks Google in the background; a dot on **Sync** means 
 and its tooltip says why. With it off, tasks live only on this Mac
 (`~/.config/tasker/tasks.json`), changes are saved immediately, and no Google sign-in is needed.
 
-- **Turning sync on** uses your `gws` sign-in ([setup](SETUP.md)) and syncs before you continue.
+- **Signing in:** **File → Sign in to Google…**, or **Sign in to Google…** in Settings, runs
+  `gws auth login` for Tasker's `gws` profile and opens Google's sign-in page in your browser (a
+  link to it shows too, and **Cancel** stops waiting). It needs the Cloud project from the
+  [setup](SETUP.md); without it, Tasker offers the setup guide. Settings shows the account.
+- **Turning sync on** uses your `gws` sign-in and syncs before you continue.
   Tasks from this Mac, completed ones included, are added to Google Tasks without doubling any
   that are already there (same title and due date in a list of the same name). If Google can't be
   reached, Tasker stays on this Mac.
@@ -91,7 +113,7 @@ and its tooltip says why. With it off, tasks live only on this Mac
 - Filters keep their lists across a switch (matched by name). With no lists at all, sync off starts
   with "My Tasks".
 
-The title bar shows the Google account, or "Tasks on this Mac". **About Tasker** (File or Help
+The title bar shows the Google account, "Tasks on this Mac" or "Sample tasks". **About Tasker** (File or Help
 menu) and the Settings footer show the version.
 
 ## Export and restore
@@ -116,7 +138,7 @@ current state is backed up to `~/.config/tasker/backups/` first.
 
 | Menu | Items |
 | --- | --- |
-| File | About Tasker · New Task ⌘N · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Export… · Restore… |
+| File | About Tasker · New Task ⌘N · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Sign in to Google… · Try Sample Tasks… (**Start Using Tasker…** while you try them) · Export… · Restore… |
 | Edit | The usual editing commands |
 | View | Your first nine filters (⌘1 to ⌘9) · Load… ⌘L · Edit Filters… |
 | Help | About Tasker · Tasker on GitHub · Setting up Google sync |

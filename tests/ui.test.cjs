@@ -217,6 +217,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check(/Added 1 task from this Mac/.test(SS.info || ''), 'reports what was added: ' + SS.info);
     check(T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:') || !SS.lists.some(l => l.title === x.slice(6)))), 'filters still point at their lists');
   }
+  // sample tasks: their own data, Google sync locked, and back to the real data afterwards
+  {
+    const SS = T.S, backend = T.SET.backend, filters = JSON.stringify(T.FILTERS), recs = JSON.stringify(SS.records);
+    await T.trySample(true); await sleep(100);
+    const titles = SS.lists.map(l => l.title).sort().join();
+    check(SS.trying && T.SET.backend === 'local' && titles === 'Current,Errands,Home Projects,Work' && T.FILTERS.map(f => f.name).join() === 'Current,Home,Work,No date', 'sample tasks: own lists, filters, on this Mac');
+    check(!!$('#startUsing') && $('#acct').textContent === 'Sample tasks' && d.querySelectorAll('.row').length > 0, 'sample tasks: banner, label and rows');
+    const n = SS.tasks.length;
+    T.setRecords(T.E.create(SS.records, { title: 'Try the sample', notes: '', due: null, status: 'needsAction', listId: SS.lists[0].id }).records);
+    await sleep(150);
+    check(SS.tasks.length === n + 1 && Object.keys(SS.records).length === 0, 'sample tasks: a new task is saved at once');
+    check(!(await T.switchBackend('google')) && T.SET.backend === 'local' && /sample tasks/.test(SS.error || ''), 'sample tasks are never copied to Google');
+    SS.error = null;
+    await T.startUsing('back'); await sleep(150);
+    check(!SS.trying && T.SET.backend === backend && JSON.stringify(T.FILTERS) === filters && JSON.stringify(SS.records) === recs && !$('#startUsing'), 'start using: the real data, filters and settings are back');
+  }
+  // first start: the welcome screen, then a choice
+  {
+    const SS = T.S; SS.firstRun = true;
+    w.eval('render()');
+    check(d.querySelectorAll('.wopt').length === 3 && !d.querySelector('.empty'), 'first start shows the welcome screen with three choices');
+    d.querySelector('[data-start="sample"]').click(); await sleep(200);
+    check(!SS.firstRun && SS.trying && !d.querySelector('.welcome'), 'welcome: trying sample tasks');
+    await T.startUsing('back'); await sleep(150);
+    check(!SS.trying && SS.lastLoad > 0, 'welcome: back from the sample tasks');
+  }
+  // the preview cannot sign in to Google
+  { await T.signIn(); check(/no Google sign-in/.test(T.S.info || ''), 'sign-in explains itself in the preview'); T.S.info = null; }
   // a failed sync keeps its error message (the refresh after it used to clear it)
   {
     const SS = T.S;

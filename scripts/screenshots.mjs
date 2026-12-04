@@ -88,4 +88,11 @@ try {
     await page.waitForSelector('#ssheet.open');
     await shot(page, 'settings.png');
   }
+
+  // First start: where should tasks live?
+  const welcome = await browser.newPage({ viewport: { width: 1100, height: 720 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' });
+  await welcome.goto(url + '&welcome');
+  await welcome.waitForSelector('.welcome');
+  await welcome.addStyleTag({ content: WINDOW_CONTROLS });
+  await shot(welcome, 'welcome.png');
 } finally { await browser.close(); }

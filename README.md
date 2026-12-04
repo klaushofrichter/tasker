@@ -9,6 +9,20 @@
 A Mac app for your tasks, with its own window and a menu-bar list of what is due. Tasker is a
 [Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app.
 
+## Try it first
+
+The first time Tasker opens, it asks where your tasks should live: **Google Tasks**, **only on this
+Mac**, or **try it with sample tasks** first.
+
+![Welcome screen with the three choices](docs/images/welcome.png)
+
+**Sample tasks** are made-up tasks in four lists, with filters for Current, Home, Work and No date,
+that you can change freely. They live in a folder of their own (`~/.config/tasker/sample/`), apart
+from your own tasks, filters and settings, and nothing is sent to Google. A banner says you're
+trying sample tasks; **Start using Tasker** (in the banner or the File menu) deletes them and takes
+you back to your own tasks, or, if you haven't used Tasker before, asks where your tasks should
+live. **File → Try Sample Tasks…** brings them back any time, without touching your own tasks.
+
 ## Google Tasks sync is optional
 
 Tasker works with or without a Google account. Choose in **Settings → Sync with Google Tasks**:
@@ -25,7 +39,12 @@ background. When a sync is needed, because you changed something or Google Tasks
 **Sync** button gets a dot and its tooltip says why. Your Google sign-in stays with `gws` on your
 Mac.
 
-**Turning sync on** uses your `gws` sign-in ([setup](docs/SETUP.md)) and syncs before you continue.
+**Signing in:** **File → Sign in to Google…** (also in Settings, and offered when Google can't be
+reached) runs `gws auth login` for Tasker's own `gws` profile and opens Google's sign-in page in your
+browser. It needs the one-time Google Cloud project from [the setup](docs/SETUP.md); without it,
+Tasker points you there.
+
+**Turning sync on** uses your `gws` sign-in and syncs before you continue.
 Tasks on this Mac, completed ones included, are added to Google Tasks; tasks already there (same
 title and due date in a list of the same name) are not added twice. If Tasker can't reach Google, or
 you cancel, it keeps working on this Mac. **Turning sync off** first syncs any changes you haven't
@@ -94,7 +113,8 @@ The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots s
 
 A change that fails to sync stays queued for the next sync. A task deleted in Google while you
 edited it can be re-created by keeping your version. At the very first start, before Tasker has a
-copy, it reads Google Tasks right away; if that fails, it offers **Continue on this Mac**.
+copy, it reads Google Tasks right away; if that fails, it offers **Sign in to Google…** and
+**Continue on this Mac**.
 
 ### What Tasker does with Google's data
 
@@ -114,8 +134,8 @@ doesn't know, a warning names it.
 
 ## Install
 
-1. For Google sync, do the setup in [docs/SETUP.md](docs/SETUP.md). Without it, turn Google sync
-   off in Settings (or choose **Continue on this Mac** at the first start).
+1. For Google sync, do the setup in [docs/SETUP.md](docs/SETUP.md). To try Tasker first, or to keep
+   your tasks only on this Mac, skip it: the first start offers both.
 2. Download the latest release zip from the [releases page](https://github.com/klaushofrichter/tasker/releases)
    (or clone this repo).
 3. Publish `app/index.html` and `app/engine.js` as an artifact of your own, with the `desktop`
@@ -123,7 +143,8 @@ doesn't know, a warning names it.
    and app/engine.js as an artifact titled Tasker and declare the desktop capability."*
 4. Open the artifact in the Claude desktop app and choose **Install as app**.
 5. Launch Tasker, click **Allow access**, and approve the two requests: full access (for Tasker's
-   files and to run `gws`) and the menu-bar item.
+   files and to run `gws`) and the menu-bar item. Then choose where your tasks live, or try the
+   sample tasks.
 
 Opened in a browser instead of the app, Tasker shows a made-up sample account only.
 
@@ -137,6 +158,7 @@ Opened in a browser instead of the app, Tasker shows a made-up sample account on
 | `~/.config/tasker/settings.json` | Settings |
 | `~/.config/tasker/tasks.json` | Lists and tasks with Google sync off |
 | `~/.config/tasker/backups/` | Automatic full backup made before each restore |
+| `~/.config/tasker/sample/` | While you try sample tasks: their tasks, filters and settings (deleted by **Start using Tasker**) |
 | `~/.config/gws-tasker/` | The `gws` profile Tasker uses (sign-in and OAuth client), separate from your default `gws` login |
 
 ### Export and restore

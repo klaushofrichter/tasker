@@ -2,8 +2,8 @@
 
 Tasker talks to Google Tasks through [`gws`](https://github.com/googleworkspace/cli), the Google
 Workspace command-line tool. You need this only with **Settings → Sync with Google Tasks** on (the
-default). Without it, turn sync off, or choose **Continue on this Mac** when Tasker can't reach
-Google at the first start; you can come back to this guide and turn sync on any time.
+default). Without it, choose **Only on this Mac** or **Try it with sample tasks** when Tasker first
+opens (or turn sync off in Settings); you can come back to this guide and turn sync on any time.
 
 This guide sets up:
 
@@ -56,6 +56,9 @@ chmod 600 ~/.config/gws-tasker/client_secret.json
 ```
 
 ## 4. Sign in
+
+In Tasker: **File → Sign in to Google…** (or **Sign in to Google…** in Settings) runs this for you
+and opens the sign-in page. In a terminal, the same thing is:
 
 ```sh
 GOOGLE_WORKSPACE_CLI_CONFIG_DIR=~/.config/gws-tasker \

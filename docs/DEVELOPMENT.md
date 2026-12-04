@@ -65,7 +65,9 @@ In the app, **Settings → Hide the "Tasker Testing" lists** removes every list 
 Opened outside the Claude desktop app (a browser, jsdom), Tasker runs in **sample mode**: an
 in-memory Google with a made-up user, **`alex.rivera@example.com`**, and four lists (Current, Home
 Projects, Work, Errands) of fictional tasks. Due dates are relative to today, so the data always
-looks current. The sample data is `sample()` in `app/index.html`; the UI test uses the same data.
+looks current. The sample data is `sampleData()` in `app/index.html`; the UI test and the
+installed app's **Try Sample Tasks** (seeded into a local store in `~/.config/tasker/sample/`) use the
+same data.
 
 ```sh
 npx playwright install chromium   # once
@@ -75,7 +77,7 @@ npm run screenshots               # writes docs/images/*.png
 `scripts/screenshots.mjs` opens the page in headless Chromium at 1100×720 (2× for Retina),
 with `?look=app` (the preview without its banner and Settings button, with the app's footer
 wording), applies a typical filter set, draws macOS window controls, then steps through the views: main window (light and dark), new task, filter editor,
-Load, a sync conflict and Settings. Rerun it after UI changes and commit the images. Never take
+Load, a sync conflict and Settings; `?look=app&welcome` gives the first-start welcome screen. Rerun it after UI changes and commit the images. Never take
 README screenshots from a real account.
 
 ## Publishing the app as an artifact
@@ -116,5 +118,6 @@ Everything lives in `~/.config/tasker/` (see the README):
 | `tasks.json` (tasks with sync off) | `localStore` in `app/engine.js`: `{ app: 'tasker-local', format: 1, lists, tasks }`, tasks as Google Tasks returns them plus `listId` |
 | `google-cache.json` (last copy read from Google) | `saveCache` in `app/index.html`: `{ at, account, lists, tasks }` |
 | `filters.json`, `settings.json` | `DEFAULT_FILTERS` and `SETTINGS_DEFAULT` in `app/index.html` |
+| `sample/` (while trying sample tasks) | The same files for the sample tasks; `trySample` and `startUsing` in `app/index.html`. Tasker is in that mode while `sample/tasks.json` exists; with none of the other files present, it shows the welcome screen |
 
 In the browser preview the same data goes to `localStorage`.
