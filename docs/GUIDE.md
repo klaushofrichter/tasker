@@ -73,6 +73,10 @@ tasks get their own **Late** column, today is orange, and weekends are shaded bl
 day to list its tasks; click a task to open it. The menu at the top switches between all lists
 and any of your filters. Settings sets how many days are shown, from 3 to 30.
 
+Next to the title, Tasker counts the open tasks on the chart and, for example, **13 outside**: open
+tasks in the same lists or filter that the chart can't show because they are due after the last
+day or have no date. Hover over the count to see which.
+
 ## Syncing and conflicts
 
 Nothing goes to Google until you press **Sync** (⌘S). **Refresh** (⌘R) only reads from Google.

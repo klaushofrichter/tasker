@@ -157,6 +157,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .dues button[aria-current=true]{background:var(--sel);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
 .lhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
 .lhead h4{margin:0}
+.lcount{font-size:13px;font-weight:500;color:var(--mute);margin-left:8px}
 .lhead select{width:auto;font-size:14px;padding:5px 8px}
 .lsum{color:var(--mute);font-size:13px;margin:0 0 12px}
 .lc{display:flex;align-items:stretch;gap:3px;height:230px;border-bottom:1px solid var(--line);padding-top:4px}
@@ -269,7 +270,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 </div>
 <div id="lsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="ldTitle">
   <div class="sh" style="width:min(760px,100%)">
-    <div class="lhead"><h4 id="ldTitle">Load</h4>
+    <div class="lhead"><h4 id="ldTitle">Load <span class="lcount" id="ldCount"></span></h4>
       <span style="display:flex;gap:8px;align-items:center"><select class="in" id="ldScope" aria-label="Which tasks"></select><button type="button" class="btn" id="ldClose">Close</button></span></div>
     <p class="lsum" id="ldSum"></p>
     <div class="lc" id="ldChart" role="list"></div>
@@ -750,11 +751,18 @@ function loadData() {
   const late = open.filter(t => dueOf(t) < tk);
   if (late.length) cols.push({ k: 'late', label: 'Late', title: 'Overdue', tasks: late });
   for (let i = 0; i < n; i++) { const k = addDays(tk, i); cols.push({ k, label: String(keyDate(k).getDate()), wd: keyDate(k).toLocaleDateString(undefined, { weekday: 'narrow' }), title: fmtLong(k), tasks: open.filter(t => dueOf(t) === k) }); }
-  return { cols, n, tk };
+  /* Open tasks in scope that the chart can't show: due after the last day, or without a date. */
+  const last = addDays(tk, n - 1);
+  const after = open.filter(t => dueOf(t) > last).length;
+  const undated = S.tasks.filter(t => t.status !== 'completed' && !dueOf(t) && matchF(f || ALL, t)).length;
+  return { cols, n, tk, last, after, undated };
 }
 function renderLoad() {
-  const { cols, n, tk } = LD.data = loadData(), max = Math.max(1, ...cols.map(c => c.tasks.length));
+  const { cols, n, tk, last, after, undated } = LD.data = loadData(), max = Math.max(1, ...cols.map(c => c.tasks.length));
   const inRange = cols.filter(c => c.k !== 'late').reduce((a, c) => a + c.tasks.length, 0), late = cols.find(c => c.k === 'late')?.tasks.length || 0;
+  const shown = cols.reduce((a, c) => a + c.tasks.length, 0), outside = after + undated;
+  $('#ldCount').textContent = `${shown} shown` + (outside ? ` · ${outside} outside` : '');
+  $('#ldCount').title = outside ? [after && `${plural(after, 'task')} due after ${fmtShort(last)}`, undated && `${plural(undated, 'task')} without a date`].filter(Boolean).join(', ') : 'Every open task in scope is on the chart';
   $('#ldSum').textContent = `${plural(inRange, 'open task')} due in the next ${n} days` + (late ? `, plus ${late} overdue` : '') + '. Hover over a day to see its tasks. Weekends are shaded blue.';
   $('#ldChart').innerHTML = cols.map(c => {
     const we = c.k !== 'late' && [0, 6].includes(keyDate(c.k).getDay());

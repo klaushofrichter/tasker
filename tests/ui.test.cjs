@@ -93,6 +93,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check(/2 tasks/.test($('#ldDay h5').textContent) && $('#ldDay li'), 'hover lists the day\'s tasks');
   const weCols = [...d.querySelectorAll('#ldChart .lcol.we')], weAxis = d.querySelectorAll('#ldAxis span.we');
   check(weCols.length >= 4 && weCols.every(c => [0, 6].includes(new Date(c.dataset.k + 'T12:00').getDay())) && weAxis.length === weCols.length, 'weekends marked in Load (' + weCols.length + ')');
+  {
+    const open = T.S.tasks.filter(t => t.status !== 'completed'), lastDay = new Date(); lastDay.setDate(lastDay.getDate() + 13);
+    const lastKey = `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`;
+    const shown = open.filter(t => t.due && t.due <= lastKey).length, outside = open.filter(t => !t.due || t.due > lastKey).length;
+    check($('#ldCount').textContent === `${shown} shown` + (outside ? ` · ${outside} outside` : ''), `Load title counts: ${$('#ldCount').textContent} (want ${shown} shown, ${outside} outside)`);
+    check(/without a date/.test($('#ldCount').title), 'outside count explains itself: ' + $('#ldCount').title);
+    $('#ldScope').value = 'nodate'; $('#ldScope').dispatchEvent(new w.Event('change')); await sleep(20);
+    check(/^0 shown · \d+ outside$/.test($('#ldCount').textContent), 'a no-date filter: nothing on the chart, all outside');
+    $('#ldScope').value = 'all'; $('#ldScope').dispatchEvent(new w.Event('change'));
+  }
   $('#ldClose').click();
   $('#settingsBtn').click(); await sleep(30);
   $('#sDays').value = '45'; $('#sform').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(30);

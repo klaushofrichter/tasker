@@ -68,7 +68,9 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
   50:50); Tasker remembers the position. Shortcuts set the due date to today, tomorrow, in 3 days,
   in a week or in a month.
 - **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
-  overdue tasks as their own column and weekends shaded. Hover over a day to list its tasks; click one to open it.
+  overdue tasks as their own column and weekends shaded. The title says how many tasks are shown
+  and how many fall outside (due later, or without a date). Hover over a day to list its tasks;
+  click one to open it.
 - **Rich descriptions:** bold, italic, underline, bullets and links. Google Tasks stores plain text,
   so formatting is saved as light Markdown (`**bold**`, `*italic*`, `<u>underline</u>`,
   `[text](https://…)`), which Tasker shows formatted.
