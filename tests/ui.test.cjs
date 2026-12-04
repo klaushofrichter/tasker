@@ -233,6 +233,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const before = JSON.stringify(T.FILTERS), wasFilter = T.S.filter;
     $('#editF').click(); await sleep(20);
     check(w.getComputedStyle($('#feLists')).flexWrap === 'wrap' && w.getComputedStyle($('#feLists')).flexDirection !== 'column', 'filter editor: lists side by side');
+    check(/commas/.test($('#feWords').title) && /empty/i.test($('#feWords').title) && $('#feWords').title.includes('\n'), 'words field has an explaining tooltip');
     $('#feNew').click(); await sleep(10);
     $('#feName').value = 'Car or boiler'; $('#feName').dispatchEvent(new w.Event('input'));
     $('#feWords').value = ' Car,, very urgent , BOILER '; $('#feWords').dispatchEvent(new w.Event('input'));

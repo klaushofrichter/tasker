@@ -230,7 +230,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
       <div>
         <div class="fld"><span>Lists</span><div class="opts" id="feLists"></div></div>
         <label class="fld"><span>Name</span><input class="in" id="feName" autocomplete="off" required></label>
-        <label class="fld"><span>Words in the title or description</span><input class="in" id="feWords" autocomplete="off" spellcheck="false" placeholder="Any task. Or, for example: Car, very urgent"><small class="hint">Separate words or phrases with commas; a task needs any one of them, as a whole word. Empty: every task.</small></label>
+        <label class="fld"><span>Words in the title or description</span><input class="in" id="feWords" autocomplete="off" spellcheck="false" title="Shows only tasks whose title or description contains one of these words or phrases.&#10;• Separate them with commas: Car, very urgent finds tasks with “car” or with “very urgent”.&#10;• Whole words, any case: “car” finds “Car wash” and “car’s”, not “cars” or “scary”.&#10;• Works together with the lists and due-date choice below.&#10;• Leave it empty to include every task." placeholder="Any task. Or, for example: Car, very urgent"><small class="hint">Separate words or phrases with commas; a task needs any one of them, as a whole word. Empty: every task.</small></label>
         <div class="fld"><span>Due date</span><div class="seg" id="feDates">
           <label><input type="radio" name="feDates" value="any"> All tasks</label>
           <label><input type="radio" name="feDates" value="dated"> With a date</label>
