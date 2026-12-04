@@ -58,7 +58,7 @@
     for (const rec of Object.values(records)) {
       if (seen.has(rec.key)) continue;
       const cur = { ...(rec.base || fieldsOf({})), ...pickF(rec.changes) };
-      out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, srcListId: rec.listId, ...cur, base: rec.base, position: '', pending: true, isNew: rec.kind === 'create' });
+      out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, srcListId: rec.listId, ...cur, base: rec.base, pending: true, isNew: rec.kind === 'create' });
     }
     return out;
   }

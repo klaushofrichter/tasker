@@ -63,8 +63,8 @@ npm run screenshots               # writes docs/images/*.png
 ```
 
 `scripts/screenshots.mjs` opens the page in headless Chromium at 1100×720 (2× for Retina),
-applies a typical filter set, hides the preview-only banner and Settings button, draws macOS window
-controls, then steps through the views: main window (light and dark), new task, filter editor,
+with `?look=app` (the preview without its banner and Settings button, with the app's footer
+wording), applies a typical filter set, draws macOS window controls, then steps through the views: main window (light and dark), new task, filter editor,
 Load, a sync conflict and Settings. Rerun it after UI changes and commit the images. Never take
 README screenshots from a real account.
 

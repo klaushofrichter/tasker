@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'docs/images');
-const url = 'file://' + path.join(root, 'app/index.html');
+const url = 'file://' + path.join(root, 'app/index.html') + '?look=app';
 mkdirSync(out, { recursive: true });
 
 // Filters a typical user would set up, applied through the same path as File → Restore.
@@ -19,45 +19,37 @@ const FILTERS = [
   { id: 'nodate', name: 'No date', lists: [], dates: 'none', group: 'flat' },
 ];
 
-// Make the browser page look like the installed app: no preview banner, no preview-only
-// Settings button, and window controls drawn where macOS puts them.
-const APP_LOOK = `
-  .note:not(.warn):not(.ok):not(.err){display:none!important}
-  #settingsBtn{display:none!important}
+// ?look=app hides the preview banner and Settings button; this adds the macOS window controls.
+const WINDOW_CONTROLS = `
   .tbar{position:relative}
   .tbar::before{content:"";position:absolute;left:16px;top:12px;width:12px;height:12px;border-radius:50%;
     background:#ff5f57;box-shadow:20px 0 0 #febc2e,40px 0 0 #28c840}`;
 
 async function open(browser, scheme) {
-  const page = await browser.newPage({ viewport: { width: 1100, height: 720 }, deviceScaleFactor: 2, colorScheme: scheme });
+  const page = await browser.newPage({ viewport: { width: 1100, height: 720 }, deviceScaleFactor: 2, colorScheme: scheme, reducedMotion: 'reduce' });
   await page.goto(url);
   await page.waitForFunction(() => window.__taskerSample?.S.lastLoad > 0);
-  await page.addStyleTag({ content: APP_LOOK });
+  await page.addStyleTag({ content: WINDOW_CONTROLS });
   await page.evaluate(async (filters) => {
     const T = window.__taskerSample, d = T.exportData();
     await T.applyImport({ ...d, filters, settings: { ...d.settings, theme: 'system', split: 0.52 } });
   }, FILTERS);
   return page;
 }
-// Footers in the preview say "saved in this browser"; show exactly what the installed app says.
-const appWording = page => page.evaluate(() => {
-  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let n; (n = w.nextNode());) n.nodeValue = n.nodeValue.replace(/Saved in this browser\./, 'Saved on this Mac in ~/.config/tasker/filters.json').replace(/saved in this browser/, 'saved in ~/.config/tasker/settings.json').replace(/^Tasker dev\b/, 'Tasker');
-});
-const shot = async (page, name) => { await page.waitForTimeout(450); await appWording(page); await page.screenshot({ path: path.join(out, name) }); console.log('docs/images/' + name); };
-const clickTask = (page, title) => page.locator('.row', { hasText: title }).first().click();
+const shot = async (page, name) => { await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: path.join(out, name) }); console.log('docs/images/' + name); };
+const row = (page, title) => page.locator('.row', { hasText: title }).first();
 
 const browser = await chromium.launch();
 try {
   for (const scheme of ['light', 'dark']) {
     const sfx = scheme === 'dark' ? '-dark' : '';
-    let page = await open(browser, scheme);
+    const page = await open(browser, scheme);
 
     // Main window: Current filter by day, one task open, one unsynced change.
-    await page.locator('.row', { hasText: 'Call Dr. Patel' }).locator('.ck').click();
-    await clickTask(page, 'Send quarterly invoice');
+    await row(page, 'Call Dr. Patel').locator('.ck').click();
+    await row(page, 'Send quarterly invoice').click();
     await shot(page, `main${sfx}.png`);
-    if (scheme === 'dark') { await page.close(); continue; }
+    if (scheme === 'dark') continue;
 
     // New task with formatted description.
     await page.click('#addBtn');
@@ -92,9 +84,8 @@ try {
     await page.click('#cfLater');
 
     // Settings.
-    await page.click('#settingsBtn', { force: true }).catch(() => page.evaluate(() => document.querySelector('#settingsBtn').click()));
+    await page.evaluate(() => window.__taskerSample.openSettings());
     await page.waitForSelector('#ssheet.open');
     await shot(page, 'settings.png');
-    await page.close();
   }
 } finally { await browser.close(); }

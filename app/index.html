@@ -392,7 +392,7 @@ const gapi = {
 /* In the browser preview the "Google" side is an in-memory copy. */
 const sapi = {
   async get(listId, id) { return S.sampleStore.find(t => t.listId === listId && t.id === id) || null; },
-  async insert(listId, body) { const t = { id: 's' + Date.now() + Math.random().toString(36).slice(2, 5), status: 'needsAction', ...body, listId }; S.sampleStore.push(t); return t; },
+  async insert(listId, body) { const t = { id: 's' + Date.now() + Math.random().toString(36).slice(2, 5), status: 'needsAction', ...body, listId, position: String(S.sampleStore.length).padStart(5, '0') }; S.sampleStore.push(t); return t; },
   async patch(listId, id, body) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); Object.assign(t, body); return t; },
   async update(listId, id, body) { const i = S.sampleStore.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw new Error('404 not found'); S.sampleStore[i] = { ...body, id, listId }; return S.sampleStore[i]; },
   async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
@@ -515,15 +515,13 @@ function mdToHtml(md) {
   flushP();
   return out.join('');
 }
-/* One-line text for previews: links become their text, formatting markers and bullets go. */
-const plain = md => String(md || '')
-  .replace(/^\s*[-*•]\s+/gm, '')
-  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-  .replace(/\*\*([^*\n]+)\*\*/g, '$1')
-  .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2')
-  .replace(/\*\*/g, '')
-  .replace(/<\/?u>/g, '')
-  .replace(/\s*\n\s*/g, ' · ');
+/* One-line text for previews: the text mdToHtml renders, its lines and bullets joined with ' · '. */
+const plainTpl = document.createElement('template');
+function plain(md) {
+  plainTpl.innerHTML = mdToHtml(md);
+  plainTpl.content.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+  return [...plainTpl.content.querySelectorAll('p, li')].flatMap(e => e.textContent.split('\n')).map(t => t.trim()).filter(Boolean).join(' · ');
+}
 
 /* ---------- rendering ---------- */
 const fmtLong = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -537,7 +535,7 @@ function dayName(k) {
   if (diff > 1 && diff < 7) return keyDate(k).toLocaleDateString(undefined, { weekday: 'long' });
   return fmtShort(k);
 }
-const byDue = (a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || (a.position || '\uffff').localeCompare(b.position || '\uffff') || (a.title || '').localeCompare(b.title || '');
+const byDue = (a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || (a.isNew - b.isNew) || (a.position || '').localeCompare(b.position || '') || (a.title || '').localeCompare(b.title || '');
 const visible = () => { const f = curF(); return S.tasks.filter(t => matchF(f, t)).sort(byDue); };
 const conflictKeys = () => new Set(S.conflicts.map(c => c.key));
 
@@ -563,7 +561,7 @@ function render() {
   $('#syncBtn').disabled = $('#discard').disabled = S.syncing || S.loading;
   const items = visible(), tk = todayKey(), ck = conflictKeys();
   let html = '';
-  if (S.sample) html += `<div class="note"><span><b>Sample tasks.</b> Install Tasker as an app from the Claude desktop app to see and edit your Google Tasks.</span><span id="inst"></span></div>`;
+  if (S.sample && !S.appLook) html += `<div class="note"><span><b>Sample tasks.</b> Install Tasker as an app from the Claude desktop app to see and edit your Google Tasks.</span><span id="inst"></span></div>`;
   if (S.error) html += `<div class="note err"><span><b>Something went wrong.</b> ${esc(S.error)}</span><button class="btn" id="retry">Try again</button></div>`;
   else if (S.info) html += `<div class="note ok"><span>${esc(S.info)}</span><button class="btn" id="okInfo">OK</button></div>`;
   if (S.conflicts.length) html += `<div class="note warn"><span><b>${S.conflicts.length} task${S.conflicts.length === 1 ? '' : 's'} changed in Google</b> while you had unsynced changes.</span><button class="btn pri" id="review">Review</button></div>`;
@@ -794,7 +792,7 @@ function feRender() {
   $('#feName').value = f.name;
   for (const g of ['Dates', 'Group']) for (const r of document.querySelectorAll(`[name=fe${g}]`)) r.checked = r.value === f[g.toLowerCase()];
   $('#feDel').disabled = FD.length < 2;
-  $('#feMsg').textContent = DIR ? 'Saved on this Mac in ~/.config/tasker/filters.json' : 'Saved in this browser.';
+  $('#feMsg').textContent = DIR || S.appLook ? 'Saved on this Mac in ~/.config/tasker/filters.json' : 'Saved in this browser.';
 }
 $('#feList').addEventListener('click', e => {
   const b = e.target.closest('[data-fid]'); if (b) { FSel = b.dataset.fid; return feRender(); }
@@ -831,7 +829,8 @@ function openSettings() {
   $('#sAuto').value = String(SET.autoRefresh);
   $('#sTray').innerHTML = `<option value="all">All tasks with a date</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
   $('#sTray').value = FILTERS.some(f => f.id === SET.trayFilter) ? SET.trayFilter : 'all';
-  $('#sMsg').textContent = `Tasker ${document.querySelector('meta[name=tasker-version]')?.content || 'dev'} · ` + (DIR ? 'saved in ~/.config/tasker/settings.json' : 'saved in this browser');
+  const ver = document.querySelector('meta[name=tasker-version]')?.content || 'dev';
+  $('#sMsg').textContent = `Tasker${S.appLook && ver === 'dev' ? '' : ' ' + ver} · ` + (DIR || S.appLook ? 'saved in ~/.config/tasker/settings.json' : 'saved in this browser');
   $('#ssheet').classList.add('open');
 }
 $('#sCancel').onclick = () => { $('#ssheet').classList.remove('open'); applyLook(); };
@@ -1106,7 +1105,10 @@ async function installButton() {
 }
 
 async function sample() {
-  $('#settingsBtn').hidden = false;   // a browser has no app menu, so the preview keeps a Settings button
+  /* ?look=app shows the preview as the installed app looks (for screenshots): no sample banner,
+     no preview-only Settings button, the app's footer wording. */
+  S.appLook = new URLSearchParams(location.search).get('look') === 'app';
+  $('#settingsBtn').hidden = S.appLook;   // a browser has no app menu, so the preview keeps a Settings button
   const tk = todayKey();
   S.sample = true;
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
@@ -1140,7 +1142,7 @@ async function sample() {
     ['Oil change', 7, 'd', ''],
     ['Find a replacement watch strap', null, 'd', ''],
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
-  window.__taskerSample = { S, E, refresh, sync, exportData, readExport, applyImport, openRestore, previewRestore, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, refresh, sync, openSettings, exportData, readExport, applyImport, openRestore, previewRestore, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   await loadLocal();
   await refresh('auto');
 }
