@@ -168,6 +168,11 @@ tasks are due today or overdue.
 
 ## The menu bar
 
+![Tasker's menu in the menu bar](images/menu-bar.png)
+
+*macOS draws this menu itself, so the picture is an illustration made from the same items, icon
+and count that Tasker gives macOS.*
+
 Tasker's menu-bar item lists the ten nearest tasks with a due date, overdue first. Choose one to
 open it in the main window. It also has **New task…**, **Open Tasker**, **Refresh** and, when there
 are unsynced changes, **Sync**. Settings decides whether the list covers all tasks with a date or a

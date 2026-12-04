@@ -37,6 +37,23 @@ async function open(browser, scheme) {
   return page;
 }
 const shot = async (page, name) => { await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: path.join(out, name) }); console.log('docs/images/' + name); };
+const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const menuBarHtml = ({ icon, title, menu }) => `<!doctype html><html><head><style>
+  body{margin:0;height:100vh;font:13px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:#1d1d1f;
+    background:radial-gradient(120% 90% at 20% 10%,#f6d8c8,transparent 60%),radial-gradient(90% 80% at 90% 90%,#c9d6f2,transparent 60%),#e9e4f0}
+  .bar{height:26px;display:flex;align-items:center;gap:18px;padding:0 14px;background:rgba(246,246,246,.78);backdrop-filter:blur(20px);box-shadow:0 1px 0 rgba(0,0,0,.08)}
+  .bar b{font-weight:700}.sp{flex:1}
+  .tr{display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:5px;background:rgba(0,0,0,.13)}
+  .tr img{width:18px;height:18px}.tr span{font-weight:500}
+  .menu{position:absolute;top:30px;right:108px;min-width:330px;padding:5px;border-radius:10px;background:rgba(242,242,242,.86);
+    backdrop-filter:blur(30px);box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 12px 34px rgba(0,0,0,.22)}
+  .it{padding:4px 10px;border-radius:5px;white-space:pre}.it.on{background:#0a64d8;color:#fff}.it.off{color:#a0a0a5}
+  hr{border:0;border-top:1px solid rgba(0,0,0,.12);margin:5px 10px}
+</style></head><body>
+  <div class="bar"><b>Tasker</b><span>File</span><span>Edit</span><span>View</span><span>Help</span><span class="sp"></span>
+    <span class="tr"><img src="${icon}" alt="">${title ? `<span>${esc(title)}</span>` : ''}</span><span>${new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')}</span><span>9:41 AM</span></div>
+  <div class="menu">${menu.map((m, i) => m.type === 'separator' ? '<hr>' : `<div class="it${m.enabled === false ? ' off' : i === 1 ? ' on' : ''}">${esc(m.label)}</div>`).join('')}</div>
+</body></html>`;
 const row = (page, title) => page.locator('.row', { hasText: title }).first();
 
 const browser = await chromium.launch();
@@ -50,6 +67,14 @@ try {
     await row(page, 'Send quarterly invoice').click();
     await shot(page, `main${sfx}.png`);
     if (scheme === 'dark') continue;
+
+    // Menu-bar menu. macOS draws the real one, so this is a picture of it, made from the same items,
+    // icon and count that Tasker hands to macOS (trayModel in app/index.html).
+    const tray = await page.evaluate(() => { const m = window.__taskerSample.trayModel(); return { icon: m.icon, title: m.title, menu: m.menu.map(({ label, type, enabled }) => ({ label, type, enabled })) }; });
+    const bar = await browser.newPage({ viewport: { width: 760, height: 400 }, deviceScaleFactor: 2, colorScheme: 'light' });
+    await bar.setContent(menuBarHtml(tray));
+    await shot(bar, 'menu-bar.png');
+    await bar.close();
 
     // Due-date window, opened from the date in the detail pane.
     await page.click('#dDue');

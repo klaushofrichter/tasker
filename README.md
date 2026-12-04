@@ -101,6 +101,10 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
     <td width="50%"><img src="docs/images/filters.png" alt="Filter editor"><br><b>Filters:</b> pick lists, due-date rule and layout.</td>
     <td width="50%"><img src="docs/images/settings.png" alt="Tasker Settings"><br><b>Settings</b>, in the File menu.</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/menu-bar.png" alt="Tasker's menu in the macOS menu bar"><br><b>Menu bar:</b> the nearest due tasks and quick actions (an illustration drawn from the same items Tasker gives macOS).</td>
+    <td width="50%"><img src="docs/images/due-date.png" alt="Due date window"><br><b>Due date:</b> quick choices and a two-month calendar.</td>
+  </tr>
 </table>
 
 The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots show a made-up account.

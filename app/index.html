@@ -1544,8 +1544,8 @@ async function showTask(key) {
   reveal(key);
 }
 let trayOk = false;
-async function updateTray() {
-  if (!desktop?.tray || !trayOk) return;
+/* The menu-bar item: icon, count and menu. One source for the app and the README picture. */
+function trayModel() {
   const tk = todayKey(), tf = FILTERS.find(f => f.id === SET.trayFilter);
   const top = openDated(tf).sort(byDue).slice(0, 10);
   const label = t => { const k = dueOf(t), n = (t.title || '(untitled)'); return `${k < tk ? 'Overdue' : dayName(k)}  ·  ${n.length > 48 ? n.slice(0, 47) + '…' : n}`; };
@@ -1559,7 +1559,11 @@ async function updateTray() {
     ...(np ? [{ label: `Sync ${plural(np, 'change')}`, click: async () => { await desktop.window.show().catch(() => {}); sync(); } }] : []),
   ];
   const due = dueNow();
-  desktop.tray.set({ icon: TRAY_ICON ||= drawTray(), title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu }).catch(() => {});
+  return { icon: TRAY_ICON ||= drawTray(), title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu };
+}
+async function updateTray() {
+  if (!desktop?.tray || !trayOk) return;
+  desktop.tray.set(trayModel()).catch(() => {});
 }
 function appMenu() {
   desktop.Menu.setApplicationMenu([
@@ -1677,7 +1681,7 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();
