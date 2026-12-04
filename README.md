@@ -42,6 +42,25 @@ A tour with more screenshots: **[docs/GUIDE.md](docs/GUIDE.md)**.
 - **Settings** (File → Tasker Settings…): appearance (System, Light or Dark), what the menu bar shows, the days shown in Load, automatic refresh, a confirmation when quitting with
   unsynced changes, and hiding the development lists.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/load.png" alt="Load: open tasks per day for the next two weeks"><br><b>Load:</b> open tasks per day, weekends shaded, hover for the day's tasks.</td>
+    <td width="50%"><img src="docs/images/conflict.png" alt="Resolve changes dialog"><br><b>Conflicts:</b> a task changed in Google and in Tasker, side by side.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/new-task.png" alt="New task with a formatted description"><br><b>New task</b> with bold, italic, underline and links.</td>
+    <td width="50%"><img src="docs/images/main-dark.png" alt="Main window in dark mode"><br><b>Dark mode</b>, following the system or set in Settings.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/filters.png" alt="Filter editor"><br><b>Filters:</b> pick lists, due-date rule and layout.</td>
+    <td width="50%"><img src="docs/images/settings.png" alt="Tasker Settings"><br><b>Settings</b>, in the File menu.</td>
+  </tr>
+</table>
+
+The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots show a made-up account.
+
 ## How syncing works
 
 | Action | What it does |
