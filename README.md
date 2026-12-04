@@ -109,7 +109,8 @@ Opened in a browser instead of the app, Tasker shows a made-up sample account on
 Google Tasks lists and tasks (completed ones included), plus Tasker's filters, settings and unsynced
 changes. If Google can't be reached, the export holds the local data only, and Tasker says so.
 
-**File → Restore…** shows what an export contains and offers two parts, each optional:
+**File → Restore…** reads an export, either as saved or compressed with gzip (for example
+`Tasker 2026-12-04-09-30.json.gz`), shows what it contains, and offers two parts, each optional:
 
 - **Filters, settings and unsynced changes** replace the ones on this Mac.
 - **Tasks missing from Google** come back as new tasks: open tasks from the export that Google no

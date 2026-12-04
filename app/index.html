@@ -265,7 +265,7 @@ main.nodetail #detail{display:none}
     <h4 id="rsTitle">Restore from an export</h4>
     <p class="lsum">Restores Tasker's local data and puts back tasks that are missing from Google Tasks. Tasks that exist in Google are never changed or deleted.</p>
     <div class="rlist" id="rsRecent"></div>
-    <input type="file" id="rsFile" accept=".json,application/json" hidden>
+    <input type="file" id="rsFile" accept=".json,.gz,application/json,application/gzip" hidden>
     <button type="button" class="btn" id="rsChoose">Choose file…</button>
     <div id="rsPrev"></div>
     <div class="foot"><small id="rsMsg">Your current data is backed up first, to ~/.config/tasker/backups.</small>
@@ -913,6 +913,20 @@ function readExport(text) {
   if (d.google != null && (!Array.isArray(d.google.lists) || !Array.isArray(d.google.tasks) || d.google.tasks.some(t => !t || typeof t.listId !== 'string'))) return { error: 'The Google Tasks data in this file is damaged.' };
   return { data: d };
 }
+/* Exports are written as plain JSON; Restore also takes gzip-compressed ones (such as a .json.gz),
+   recognised by the gzip signature rather than the name. */
+async function exportText(bytes) {
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new TextDecoder().decode(bytes);
+  const reader = new ReadableStream({ start(c) { c.enqueue(bytes); c.close(); } }).pipeThrough(new DecompressionStream('gzip')).getReader();
+  const parts = [];
+  for (let r; !(r = await reader.read()).done;) parts.push(r.value);
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
+async function readExportBytes(bytes, name) {
+  let text = '';
+  try { text = await exportText(bytes); } catch { return previewRestore('', name, 'This gzip file is damaged and could not be decompressed.'); }
+  return previewRestore(text, name);
+}
 async function uniquePath(dir, base) {
   for (let i = 1; i < 100; i++) { const p = `${dir}/${base}${i > 1 ? ` (${i})` : ''}.json`; if (!(await desktop.fs.exists(p))) return p; }
   throw new Error('Too many exports with the same name.');
@@ -939,7 +953,7 @@ async function openRestore() {
   if (desktop?.fs) {
     try {
       const dir = (await desktop.os.homedir()) + '/Downloads';
-      const files = (await desktop.fs.readdir(dir)).filter(f => f.isFile && /^Tasker \d{4}-\d\d-\d\d-\d\d-\d\d( \(\d+\))?\.json$/.test(f.name)).map(f => f.name).sort().reverse().slice(0, 5);
+      const files = (await desktop.fs.readdir(dir)).filter(f => f.isFile && /^Tasker \d{4}-\d\d-\d\d-\d\d-\d\d( \(\d+\))?\.json(\.gz)?$/.test(f.name)).map(f => f.name).sort().reverse().slice(0, 5);
       $('#rsRecent').innerHTML = files.length ? `<small style="color:var(--mute)">Recent exports in Downloads</small>` + files.map(n => `<button type="button" data-path="${esc(dir + '/' + n)}"><span>${esc(n)}</span></button>`).join('') : '';
     } catch {}
   }
@@ -962,8 +976,8 @@ function restorePlan(google, current, currentLists) {
   const needed = new Set(tasks.map(t => t.listId));
   return { tasks, listMap, createLists: createLists.filter(l => needed.has(l.id)) };
 }
-async function previewRestore(text, name) {
-  const r = readExport(text);
+async function previewRestore(text, name, error) {
+  const r = error ? { error } : readExport(text);
   if (r.error) { RS = null; $('#rsGo').disabled = true; $('#rsPrev').innerHTML = `<div class="rprev bad"><b>${esc(name)}</b><br>${esc(r.error)}</div>`; return; }
   RS = r.data; RS.plan = null;
   const n = Object.keys(RS.state.records).length, cur = nPending(), g = RS.google;
@@ -1005,10 +1019,11 @@ async function applyImport(d) {
 $('#rsRecent').addEventListener('click', async e => {
   const b = e.target.closest('[data-path]'); if (!b) return;
   document.querySelectorAll('#rsRecent button').forEach(x => x.setAttribute('aria-current', x === b));
-  try { previewRestore(await desktop.fs.readFile(b.dataset.path, 'utf8'), b.textContent); } catch (err) { previewRestore('', b.textContent); }
+  let bytes; try { bytes = await desktop.fs.readFile(b.dataset.path); } catch (err) { return previewRestore('', b.textContent, 'The file could not be read: ' + err.message); }
+  readExportBytes(bytes, b.textContent);
 });
 $('#rsChoose').onclick = () => $('#rsFile').click();
-$('#rsFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) previewRestore(await f.text(), f.name); });
+$('#rsFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) readExportBytes(new Uint8Array(await f.arrayBuffer()), f.name); });
 $('#rsCancel').onclick = () => $('#rsheet').classList.remove('open');
 $('#rsGo').onclick = async () => {
   if (!RS) return;
@@ -1203,7 +1218,7 @@ async function sample() {
     ['Oil change', 7, 'd', ''],
     ['Find a replacement watch strap', null, 'd', ''],
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
-  window.__taskerSample = { S, E, refresh, sync, openSettings, exportData, readExport, applyImport, openRestore, previewRestore, fetchGoogle, restorePlan, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, refresh, sync, openSettings, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchGoogle, restorePlan, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   await loadLocal();
   await refresh('auto');
 }

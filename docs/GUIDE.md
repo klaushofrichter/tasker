@@ -77,7 +77,8 @@ automatic refresh, the quit confirmation and hiding the development lists.
 **File → Export…** writes a complete backup to `Tasker yyyy-mm-dd-hh-mm.json` in Downloads: every
 Google Tasks list and task (completed included), plus filters, settings and unsynced changes.
 
-**File → Restore…** lists your recent exports and previews the one you pick. You choose what to restore:
+**File → Restore…** lists your recent exports (plain or gzip-compressed `.json.gz`) and previews
+the one you pick. You choose what to restore:
 
 - **Filters, settings and unsynced changes:** replace the ones on this Mac.
 - **Tasks missing from Google:** open tasks that Google no longer has come back as new tasks, ready

@@ -4,7 +4,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const errors = [];
   const dom = await JSDOM.fromFile(path + 'index.html', { runScripts: 'dangerously', resources: 'usable', url: 'file://' + path + 'index.html', pretendToBeVisual: true,
-    beforeParse(w) { w.CSS = { escape: s => s.replace(/["\\]/g, '\\$&') }; w.structuredClone = structuredClone; w.addEventListener('error', e => errors.push(e.message)); } });
+    beforeParse(w) { w.CSS = { escape: s => s.replace(/["\\]/g, '\\$&') }; w.structuredClone = structuredClone; for (const k of ['ReadableStream', 'DecompressionStream', 'TextDecoder']) w[k] ||= globalThis[k]; w.addEventListener('error', e => errors.push(e.message)); } });
   const w = dom.window, d = w.document, $ = s => d.querySelector(s);
   await sleep(1500);
   const T = w.__taskerSample; if (!T) throw new Error('sample not booted; errors: ' + errors.join('; '));
@@ -140,6 +140,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const afterSync = openCount();
   await T.previewRestore(full, 'Tasker full.json');
   check((!$('#rsTasks') || $('#rsTasks').disabled) && openCount() === afterSync && !Object.values(SS.records).some(r => r.kind === 'create'), 'after Sync, restoring again adds nothing');
+  // gzip-compressed exports restore too; damaged ones are refused
+  const zbytes = new Uint8Array(require('zlib').gzipSync(Buffer.from(full)));
+  await T.readExportBytes(zbytes, 'Tasker full.json.gz');
+  check(/Tasker full\.json\.gz/.test($('#rsPrev').textContent) && /Google Tasks: 4 lists/.test($('#rsPrev').textContent) && !$('#rsGo').disabled, 'a gzip export previews like plain JSON');
+  await T.readExportBytes(new Uint8Array(Buffer.from(full)), 'Tasker full.json');
+  check(/Google Tasks: 4 lists/.test($('#rsPrev').textContent), 'plain JSON bytes still read');
+  await T.readExportBytes(zbytes.slice(0, 40), 'broken.json.gz');
+  check(/could not be decompressed/.test($('#rsPrev').textContent) && $('#rsGo').disabled, 'a damaged gzip file is refused');
   $('#rsCancel').click();
   // in the app the Settings button is hidden; the [hidden] rule must beat .ib{display:grid}
   $('#settingsBtn').hidden = true;
