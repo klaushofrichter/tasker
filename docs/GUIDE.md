@@ -89,7 +89,7 @@ queued.
 
 **File → Tasker Settings…** holds Google sync on or off, appearance, what the menu bar shows, the
 days shown in Load, how often to check Google Tasks for changes (never, or every 5, 15 or 30
-minutes; the check only marks **Sync**), the quit confirmation and hiding the development lists.
+minutes; the check only marks **Sync**, and with Never it still runs once at launch), the quit confirmation and hiding the development lists.
 
 ## Google sync on or off
 
@@ -99,13 +99,13 @@ away with its copy and checks Google in the background; a dot on **Sync** means 
 and its tooltip says why. With it off, tasks live only on this Mac
 (`~/.config/tasker/tasks.json`), changes are saved immediately, and no Google sign-in is needed.
 
-- **Signing in:** **File → Sign in to Google…**, or **Sign in to Google…** in Settings, runs
+- **Signing in:** **File → Sign in to Google…**, or **Sign in to Google…** in Settings (**Sign in again…** once signed in), runs
   `gws auth login` for Tasker's `gws` profile and opens Google's sign-in page in your browser (a
   link to it shows too, and **Cancel** stops waiting). It needs the Cloud project from the
   [setup](SETUP.md); without it, Tasker offers the setup guide. Settings shows the account.
 - **Turning sync on** uses your `gws` sign-in and syncs before you continue.
   Tasks from this Mac, completed ones included, are added to Google Tasks without doubling any
-  that are already there (same title and due date in a list of the same name). If Google can't be
+  that are already there (same title, due date and open/done status in a list of the same name). If Google can't be
   reached, Tasker stays on this Mac.
 - **Turning sync off** syncs your pending changes first, then keeps an exact copy of your Google
   tasks on this Mac, every field included. If Google can't be reached at that moment, the last copy
@@ -132,7 +132,8 @@ local data is exported.
   with Google sync on, saved at once with it off. Lists they need are created when you confirm.
 
 Restore never changes or deletes an existing task, and restoring twice adds nothing new. The
-current state is backed up to `~/.config/tasker/backups/` first.
+current state is backed up to `~/.config/tasker/backups/` first (while you try sample tasks, to
+their own folder).
 
 ## Menus and keys
 
@@ -144,7 +145,7 @@ current state is backed up to `~/.config/tasker/backups/` first.
 | Help | About Tasker · Tasker on GitHub · Setting up Google sync |
 
 In the description editor, ⌘B, ⌘I, ⌘U and ⌘K add bold, italic, underline and a link. Esc closes
-dialogs and the detail pane; the arrow keys move the focused divider. The Dock icon shows how many
+dialogs (not confirmation questions) and the detail pane; the arrow keys move the focused divider. The Dock icon shows how many
 tasks are due today or overdue.
 
 ## The menu bar

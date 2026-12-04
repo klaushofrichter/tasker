@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/klaushofrichter/tasker?label=release&color=blue)](https://github.com/klaushofrichter/tasker/releases)
 [![Tests](https://github.com/klaushofrichter/tasker/actions/workflows/test.yml/badge.svg)](https://github.com/klaushofrichter/tasker/actions/workflows/test.yml)
 <!-- Static assertion: GitHub publishes no endpoint for alert status. -->
-[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](https://github.com/klaushofrichter/tasker/security/dependabot)
+[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](https://github.com/klaushofrichter/tasker/blob/main/.github/dependabot.yml)
 <!-- No version numbers in this README: the release badge and the releases page carry them. -->
 
 A Mac app for your tasks, with its own window and a menu-bar list of what is due. Tasker is a
@@ -39,14 +39,14 @@ background. When a sync is needed, because you changed something or Google Tasks
 **Sync** button gets a dot and its tooltip says why. Your Google sign-in stays with `gws` on your
 Mac.
 
-**Signing in:** **File → Sign in to Google…** (also in Settings, and offered when Google can't be
-reached) runs `gws auth login` for Tasker's own `gws` profile and opens Google's sign-in page in your
+**Signing in:** **File → Sign in to Google…** (also in Settings, and offered at the first start if
+Google can't be reached) runs `gws auth login` for Tasker's own `gws` profile and opens Google's sign-in page in your
 browser. It needs the one-time Google Cloud project from [the setup](docs/SETUP.md); without it,
 Tasker points you there.
 
 **Turning sync on** uses your `gws` sign-in and syncs before you continue.
 Tasks on this Mac, completed ones included, are added to Google Tasks; tasks already there (same
-title and due date in a list of the same name) are not added twice. If Tasker can't reach Google, or
+title, due date and open/done status in a list of the same name) are not added twice. If Tasker can't reach Google, or
 you cancel, it keeps working on this Mac. **Turning sync off** first syncs any changes you haven't
 synced yet, then keeps an exact copy of your Google tasks on this Mac (if Google can't be reached
 at that moment, the last copy Tasker read is used, open tasks only). Google Tasks keeps its copy,
@@ -107,7 +107,7 @@ The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots s
 | Action | What it does |
 | --- | --- |
 | Save, tick done, + New task | Stored on your Mac in `~/.config/tasker/state.json`. Google is not touched. |
-| Background check | At launch (when Tasker has a copy from before), then as often as set in **Settings → Check Google Tasks for changes** and when the window comes back after a minute or more (unless that setting is Never), Tasker reads Google Tasks and compares it with its copy. It only marks the **Sync** button; it changes nothing. |
+| Background check | At launch (when Tasker has a copy from before), Tasker reads Google Tasks and compares it with its copy. Unless **Settings → Check Google Tasks for changes** is Never, it checks again as often as set there, and when the window comes back more than a minute after the last check. It only marks the **Sync** button; it changes nothing. |
 | **Refresh** (⌘R) | Imports Google's data. New tasks appear. If a task you changed locally also changed in Google, the conflict dialog opens. Never writes to Google. |
 | **Sync** (⌘S) | Refreshes first. If there are conflicts, you resolve them; then your changes are written to Google. |
 
@@ -157,7 +157,7 @@ Opened in a browser instead of the app, Tasker shows a made-up sample account on
 | `~/.config/tasker/filters.json` | Your filters |
 | `~/.config/tasker/settings.json` | Settings |
 | `~/.config/tasker/tasks.json` | Lists and tasks with Google sync off |
-| `~/.config/tasker/backups/` | Automatic full backup made before each restore |
+| `~/.config/tasker/backups/` | Automatic full backup made before each restore (while trying sample tasks, in `sample/backups/`) |
 | `~/.config/tasker/sample/` | While you try sample tasks: their tasks, filters and settings (deleted by **Start using Tasker**) |
 | `~/.config/gws-tasker/` | The `gws` profile Tasker uses (sign-in and OAuth client), separate from your default `gws` login |
 
@@ -205,4 +205,4 @@ Tests, the safety rules for the live test lists, publishing and releases:
 
 ## Acknowledgements
 
-The development of Tasker is hosted by [Skylar Technology](https://skylar.technology).
+The development of Tasker is hosted by [Skylar Technology LLC](https://skylar.technology).

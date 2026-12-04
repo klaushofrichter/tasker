@@ -7,7 +7,7 @@
 | `app/index.html` | The whole app: markup, styles, UI, `gws` bridge, backend switching (Google sync on/off), background check, export/restore, desktop integration |
 | `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document; `replace` makes it an exact copy, used when turning Google sync off), `copyAll` (used when turning Google sync on) and `KNOWN`, every field of the Google Tasks API. No UI, no I/O of its own: the backend and the file access come in as objects. |
 | `tests/sync.test.cjs` | Sync scenarios, offline (in-memory Google) or live (real Google Tasks) |
-| `tests/ui.test.cjs` | The page in sample mode under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, due shortcuts, export/restore (with gzip), the background check and Sync dot, the unknown-field warning, About, and turning Google sync off and on |
+| `tests/ui.test.cjs` | The page in the browser preview (mock Google) under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, due shortcuts, export/restore (with gzip), the background check and Sync dot, a failed sync keeping its error, the unknown-field warning, About, turning Google sync off and on, the sample tasks and Start using Tasker, the welcome screen, and sign-in in the preview |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
 | `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user |
 | `docs/GUIDE.md` | The illustrated user guide |
@@ -17,6 +17,8 @@ The app has no build step and no runtime dependencies. `jsdom` (UI test) and `pl
 (screenshots) are development dependencies only.
 
 ## Tests
+
+Node 26 (`.nvmrc`, `engines` in `package.json`):
 
 ```sh
 npm ci
@@ -54,15 +56,16 @@ each copy, and checking that a repeated copy adds nothing. Turning sync off in t
   test's `insertList` refuses any other name, and a run that finds this list already there refuses
   to start.
 
-Every call in the tests that reads or writes tasks, or creates a list, goes through a guard that
-throws before `gws` runs if it targets any other list. (Reading the list names is not guarded.) Never weaken that guard: the live tests run against a real account.
+Every task read or write in the tests, and every list the engine creates, goes through a guard
+that throws before `gws` runs if it targets any other list. The harness itself only creates and
+deletes `Tasker Testing 2` and `Tasker Testing New`. (Reading the list names is not guarded.) Never weaken that guard: the live tests run against a real account.
 
 In the app, **Settings → Hide the "Tasker Testing" lists** removes every list whose name starts with
 "Tasker Testing" from filters, the list picker, "All lists" views and the menu bar.
 
 ## Screenshots and the mock user
 
-Opened outside the Claude desktop app (a browser, jsdom), Tasker runs in **sample mode**: an
+Opened outside the Claude desktop app (a browser, jsdom), Tasker runs as the **browser preview**: an
 in-memory Google with a made-up user, **`alex.rivera@example.com`**, and four lists (Current, Home
 Projects, Work, Errands) of fictional tasks. Due dates are relative to today, so the data always
 looks current. The sample data is `sampleData()` in `app/index.html`; the UI test and the
@@ -118,6 +121,6 @@ Everything lives in `~/.config/tasker/` (see the README):
 | `tasks.json` (tasks with sync off) | `localStore` in `app/engine.js`: `{ app: 'tasker-local', format: 1, lists, tasks }`, tasks as Google Tasks returns them plus `listId` |
 | `google-cache.json` (last copy read from Google) | `saveCache` in `app/index.html`: `{ at, account, lists, tasks }` |
 | `filters.json`, `settings.json` | `DEFAULT_FILTERS` and `SETTINGS_DEFAULT` in `app/index.html` |
-| `sample/` (while trying sample tasks) | The same files for the sample tasks; `trySample` and `startUsing` in `app/index.html`. Tasker is in that mode while `sample/tasks.json` exists; with none of the other files present, it shows the welcome screen |
+| `sample/` (while trying sample tasks) | The same files for the sample tasks; `trySample` and `startUsing` in `app/index.html`. Tasker is in that mode while `sample/tasks.json` exists. When none of `settings.json`, `state.json`, `filters.json`, `google-cache.json` or `tasks.json` is in `~/.config/tasker/`, it shows the welcome screen (`hasRealData`) |
 
 In the browser preview the same data goes to `localStorage`.

@@ -12,7 +12,7 @@
    PICTURE the task list itself, grouped by day, opening at the top of the window
    COLOUR white / near-black ground, graphite ink, Tasker orange #ff5a1f for today, overdue and actions
    TYPE system SF (the Mac's own lettering) for everything, heavy weights for day headings
-   LAYOUT title bar with filters and +, list on the left, detail pane on the right; pane overlays under 760px */
+   LAYOUT title bar with filters and +, list on the left, detail pane on the right; pane overlays under 700px */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1b1d);--bar:light-dark(#f4f3f1,#232325);--ink:light-dark(#1d1d1f,#f2f2f4);--mute:light-dark(#6e6e73,#98989f);--line:light-dark(#e6e4e0,#333336);--hover:light-dark(#f6f5f2,#29292c);--sel:light-dark(#fff0e9,#3a2a22);--acc:#ff5a1f;--acc-ink:light-dark(#d9400a,#ff7a45);--card:light-dark(#ffffff,#2a2a2d);--we-bg:light-dark(#e9f0fb,#1c2738);--we-bg-on:light-dark(#d8e5f8,#253450);--we-ink:light-dark(#2f5f9e,#8fb3e8)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -284,7 +284,7 @@ main.nodetail #detail{display:none}
     <input type="file" id="rsFile" accept=".json,.gz,application/json,application/gzip" hidden>
     <button type="button" class="btn" id="rsChoose">Choose file…</button>
     <div id="rsPrev"></div>
-    <div class="foot"><small id="rsMsg">Your current data is backed up first, to ~/.config/tasker/backups.</small>
+    <div class="foot"><small id="rsMsg"></small>
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="rsCancel">Cancel</button><button type="button" class="btn pri" id="rsGo" disabled>Restore</button></span></div>
   </div>
 </div>
@@ -1256,8 +1256,10 @@ async function exportToFile(dir) {
   } catch (e) { S.error = 'Export failed: ' + e.message; render(); }
 }
 let RS = null;
+const backupsShown = () => '~/.config/tasker' + (S.trying ? '/sample' : '') + '/backups';   // where restore backs up (DIR/backups)
 async function openRestore() {
   RS = null; $('#rsPrev').innerHTML = ''; $('#rsGo').disabled = true; $('#rsFile').value = '';
+  $('#rsMsg').textContent = DIR ? `Your current data is backed up first, to ${backupsShown()}.` : '';
   $('#rsRecent').innerHTML = '';
   if (desktop?.fs) {
     try {
@@ -1348,7 +1350,7 @@ $('#rsGo').onclick = async () => {
     const added = doTasks ? await restoreTasks(RS.plan) : 0;
     $('#rsheet').classList.remove('open');
     S.info = [doLocal && 'Local data restored.', added && (isLocal() ? `${plural(added, 'task')} put back.` : `${plural(added, 'task')} put back; press Sync to write ${added === 1 ? 'it' : 'them'} to Google.`)].filter(Boolean).join(' ')
-      + (DIR ? ' The previous data was backed up to ~/.config/tasker/backups.' : '');
+      + (DIR ? ` The previous data was backed up to ${backupsShown()}.` : '');
     render(); refresh('manual');
   } catch (e) { $('#rsMsg').textContent = 'Restore failed: ' + e.message; $('#rsGo').disabled = false; }
 };

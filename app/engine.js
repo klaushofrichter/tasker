@@ -8,7 +8,7 @@
    api.patch(listId, id, body) -> task      (no nulls: gws rejects them)
    api.update(listId, id, body) -> task     (full replace; used to clear fields)
    api.del(listId, id) -> void
-   api.insertList(title) -> list            (only when a new list is pushed)
+   api.insertList(title) -> list            (a new list: on push, by copyAll and by restore)
    A record holds one task's unsynced change:
    { key, kind: 'update'|'create', listId, id, base: fields|null, changes: {title?, notes?, due?, status?, listId?}, at }
    `base` is the Google state the change was made against.
@@ -239,7 +239,7 @@
   }
 
   /* Switching backends: copy every list (matched by title) and task (completed too) from one
-     backend to another. A task the target already has in that list (same title and due date) is
+     backend to another. A task the target already has in that list (same title, due date and status) is
      skipped, so copying again adds nothing. Order is kept: both backends put a new task on top, so
      each list is copied bottom-up. Subtasks arrive as ordinary tasks. opts.only(list) limits the
      lists copied. */

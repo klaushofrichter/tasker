@@ -1,7 +1,7 @@
 // Sync scenarios for the Tasker engine.
 //   node tests/sync.test.cjs              offline: an in-memory fake of Google Tasks (used in CI)
 //   TASKER_LIVE=1 node tests/sync.test.cjs  live: the real Google Tasks API through gws,
-//                                         confined to the "Tasker Testing" list (see docs/DEVELOPMENT.md)
+//                                         confined to the "Tasker Testing" lists (see docs/DEVELOPMENT.md)
 // In live mode every API call is checked: anything aimed at another list throws before gws runs.
 const { execFile } = require('child_process');
 const os = require('os');
