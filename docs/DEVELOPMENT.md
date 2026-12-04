@@ -62,13 +62,19 @@ Claude Code:
 
 ## Releases
 
-1. Bump `version` in `package.json` and commit.
-2. Tag and push: `git tag v<version> && git push origin v<version>`.
-3. The **Release** workflow runs the tests, checks that the tag matches `package.json`, builds the
-   zip (with the version stamped into `index.html`; shown in Settings) and creates the GitHub
-   release with generated notes.
+Versions are **calendar versions, `YYYY.MM.DD.N`**: the release date in US Central time and a
+counter for that day, tagged `v<version>` (for example `v2026.12.04.1`). They are computed when a
+release is made, from the existing release tags, and are not stored in the sources, so there is
+nothing to bump.
 
-`npm run release` builds the same zip locally into `dist/`.
+1. Make sure `main` is green.
+2. Run the **Release** workflow: Actions → Release → *Run workflow*, or
+   `gh workflow run release.yml -R klaushofrichter/tasker`.
+3. It runs the tests and the audit, computes the version, builds the zip with the version stamped
+   into `index.html` (shown in Tasker's Settings) and creates the GitHub release with generated
+   notes.
+
+`npm run release` builds the same zip locally into `dist/`, with the version `dev`.
 
 ## Data files
 

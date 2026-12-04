@@ -1,6 +1,5 @@
 {
   "name": "tasker",
-  "version": "2.0.0",
   "private": true,
   "description": "A Mac menu-bar app for Google Tasks, built as a Claude artifact. Local-first edits with explicit sync and conflict resolution.",
   "license": "MIT",

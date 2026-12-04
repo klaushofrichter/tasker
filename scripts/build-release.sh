@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Builds dist/tasker-<version>.zip: the app files with the version stamped in,
-# plus the README, setup guide and license. Run: npm run release
+# plus the README, setup guide and license.
+#   npm run release                  local build, version "dev"
+#   bash scripts/build-release.sh 2026.12.04.1   what the Release workflow runs
+# Versions are calendar versions (YYYY.MM.DD.N), computed by the Release
+# workflow from the existing release tags, not stored in the sources.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="${1:-$(node -p "require('./package.json').version")}"
+VERSION="${1:-dev}"
 VERSION="${VERSION#v}"
 OUT="dist/tasker-${VERSION}"
 rm -rf "$OUT" "$OUT.zip"

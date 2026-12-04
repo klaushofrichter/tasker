@@ -1,10 +1,15 @@
 name: Release
+# Run from the Actions tab (or `gh workflow run release.yml`). Builds the zip
+# and publishes a GitHub release with a calendar version (YYYY.MM.DD.N).
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -17,10 +22,36 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Check the tag matches package.json
-        run: test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./package.json').version")"
-      - run: npm run release
+      - run: npm audit --audit-level=high
+
+      - name: Generate the version
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Calendar versioning, generated here rather than carried in the
+          # sources: nothing to remember to bump, and the number says when the
+          # build shipped. Dated in Central time so an evening release is not
+          # filed under tomorrow.
+          DATE=$(TZ=America/Chicago date +%Y.%m.%d)
+          # Same-day counter from the releases that already exist. Listed in its
+          # own assignment so a gh failure fails the step instead of reading as
+          # "no releases today" and reusing a version.
+          RELEASES=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
+                       --json tagName -q '.[].tagName')
+          TODAY=$(printf '%s\n' "$RELEASES" | grep -c "^v${DATE}\." || true)
+          VERSION="${DATE}.$((TODAY + 1))"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$VERSION"
+
+      - run: bash scripts/build-release.sh "${{ steps.ver.outputs.version }}"
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "dist/tasker-${GITHUB_REF_NAME#v}.zip" --title "Tasker ${GITHUB_REF_NAME#v}" --generate-notes
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "dist/tasker-$VERSION.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$VERSION" --generate-notes
