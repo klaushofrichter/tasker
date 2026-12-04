@@ -35,7 +35,7 @@ const live = {
     const out = await gws(['tasks', 'tasks', 'list', '--page-all', '--params', JSON.stringify({ tasklist: listId, maxResults: 100, showCompleted: completed, showHidden: completed })]);
     return out.split('\n').filter(l => l.trim().startsWith('{')).flatMap(l => JSON.parse(l).items || []);
   },
-  async move(listId, id) { await gws(['tasks', 'tasks', 'move', '--params', JSON.stringify({ tasklist: listId, task: id })]); },
+  async move(listId, id, dest) { return one(await gws(['tasks', 'tasks', 'move', '--params', JSON.stringify({ tasklist: listId, task: id, ...(dest && { destinationTasklist: dest }) })])); },
   async createList(title) { return one(await gws(['tasks', 'tasklists', 'insert', '--json', JSON.stringify({ title })])); },
   async deleteList(id) { await gws(['tasks', 'tasklists', 'delete', '--params', JSON.stringify({ tasklist: id })]); },
 };
@@ -61,7 +61,8 @@ function fakeGoogle() {
       Object.assign(t, body, { id, updated: now() }); norm(t); return out(t); },
     async del(listId, id) { const i = store.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw new Error('404 not found'); store.splice(i, 1); },
     async list(listId, completed) { return store.filter(t => t.listId === listId && (completed || t.status !== 'completed')).map(out); },
-    async move(listId, id) { const t = find(listId, id); n++; t.position = '0'.padStart(20, '0') + n; },
+    /* Within the list (to the top), or with dest to the top of another list: the same task, every field kept. */
+    async move(listId, id, dest) { const t = find(listId, id); if (!t) throw new Error('404 not found'); n++; if (dest) t.listId = dest; t.position = '0'.padStart(20, '0') + n; return out(t); },
   };
 }
 
@@ -73,6 +74,7 @@ const api = {
   async patch(listId, id, body) { guard(listId); this.calls++; return B.patch(listId, id, body); },
   async update(listId, id, body) { guard(listId); this.calls++; return B.update(listId, id, body); },
   async del(listId, id) { guard(listId); this.calls++; return B.del(listId, id); },
+  async move(listId, id, dest) { guard(listId); guard(dest); this.calls++; return B.move(listId, id, dest); },
   /* Reading the list names is harmless; reading tasks goes through the guard. */
   async lists() { return B.lists(); },
   async list(listId, completed) { guard(listId); this.calls++; return B.list(listId, completed); },
@@ -494,6 +496,28 @@ async function scenario(name, fn) {
     await E.push(recs, api);
     eq((await remote()).length, 0, 'gone from the first list');
     eq((await remoteOf(LIST2)).map(x => [x.title, x.notes, E.fieldsOf(x).due]), [['Moving task', 'travels along', today]], 'in the second list');
+  });
+
+  await scenario('a move keeps the task itself: same id, and a mail link stays', async () => {
+    const t = await seed('Made from an email', { notes: 'keep the link' });
+    const link = [{ type: 'email', description: 'Re: the quote', link: 'https://mail.google.com/mail/#all/abc' }];
+    if (!LIVE) await B.patch(LIST, t.id, { links: link });   // only Gmail can set this in real Google
+    const v = E.view(await remote(), {});
+    const r = await E.push(E.edit({}, vt(v, t.id), { ...vt(v, t.id), listId: LIST2, title: 'Made from an email (moved)' }), api);
+    eq(r.results.map(x => [x.ok, x.id]), [[true, t.id]], 'result');
+    const moved = await remoteOf(LIST2);
+    eq(moved.map(x => [x.id, x.title, x.notes]), [[t.id, 'Made from an email (moved)', 'keep the link']], 'the same task in the second list');
+    if (!LIVE) eq(moved[0].links, link, 'mail link kept');
+    eq((await remote()).length, 0, 'gone from the first list');
+  });
+
+  await scenario('local store: a move keeps every field', async () => {
+    const store = E.localStore(memIO());
+    const a = await store.insertList('A'), b = await store.insertList('B');
+    await store.replace([a, b], [{ id: 'x', listId: a.id, title: 'From mail', status: 'needsAction', links: [{ type: 'email', link: 'https://mail.google.com/x' }] }]);
+    await E.push(E.edit({}, E.view([{ ...(await store.get(a.id, 'x')), listId: a.id }], {})[0], { ...E.view([{ ...(await store.get(a.id, 'x')), listId: a.id }], {})[0], listId: b.id }), store);
+    const t = await store.get(b.id, 'x');
+    eq([!!t, t?.links?.[0]?.link, (await store.list(a.id, true)).length], [true, 'https://mail.google.com/x', 0], 'moved with its link');
   });
 
   await scenario('move and edit together', async () => {

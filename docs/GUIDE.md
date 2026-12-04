@@ -33,6 +33,10 @@ own tasks wait untouched, unsynced changes included.
 - **Rows by day:** overdue days first (in orange), then Today, Tomorrow and the following days.
 - **Tick the circle** to mark a task done. With Google sync on, like every edit, it stays on your
   Mac until you sync (the orange dot marks unsynced changes); with sync off it is saved at once.
+- **Tasks from Gmail** (added with Gmail's *Add to Tasks*) show a small envelope after the title;
+  the details have **Open in Gmail** with the email's subject. Tasks assigned to you in Google Docs
+  or Chat get a link icon and **Open in Google Docs** or **Open in Google Chat**. Tasker keeps these
+  links, also when you move the task to another list, but never creates new ones.
 - **Task details** open on the right. Drag the divider to resize; double-click it to go back to
   50:50. Click the **date** under the title (for example
   "Today · Fri, Dec 4") to change it: a window offers **Today**, **Tomorrow**, **In 3 days**,

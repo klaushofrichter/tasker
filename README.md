@@ -125,7 +125,17 @@ Tasker edits a task's **title, notes, due date and done status**, and moves task
 Google Tasks has more fields: subtasks (`parent`), order (`position`), links and assignments from
 Gmail, Chat or Docs (`links`, `assignmentInfo`, `webViewLink`), and `hidden`/`deleted` flags. These
 are read-only in the API or bookkeeping, and Tasker leaves them as they are in Google. Exports and
-the copy made when you turn sync off keep every field. If Google Tasks ever sends a field Tasker
+the copy made when you turn sync off keep every field.
+
+**Tasks made from an email or assigned in Docs or Chat.** When you add a task from Gmail, Google
+stores a link to the email with the task (`links`, type `email`); a task assigned to you in a Google
+Doc or a Chat space carries a link back there (`assignmentInfo`). Google Calendar shows tasks from
+the same Google Tasks data, links included; tasks created in Calendar are ordinary tasks. Tasker
+shows these links (an envelope or link icon in the list, **Open in Gmail**, **Google Docs** or
+**Google Chat** in the details) and keeps them: edits, ticking done and moving a task to another
+list keep the same task in Google, so its link stays. Only Google's own apps create such links;
+Tasker never makes new ones, so a task that Tasker creates (a new task, one put back by Restore, or
+one copied to Google when you turn sync on) has none. If Google Tasks ever sends a field Tasker
 doesn't know, a warning names it.
 
 ## Requirements

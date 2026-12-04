@@ -8,6 +8,7 @@
    api.patch(listId, id, body) -> task      (no nulls: gws rejects them)
    api.update(listId, id, body) -> task     (full replace; used to clear fields)
    api.del(listId, id) -> void
+   api.move(listId, id, toListId) -> task   (optional: the task itself moves; without it, insert + del)
    api.insertList(title) -> list            (a new list: on push, by copyAll and by restore)
    A record holds one task's unsynced change:
    { key, kind: 'update'|'create', listId, id, base: fields|null, changes: {title?, notes?, due?, status?, listId?}, at }
@@ -71,7 +72,7 @@
       const key = keyOf(r.listId, r.id), rec = records[key], base = fieldsOf(r);
       seen.add(key);
       const cur = rec ? { ...rec.base, ...pickF(rec.changes) } : base;
-      out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, ...cur, base, position: r.position, webViewLink: r.webViewLink, pending: !!rec, isNew: false });
+      out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, ...cur, base, position: r.position, webViewLink: r.webViewLink, links: r.links, assignmentInfo: r.assignmentInfo, pending: !!rec, isNew: false });
     }
     for (const rec of Object.values(records)) {
       if (seen.has(rec.key) || rec.kind === 'list') continue;
@@ -160,7 +161,14 @@
       try {
         if (isNewList(rec.listId) || isNewList(rec.changes.listId)) throw new Error('Its new list could not be created in Google');
         const target = rec.changes.listId || rec.listId;
-        if (rec.kind === 'create' || target !== rec.listId) {
+        if (rec.kind !== 'create' && target !== rec.listId && api.move) {
+          /* A real move keeps the task itself (its id, and what only Google can set, such as the
+             link to the email it was made from); then the other changes are written there. */
+          await api.move(rec.listId, rec.id, target);
+          const ch = pickF(rec.changes);
+          if (Object.keys(ch).length) await writeUpdate(api, { ...rec, listId: target, changes: ch });
+          results.push({ key: rec.key, ok: true, id: rec.id });
+        } else if (rec.kind === 'create' || target !== rec.listId) {
           const full = { ...(rec.base || {}), ...pickF(rec.changes) };
           const t = await api.insert(target, bodyOf(full, true));
           if (rec.kind !== 'create') await api.del(rec.listId, rec.id);
@@ -233,6 +241,11 @@
         await load(); const t = find(listId, id); if (!t) throw missing();
         for (const k of Object.keys(t)) if (!['id', 'listId', 'position'].includes(k)) delete t[k];
         Object.assign(t, body, { id, updated: now() }); norm(t); await save(); return out(t);
+      },
+      /* Moves the task itself to the top of another list, every field kept. */
+      async move(listId, id, dest) {
+        await load(); const t = find(listId, id); if (!t) throw missing(); if (!data.lists.some(l => l.id === dest)) throw missing();
+        t.listId = dest; t.position = top(dest); t.updated = now(); await save(); return out(t);
       },
       async del(listId, id) { await load(); const i = data.tasks.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw missing(); data.tasks.splice(i, 1); await save(); },
     };

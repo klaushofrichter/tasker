@@ -102,6 +102,11 @@ body.resizing{cursor:col-resize;user-select:none}
 .row:hover{background:var(--hover)}
 .row.on{background:var(--sel)}
 .row .t{font-weight:500;overflow-wrap:anywhere}
+.row .src{display:inline-flex;vertical-align:-1px;margin-left:6px;color:var(--mute)}
+.srcl{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none;max-width:100%}
+.srcl:hover{border-color:var(--acc)}.srcl svg{flex:none;color:var(--acc-ink)}
+.srcl span{display:flex;flex-direction:column;min-width:0}.srcl b{font-size:13px;font-weight:600}
+.srcl small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .s{grid-column:2/4;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-2px}
 .row .l{color:var(--mute);font-size:12px;white-space:nowrap;padding-top:2px}
 .row.done .t{text-decoration:line-through;color:var(--mute)}
@@ -463,6 +468,7 @@ const gapi = {
   patch: async (listId, id, body) => one(await run(['tasks', 'tasks', 'patch', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
   update: async (listId, id, body) => one(await run(['tasks', 'tasks', 'update', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
   del: async (listId, id) => { await run(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]); },
+  move: async (listId, id, dest) => one(await run(['tasks', 'tasks', 'move', '--params', P({ tasklist: listId, task: id, destinationTasklist: dest })])),
   insertList: async title => one(await run(['tasks', 'tasklists', 'insert', '--json', P({ title })])),
   async lists() { await initGws(); return pages(await run(['tasks', 'tasklists', 'list', '--page-all', '--params', P({ maxResults: 100 })])).flatMap(p => p.items || []); },
   async list(listId, completed) {
@@ -475,6 +481,7 @@ const sapi = {
   async get(listId, id) { return S.sampleStore.find(t => t.listId === listId && t.id === id) || null; },
   async insert(listId, body) { const t = { id: 's' + Date.now() + Math.random().toString(36).slice(2, 5), status: 'needsAction', ...body, listId, position: String(S.sampleStore.length).padStart(5, '0') }; S.sampleStore.push(t); return t; },
   async patch(listId, id, body) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); Object.assign(t, body); return t; },
+  async move(listId, id, dest) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); t.listId = dest; t.position = '0'; return t; },
   async update(listId, id, body) { const i = S.sampleStore.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw new Error('404 not found'); S.sampleStore[i] = { ...body, id, listId }; return S.sampleStore[i]; },
   async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
   async insertList(title) { const l = { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 5), title }; S.sampleLists.push(l); return l; },
@@ -684,11 +691,22 @@ const byDue = (a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') |
 const visible = () => { const f = curF(); return S.tasks.filter(t => matchF(f, t)).sort(byDue); };
 const conflictKeys = () => new Set(S.conflicts.map(c => c.key));
 
+/* Where Google says a task came from: an email (links, from Gmail) or an assignment in Docs or Chat
+   (assignmentInfo). Google sets these and Tasker keeps them; it never makes new ones. */
+const SOURCE_NAME = { email: 'Gmail', DOCUMENT: 'Google Docs', SPACE: 'Google Chat' };
+function sources(t) {
+  const out = (t.links || []).filter(l => l?.link?.startsWith('https://')).map(l => ({ kind: l.type === 'email' ? 'email' : 'link', name: SOURCE_NAME[l.type] || 'the source', text: l.description || '', href: l.link }));
+  const a = t.assignmentInfo;
+  if (a?.linkToTask?.startsWith('https://')) out.push({ kind: 'assigned', name: SOURCE_NAME[a.surfaceType] || 'Google', text: a.surfaceType === 'DOCUMENT' ? 'Assigned to you in a document' : 'Assigned to you in Chat', href: a.linkToTask });
+  return out;
+}
+const MAIL_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+const LINK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
 function rowHtml(t, ck) {
   const sub = plain(t.notes);
   return `<div class="row${t.key === S.sel ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" tabindex="0">
     <input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>
-    <div class="t">${esc(t.title || '(untitled)')}</div>
+    <div class="t">${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}</div>
     <div class="l">${curF().lists.length !== 1 && S.lists.length > 1 ? esc(listName(t.listId)) : ''}</div>
     ${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
 }
@@ -862,6 +880,7 @@ function renderDetail() {
     <h3>${esc(t.title || '(untitled)')}</h3>
     <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}" id="dDue" title="Change the due date" aria-haspopup="dialog">${k ? esc(dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k))) + (k < tk ? ' · overdue' : '') : 'No date'}</button><span class="pill">${esc(listName(t.listId))}</span>${t.status === 'completed' ? '<span class="pill">Done</span>' : ''}${t.pending ? `<span class="pill hot">${t.isNew ? 'New, not synced' : 'Not synced'}</span>` : ''}</div>
     <div class="notes">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
+    ${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}
     <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.pending ? `<button class="btn" id="dRevert">${t.isNew ? 'Delete draft' : 'Revert'}</button>` : ''}${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}</div>`;
 }
 
@@ -1637,6 +1656,8 @@ function sampleData() {
     ['Oil change', 7, 'd', ''],
     ['Find a replacement watch strap', null, 'd', ''],
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
+  /* Like a task added from Gmail: Google sets the link, Tasker only shows and keeps it. */
+  tasks[0].links = [{ type: 'email', description: 'Northwind: Q4 invoice and timesheet', link: 'https://mail.google.com/mail/u/0/#inbox/sample' }];
   return { lists, tasks };
 }
 const SAMPLE_FILTERS = () => [

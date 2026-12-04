@@ -28,7 +28,10 @@ npm run test:live   # the same sync scenarios against the real Google Tasks API
 
 The offline backend in `tests/sync.test.cjs` imitates Google Tasks behind `gws` where it matters:
 completed tasks are hidden from list results, deleted tasks return 404, and request bodies with
-`null` values are rejected, as `gws` does. That last point is why clearing a due date or un-completing
+`null` values are rejected, as `gws` does. A move to another list is Google's `tasks.move` with
+`destinationTasklist`, which keeps the task (its id and read-only fields such as a Gmail link); the
+fake does the same, and one scenario checks that a mail link survives (offline only: only Gmail can
+set one). That last point is why clearing a due date or un-completing
 a task is written as a full update rather than a patch (see `writeUpdate` in `engine.js`).
 
 The backend tests run the engine against the local store (kept in memory) and copy local → Google

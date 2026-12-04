@@ -243,6 +243,25 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check(/Added 1 task from this Mac/.test(SS.info || ''), 'reports what was added: ' + SS.info);
     check(T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:') || !SS.lists.some(l => l.title === x.slice(6)))), 'filters still point at their lists');
   }
+  // where a task came from: the Gmail link is shown, kept, and moves with the task
+  {
+    const SS = T.S, st = SS.sampleStore.find(t => t.status !== 'completed' && SS.lists.some(l => l.id === t.listId));
+    st.links = [{ type: 'email', description: 'Northwind: Q4 invoice and timesheet', link: 'https://mail.google.com/mail/u/0/#inbox/sample' }];
+    await T.refresh('auto'); await sleep(50);
+    const src = SS.tasks.find(t => t.id === st.id);
+    const row = d.querySelector(`.row[data-key="${src.key}"]`);
+    check(!!row?.querySelector('.src svg') && /From Gmail: Northwind/.test(row.querySelector('.src').title), 'a task from Gmail is marked in the list');
+    row.click(); await sleep(20);
+    const a = $('#detail a.srcl');
+    check(a?.href.startsWith('https://mail.google.com/') && a.target === '_blank' && /Open in Gmail/.test(a.textContent) && /Q4 invoice/.test(a.textContent), 'details: Open in Gmail with the subject');
+    const other = SS.lists.find(l => l.id !== src.listId);
+    T.setRecords(T.E.edit(SS.records, src, { ...src, listId: other.id })); await T.sync(); await sleep(150);
+    const moved = SS.sampleStore.find(t => t.id === src.id);
+    check(moved?.listId === other.id && moved.links?.[0]?.link === src.links[0].link, 'moving it to another list keeps the same task and its link');
+    T.setRecords(T.E.edit(SS.records, SS.tasks.find(t => t.id === src.id), { ...SS.tasks.find(t => t.id === src.id), listId: src.listId })); await T.sync(); await sleep(150);
+    const bad = SS.tasks.find(t => !t.links?.length); bad.links = [{ type: 'email', link: 'javascript:alert(1)' }]; w.eval('render()');
+    check(!d.querySelector(`.row[data-key="${bad.key}"] .src`), 'only https links are shown'); delete bad.links;
+  }
   // filter editor: lists side by side, and words in the title or description
   {
     const before = JSON.stringify(T.FILTERS), wasFilter = T.S.filter;
