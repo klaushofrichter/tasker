@@ -178,6 +178,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // About shows the version
     T.openAbout();
     check($('#absheet').classList.contains('open') && /Version dev/.test($('#abBody').textContent) && /synced with Google Tasks/.test($('#abBody').textContent), 'About shows version and mode');
+    check($('#abGitHub').href === 'https://github.com/klaushofrichter/tasker' && $('#abGitHub').target === '_blank' && [...d.querySelectorAll('#abBody a')].map(x => x.href).join() === 'https://github.com/klaushofrichter/tasker/blob/main/docs/GUIDE.md,https://github.com/klaushofrichter/tasker/releases', 'About links to GitHub, the guide and the releases');
     $('#abClose').click();
   }
   // Google sync off and on again

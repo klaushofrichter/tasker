@@ -115,7 +115,8 @@ and its tooltip says why. With it off, tasks live only on this Mac
   with "My Tasks".
 
 The title bar shows the Google account, "Tasks on this Mac" or "Sample tasks". **About Tasker** (File or Help
-menu) and the Settings footer show the version.
+menu) and the Settings footer show the version; About also links to Tasker on GitHub, this guide
+and the release notes for the version you have.
 
 ## Export and restore
 

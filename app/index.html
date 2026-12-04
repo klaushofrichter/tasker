@@ -130,6 +130,7 @@ main.nodetail #detail{display:none}
 .notes ul,.ed ul{padding-left:20px;margin:6px 0}
 .notes p{margin:0 0 8px}
 .dbar{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 14px;font-size:13px;font-weight:550;cursor:pointer;min-height:34px}
 .btn:hover{background:var(--hover)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -293,7 +294,7 @@ main.nodetail #detail{display:none}
   <div class="sh" style="width:min(440px,100%)">
     <h4 id="abTitle">About Tasker</h4>
     <div id="abBody"></div>
-    <div class="foot"><small></small><button type="button" class="btn pri" id="abClose">OK</button></div>
+    <div class="foot"><a class="btn" id="abGitHub" href="https://github.com/klaushofrichter/tasker" target="_blank" rel="noopener">Tasker on GitHub</a><button type="button" class="btn pri" id="abClose">OK</button></div>
   </div>
 </div>
 <div id="asheet" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="askT">
@@ -355,6 +356,7 @@ const DEFAULT_FILTERS = () => [
 let FILTERS = DEFAULT_FILTERS();
 try { S.filter = localStorage.getItem('tasker.filter') || 'default'; } catch {}
 
+const GITHUB = 'https://github.com/klaushofrichter/tasker';
 let desktop = null, GWS = null, ENV = [], DIR = null, ROOT = null;   // ROOT: ~/.config/tasker; DIR: ROOT, or ROOT/sample while trying sample tasks
 const lsKey = name => 'tasker.' + (S.trying ? 'sample.' : '') + name;   // the same split in browser storage
 
@@ -1066,7 +1068,7 @@ async function continueLocally() {
 }
 
 /* ---------- first start, sample tasks, Google sign-in ---------- */
-const SETUP_URL = 'https://github.com/klaushofrichter/tasker/blob/main/docs/SETUP.md';
+const SETUP_URL = GITHUB + '/blob/main/docs/SETUP.md';
 function resetView() {
   Object.assign(S, { remote: [], tasks: [], conflicts: [], records: {}, sel: null, error: null, info: null, lastLoad: 0,
     googleAhead: false, offerLocal: false, checkError: null, newFields: null, failedRecords: null });
@@ -1153,9 +1155,12 @@ async function signIn() {
 /* ---------- about ---------- */
 const version = () => document.querySelector('meta[name=tasker-version]')?.content || 'dev';
 function openAbout() {
-  $('#abBody').innerHTML = `<p><b style="font-size:17px">Tasker</b><br>Version ${esc(version())}</p>
+  const v = version();
+  $('#abBody').innerHTML = `<p><b style="font-size:17px">Tasker</b><br>Version ${esc(v)}</p>
     <p>Your tasks on the Mac, ${S.trying ? 'showing sample tasks right now' : isLocal() ? 'kept on this Mac only' : `synced with Google Tasks${S.account ? ' (' + esc(S.account) + ')' : ''}`}.</p>
-    <p><a href="https://github.com/klaushofrichter/tasker" target="_blank" rel="noopener">github.com/klaushofrichter/tasker</a> · MIT License</p>`;
+    <p class="ablinks"><a href="${GITHUB}/blob/main/docs/GUIDE.md" target="_blank" rel="noopener">User guide</a>
+      · <a href="${v === 'dev' ? GITHUB + '/releases' : `${GITHUB}/releases/tag/v${esc(v)}`}" target="_blank" rel="noopener">${v === 'dev' ? 'Releases' : 'What’s new in this version'}</a>
+      · MIT License</p>`;
   $('#absheet').classList.add('open');
 }
 $('#abClose').onclick = () => $('#absheet').classList.remove('open');
@@ -1482,7 +1487,7 @@ function appMenu() {
     { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
     { label: 'Help', submenu: [
       { label: 'About Tasker', click: () => openAbout() },
-      { label: 'Tasker on GitHub', href: 'https://github.com/klaushofrichter/tasker', click: () => {} },
+      { label: 'Tasker on GitHub', href: GITHUB, click: () => {} },
       { label: 'Setting up Google sync', href: 'https://github.com/klaushofrichter/tasker/blob/main/docs/SETUP.md', click: () => {} } ] },
   ]).catch(() => {});
 }
