@@ -1,0 +1,104 @@
+# Setting up `gws` and Google Cloud for Tasker
+
+Tasker talks to Google Tasks through [`gws`](https://github.com/googleworkspace/cli), the Google
+Workspace command-line tool. This guide sets up:
+
+1. `gws` itself,
+2. a small Google Cloud project that lets `gws` sign in to your Google account, and
+3. a **separate `gws` profile** for Tasker, so Tasker can use a different Google account than your
+   everyday `gws` login (for example a personal @gmail.com account for tasks and a work account for
+   everything else).
+
+Allow about fifteen minutes. You need it once per Mac.
+
+## 1. Install `gws`
+
+```sh
+brew install googleworkspace-cli
+gws --version
+```
+
+Use the formula `googleworkspace-cli`. Homebrew also has an unrelated formula called `gws`
+(a git workspace manager) that installs a command with the same name.
+
+## 2. Create a Google Cloud project
+
+Sign in to the [Google Cloud Console](https://console.cloud.google.com/) **with the Google account
+that holds your tasks**, then:
+
+1. **Create a project**, for example "Tasker".
+2. **Enable the Google Tasks API:** APIs & Services → Library → *Google Tasks API* → Enable.
+   (Not "Tasks MCP API": that one is a different service and `gws` does not use it.)
+3. **Set up the consent screen:** Google Auth Platform (APIs & Services → OAuth consent screen).
+   - App name: Tasker. Support and developer contact: your own email address.
+   - **Audience: External.**
+   - Data access: add the scope `https://www.googleapis.com/auth/tasks`.
+4. **Publish the app:** Audience → **Publish app**, so its status is *In production*.
+   - Leaving it in *Testing* works only for accounts listed as test users, and Google ends those
+     sign-ins after **7 days**, so Tasker would stop working every week.
+   - You do not need Google's verification for your own use. The sign-in page warns that the app
+     is unverified (step 4 below).
+5. **Create the OAuth client:** Credentials → Create credentials → OAuth client ID →
+   Application type **Desktop app** → Create → **Download JSON**.
+
+## 3. Create Tasker's `gws` profile
+
+Tasker looks for a `gws` profile in `~/.config/gws-tasker`. Put the downloaded client file there:
+
+```sh
+mkdir -p ~/.config/gws-tasker && chmod 700 ~/.config/gws-tasker
+mv ~/Downloads/client_secret_*.json ~/.config/gws-tasker/client_secret.json
+chmod 600 ~/.config/gws-tasker/client_secret.json
+```
+
+## 4. Sign in
+
+```sh
+GOOGLE_WORKSPACE_CLI_CONFIG_DIR=~/.config/gws-tasker \
+GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file \
+gws auth login --scopes https://www.googleapis.com/auth/tasks
+```
+
+In the browser, choose the account that holds your tasks. Google warns *"Google hasn't verified
+this app"*: click **Advanced → Go to Tasker (unsafe)**, then **Allow**. It is your own app.
+
+What the two variables do:
+
+- `GOOGLE_WORKSPACE_CLI_CONFIG_DIR` keeps this login in `~/.config/gws-tasker` instead of
+  `~/.config/gws`.
+- `GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file` keeps this login's encryption key as a file in that
+  folder, so it does not replace the macOS keychain entry of your default `gws` login.
+
+Plain `gws` commands keep using your default login.
+
+## 5. Check it
+
+```sh
+GOOGLE_WORKSPACE_CLI_CONFIG_DIR=~/.config/gws-tasker GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file \
+gws tasks tasklists list | grep '"title"'
+```
+
+You should see your task lists. Tasker shows the signed-in account in its title bar.
+
+If `~/.config/gws-tasker` has no sign-in, Tasker falls back to your default `gws` login, which is
+fine if that is the account with your tasks and it has the Tasks scope.
+
+## Troubleshooting
+
+| Message or symptom | Cause and fix |
+| --- | --- |
+| `Error 403: org_internal` | The OAuth client belongs to a Google Workspace organization whose consent screen is *Internal*, so other accounts are refused. Use a project created with the account that holds your tasks (step 2). |
+| `Error 403: access_denied`, "has not completed the Google verification process" | The app is in *Testing* and your account is not a test user. Publish it (step 2.4) or add yourself under Audience → Test users. |
+| Signed in, but Tasker shows no tasks or the wrong ones | `gws` is signed in to a different account. Check the account in Tasker's title bar and sign in again (step 4). |
+| Tasker stops working after a week | The consent screen is still in *Testing*. Publish it (step 2.4) and sign in again. |
+| "The gws command was not found" | Install it (step 1). Tasker looks in `/opt/homebrew/bin`, `/usr/local/bin` and your login shell's `PATH`. |
+| `Request body failed schema validation` | You are using an old Tasker build. Update to the latest release. |
+
+## Removing it
+
+```sh
+rm -rf ~/.config/gws-tasker ~/.config/tasker
+```
+
+Then delete the Cloud project in the Console, or revoke Tasker's access at
+[myaccount.google.com/permissions](https://myaccount.google.com/permissions).

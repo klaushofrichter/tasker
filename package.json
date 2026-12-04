@@ -1,0 +1,23 @@
+{
+  "name": "tasker",
+  "version": "2.0.0",
+  "private": true,
+  "description": "A Mac menu-bar app for Google Tasks, built as a Claude artifact. Local-first edits with explicit sync and conflict resolution.",
+  "license": "MIT",
+  "author": "Klaus Hofrichter",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/klaushofrichter/tasker.git"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node tests/sync.test.cjs && node tests/ui.test.cjs",
+    "test:live": "TASKER_LIVE=1 node tests/sync.test.cjs",
+    "release": "bash scripts/build-release.sh"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

@@ -1,0 +1,91 @@
+# Tasker
+
+[![Release](https://img.shields.io/github/v/release/klaushofrichter/tasker?label=release&color=blue)](https://github.com/klaushofrichter/tasker/releases)
+[![Tests](https://github.com/klaushofrichter/tasker/actions/workflows/test.yml/badge.svg)](https://github.com/klaushofrichter/tasker/actions/workflows/test.yml)
+<!-- Static assertion: GitHub publishes no endpoint for alert status. -->
+[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](https://github.com/klaushofrichter/tasker/security/dependabot)
+<!-- No version numbers in this README: the release badge and the releases page carry them. -->
+
+A Mac app for **Google Tasks**, with its own window and a menu-bar list of what is due. Tasker is a
+[Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app. It
+reads and writes your tasks through the [`gws`](https://github.com/googleworkspace/cli) command-line
+tool on your Mac, so your Google sign-in never leaves your machine.
+
+Edits are **local first**: nothing is written to Google until you press **Sync**, and Tasker checks
+what changed in Google before it writes anything.
+
+## Features
+
+- **Menu bar:** the ten nearest tasks with a due date (overdue first), a count of what is due, and
+  quick actions for a new task, refresh and sync.
+- **Filters:** a row of filters across the top of the window. Each picks its lists, whether tasks
+  need a due date, and a layout (rows by day or a simple list). Edit them with the filter editor.
+- **Rich descriptions:** bold, italic, underline, bullets and links. Google Tasks stores plain text,
+  so formatting is saved as light Markdown (`**bold**`, `*italic*`, `<u>underline</u>`,
+  `[text](https://…)`), which Tasker shows formatted.
+- **Local-first editing:** new tasks, edits, list moves and ticking tasks done all stay on your Mac
+  (orange dot) until you sync. Revert one change or discard them all.
+- **Conflict resolution:** when a task changed both in Google and in Tasker, a dialog shows the two
+  versions side by side and you choose per task: keep yours or use Google's. Keeping yours only
+  overrides the fields you changed; Google's other changes are kept.
+- **Settings:** what the menu bar shows, automatic refresh, a confirmation when quitting with
+  unsynced changes, and hiding the development lists.
+
+## How syncing works
+
+| Action | What it does |
+| --- | --- |
+| Save, tick done, + New task | Stored on your Mac in `~/.config/tasker/state.json`. Google is not touched. |
+| **Refresh** (⌘R) | Imports Google's data. New tasks appear. If a task you changed locally also changed in Google, the conflict dialog opens. Never writes to Google. |
+| **Sync** (⌘S) | Refreshes first. If there are conflicts, you resolve them; then your changes are written to Google. |
+| Automatic refresh | Like Refresh, but shows a banner instead of opening the dialog. |
+
+A change that fails to sync stays queued for the next sync. A task deleted in Google while you
+edited it can be re-created by keeping your version.
+
+## Requirements
+
+- macOS with the [Claude desktop app](https://claude.ai/download), signed in.
+- The `gws` command-line tool, signed in to the Google account that holds your tasks through a
+  Google Cloud project of your own. **[docs/SETUP.md](docs/SETUP.md)** walks through it.
+
+## Install
+
+1. Do the setup in [docs/SETUP.md](docs/SETUP.md).
+2. Download the latest release zip from the [releases page](https://github.com/klaushofrichter/tasker/releases)
+   (or clone this repo).
+3. Publish `app/index.html` and `app/engine.js` as an artifact of your own, with the `desktop`
+   capability. The simplest way is to ask Claude Code in the unzipped folder: *"Publish app/index.html
+   and app/engine.js as an artifact titled Tasker and declare the desktop capability."*
+4. Open the artifact in the Claude desktop app and choose **Install as app**.
+5. Launch Tasker, click **Allow access**, and approve the two requests: full access (to run `gws`)
+   and the menu-bar item.
+
+Opened in a browser instead of the app, Tasker shows sample tasks only.
+
+## Where Tasker keeps things
+
+| Path | Contents |
+| --- | --- |
+| `~/.config/tasker/state.json` | Unsynced local changes |
+| `~/.config/tasker/filters.json` | Your filters |
+| `~/.config/tasker/settings.json` | Settings |
+| `~/.config/gws-tasker/` | The `gws` profile Tasker uses (sign-in and OAuth client), separate from your default `gws` login |
+
+## Limitations
+
+- Google Tasks keeps a date but no time for due dates, so Tasker has no time field.
+- Completed tasks disappear from Tasker after the next sync or refresh, as in Google Tasks.
+- Subtasks are shown as ordinary tasks.
+- The Claude desktop app gives pages no hook for Quit. Tasker holds the window and asks in its own
+  dialog; after **Quit anyway**, press ⌘Q again. Unsynced changes are saved on disk either way.
+- Each new published version asks again for its permissions.
+
+## Development
+
+Tests, the safety rules for the live test lists, publishing and releases:
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## License
+
+[MIT](LICENSE)

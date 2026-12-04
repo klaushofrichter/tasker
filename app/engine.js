@@ -1,0 +1,151 @@
+/* Tasker sync engine: local-first edits, conflict detection and push.
+   Pure logic; all Google access goes through the `api` object passed in:
+   api.get(listId, id) -> task | null (null when deleted / not found)
+   api.insert(listId, body) -> task
+   api.patch(listId, id, body) -> task      (no nulls: gws rejects them)
+   api.update(listId, id, body) -> task     (full replace; used to clear fields)
+   api.del(listId, id) -> void
+   A record holds one task's unsynced change:
+   { key, kind: 'update'|'create', listId, id, base: fields|null, changes: {title?, notes?, due?, status?, listId?}, at }
+   `base` is the Google state the change was made against. */
+(function (root) {
+  const F = ['title', 'notes', 'due', 'status'];
+  const keyOf = (listId, id) => listId + '|' + id;
+  const fieldsOf = t => ({
+    title: t.title || '',
+    notes: t.notes || '',
+    due: t.due ? String(t.due).slice(0, 10) : null,
+    status: t.status === 'completed' ? 'completed' : 'needsAction',
+  });
+  const pickF = o => { const r = {}; for (const f of F) if (f in o) r[f] = o[f]; return r; };
+  const diff = (a, b) => { const out = {}; for (const f of F) if (f in b && (a[f] ?? null) !== (b[f] ?? null)) out[f] = b[f]; return out; };
+  const tmpId = () => 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  /* Record a local edit of a displayed task. `next` = full fields + listId. */
+  function edit(records, task, next) {
+    const recs = { ...records };
+    const rec = recs[task.key];
+    if (rec && rec.kind === 'create') {
+      recs[task.key] = { ...rec, listId: next.listId, changes: pickF({ ...rec.changes, ...next }), at: Date.now() };
+      return recs;
+    }
+    const base = rec ? rec.base : task.base;
+    const srcList = rec ? rec.listId : task.listId;
+    const ch = diff(base, pickF(next));
+    if (next.listId && next.listId !== srcList) ch.listId = next.listId;
+    if (!Object.keys(ch).length) delete recs[task.key];
+    else recs[task.key] = { key: task.key, kind: 'update', listId: srcList, id: task.id, base, changes: ch, at: Date.now() };
+    return recs;
+  }
+
+  function create(records, next) {
+    const id = tmpId(), key = 'new:' + id;
+    const changes = { ...fieldsOf({}), ...pickF(next) };
+    return { records: { ...records, [key]: { key, kind: 'create', listId: next.listId, id, base: null, changes, at: Date.now() } }, key };
+  }
+
+  function revert(records, key) { const r = { ...records }; delete r[key]; return r; }
+
+  /* Tasks to display: Google tasks with local changes applied, plus local-only ones. */
+  function view(remote, records) {
+    const out = [], seen = new Set();
+    for (const r of remote) {
+      const key = keyOf(r.listId, r.id), rec = records[key], base = fieldsOf(r);
+      seen.add(key);
+      const cur = rec ? { ...rec.base, ...pickF(rec.changes) } : base;
+      out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, srcListId: r.listId, ...cur, base, position: r.position, parent: r.parent, webViewLink: r.webViewLink, pending: !!rec, isNew: false });
+    }
+    for (const rec of Object.values(records)) {
+      if (seen.has(rec.key)) continue;
+      const cur = { ...(rec.base || fieldsOf({})), ...pickF(rec.changes) };
+      out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, srcListId: rec.listId, ...cur, base: rec.base, position: '', pending: true, isNew: rec.kind === 'create' });
+    }
+    return out;
+  }
+
+  /* Compare local records with fresh Google data. Returns records with silent
+     resolutions applied (identical changes dropped) and the conflicts to show. */
+  async function detect(remote, records, api) {
+    const byKey = new Map(remote.map(r => [keyOf(r.listId, r.id), r]));
+    const recs = { ...records }, conflicts = [];
+    for (const rec of Object.values(records)) {
+      if (rec.kind !== 'update') continue;
+      let r = byKey.get(rec.key);
+      if (!r) { r = await api.get(rec.listId, rec.id); if (r && r.deleted) r = null; }
+      if (!r) { conflicts.push({ key: rec.key, kind: 'deleted', rec, remote: null }); continue; }
+      const now = fieldsOf(r);
+      if (!Object.keys(diff(rec.base, now)).length) continue;            // Google unchanged since our edit
+      const mine = pickF(rec.changes);
+      if (!Object.keys(diff(now, mine)).length && !rec.changes.listId) { delete recs[rec.key]; continue; } // same change on both sides
+      conflicts.push({ key: rec.key, kind: 'changed', rec, remote: now });
+    }
+    return { records: recs, conflicts };
+  }
+
+  /* keep[key] === true keeps the local change; otherwise Google wins. */
+  function resolve(records, conflicts, keep) {
+    const recs = { ...records };
+    for (const c of conflicts) {
+      if (!(c.key in recs)) continue;
+      const rec = recs[c.key];
+      delete recs[c.key];
+      if (!keep[c.key]) continue;
+      if (c.kind === 'deleted') {
+        const id = tmpId(), key = 'new:' + id;
+        recs[key] = { key, kind: 'create', listId: rec.changes.listId || rec.listId, id, base: null, changes: { ...rec.base, ...pickF(rec.changes) }, at: Date.now() };
+      } else {
+        const ch = diff(c.remote, pickF(rec.changes));
+        if (rec.changes.listId) ch.listId = rec.changes.listId;
+        if (Object.keys(ch).length) recs[c.key] = { ...rec, base: c.remote, changes: ch, at: Date.now() };
+      }
+    }
+    return recs;
+  }
+
+  function bodyOf(f, isNew) {
+    const b = {};
+    if ('title' in f) b.title = f.title;
+    if ('notes' in f) { if (f.notes || !isNew) b.notes = f.notes || ''; }
+    if ('due' in f && f.due) b.due = f.due + 'T00:00:00.000Z';
+    if ('status' in f) { if (f.status === 'completed') b.status = 'completed'; else if (!isNew) b.status = 'needsAction'; }
+    return b;
+  }
+  /* Changes that remove a value (no due date, not completed) cannot be sent as a
+     patch, so they are written as a full update of the current Google task. */
+  const clears = ch => ('due' in ch && !ch.due) || ch.status === 'needsAction';
+  async function writeUpdate(api, rec) {
+    const ch = pickF(rec.changes);
+    if (!clears(ch)) return api.patch(rec.listId, rec.id, bodyOf(ch, false));
+    const cur = await api.get(rec.listId, rec.id);
+    if (!cur || cur.deleted) throw new Error('The task no longer exists in Google');
+    const full = { ...cur, ...bodyOf(ch, false) };
+    if ('due' in ch && !ch.due) delete full.due;
+    if (ch.status === 'needsAction') delete full.completed;
+    return api.update(rec.listId, rec.id, full);
+  }
+
+  /* Write every record to Google. Successful ones leave the record set. */
+  async function push(records, api) {
+    const left = { ...records }, results = [];
+    for (const rec of Object.values(records)) {
+      try {
+        const target = rec.changes.listId || rec.listId;
+        if (rec.kind === 'create' || target !== rec.listId) {
+          const full = { ...(rec.base || {}), ...pickF(rec.changes) };
+          const t = await api.insert(target, bodyOf(full, true));
+          if (rec.kind !== 'create') await api.del(rec.listId, rec.id);
+          results.push({ key: rec.key, ok: true, id: t && t.id });
+        } else {
+          await writeUpdate(api, rec);
+          results.push({ key: rec.key, ok: true, id: rec.id });
+        }
+        delete left[rec.key];
+      } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); }
+    }
+    return { records: left, results };
+  }
+
+  const api = { F, keyOf, fieldsOf, diff, edit, create, revert, view, detect, resolve, push, bodyOf };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.TaskerEngine = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

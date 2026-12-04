@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasker</title>
+<meta name="tasker-version" content="dev">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "menu-bar"]}</script>
+<style>
+/* VOICE work: a calm, native Mac utility for one person's Google Tasks
+   IDEA a paper day-planner: tasks hang under large day headings, today marked in orange
+   PICTURE the task list itself, grouped by day, opening at the top of the window
+   COLOUR white / near-black ground, graphite ink, Tasker orange #ff5a1f for today, overdue and actions
+   TYPE system SF (the Mac's own lettering) for everything, heavy weights for day headings
+   LAYOUT title bar with filters and +, list on the left, detail pane on the right; pane overlays under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1b1d);--bar:light-dark(#f4f3f1,#232325);--ink:light-dark(#1d1d1f,#f2f2f4);--mute:light-dark(#6e6e73,#98989f);--line:light-dark(#e6e4e0,#333336);--hover:light-dark(#f6f5f2,#29292c);--sel:light-dark(#fff0e9,#3a2a22);--acc:#ff5a1f;--acc-ink:light-dark(#d9400a,#ff7a45);--card:light-dark(#ffffff,#2a2a2d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.tbar{app-region:drag;-webkit-app-region:drag;display:flex;align-items:center;justify-content:space-between;gap:10px;height:36px;padding:0 14px 0 84px;background:var(--bar);flex:none;user-select:none}
+.tbar h1{font-size:13px;font-weight:700;margin:0;letter-spacing:-.01em}
+header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line);flex:none}
+.filters{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto}
+.chip{border:0;background:transparent;border-radius:7px;padding:5px 11px;font-size:13px;font-weight:550;color:var(--mute);cursor:pointer;white-space:nowrap}
+.chip:hover{background:var(--hover);color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.06)}
+.chip .n{color:var(--mute);font-weight:400;margin-left:5px;font-variant-numeric:tabular-nums}
+.ib{border:0;background:transparent;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--mute);flex:none}
+.ib:hover{background:var(--hover);color:var(--ink)}
+.ib:focus-visible,.chip:focus-visible,.row:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.add{background:var(--acc);color:#fff;width:auto;padding:0 12px 0 9px;gap:4px;display:flex;align-items:center;font-size:13px;font-weight:600}
+.add:hover{background:#ec4c12;color:#fff}
+.sync{display:none;align-items:center;gap:6px}
+.sync.on{display:flex}
+.sync .btn{min-height:30px;padding:4px 12px}
+.row.pend .t::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-left:8px;vertical-align:middle}
+.fe{display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px}
+.fl{display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line);padding-right:12px}
+.fl button{border:0;background:transparent;text-align:left;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl button:hover{background:var(--hover)}
+.fl button[aria-current=true]{background:var(--sel);font-weight:600}
+.fl .newf{color:var(--acc-ink);margin-top:6px}
+.opts{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-height:190px;overflow-y:auto}
+.opts label{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px;cursor:pointer}
+.opts label.all{border-bottom:1px solid var(--line);padding-bottom:7px;margin-bottom:3px;font-weight:600}
+.opts input{width:16px;height:16px;accent-color:var(--acc);margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+.seg input{accent-color:var(--acc);margin:0}
+.fmove{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:600px){.fe{grid-template-columns:minmax(0,1fr)}.fl{border-right:0;border-bottom:1px solid var(--line);padding:0 0 8px;flex-direction:row;flex-wrap:wrap}}
+.acct{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+@media(max-width:760px){.acct{display:none}}
+.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);min-height:0}
+main.nodetail{grid-template-columns:minmax(0,1fr) 0}
+#list{overflow-y:auto;padding:6px 0 40px}
+.note{margin:12px 20px;padding:10px 14px;border-radius:10px;background:var(--hover);font-size:13px;color:var(--mute);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.note.err{background:light-dark(#fff1ec,#3a2420);color:var(--acc-ink)}
+.note b{color:var(--ink)}
+.note.warn{background:light-dark(#fff4d6,#3a3020);color:light-dark(#6b4a00,#f3d48a)}
+.note.ok{background:light-dark(#eaf7ef,#1f3326);color:light-dark(#1f6b3a,#9fdcb3)}
+.note>span{flex:1 1 260px}
+.row.conf .t::before{content:"!";display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#e0a800;color:#fff;font-size:11px;font-weight:800;margin-right:7px;vertical-align:1px}
+.cf{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.cfh{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.cfh b{margin-right:4px;overflow-wrap:anywhere}
+.cfn{margin:0 0 8px;color:var(--mute);font-size:13px}
+.cft{border-collapse:collapse;width:100%;font-size:13px;margin-bottom:10px}
+.cft th,.cft td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.cft thead th{color:var(--mute);font-weight:550}
+.cft tbody th{color:var(--mute);font-weight:550;width:90px}
+.cft td.mine{background:var(--sel)}
+.cfbulk{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#cfList{max-height:min(60vh,520px);overflow-y:auto}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:14px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--acc);margin:1px 0 0;flex:none}
+.chk small{display:block;color:var(--mute);font-size:12px}
+.day{padding:18px 20px 4px;display:flex;align-items:baseline;gap:10px;position:sticky;top:-6px;background:var(--bg);z-index:1}
+.day h2{margin:0;font-size:22px;line-height:1.1;font-weight:750;letter-spacing:-.02em}
+.day span{color:var(--mute);font-size:13px}
+.day.today h2{color:var(--acc-ink)}
+.day.past h2{color:var(--acc-ink);opacity:.75}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 8px;align-items:start;padding:9px 20px 9px 16px;cursor:pointer;border-bottom:1px solid var(--line);margin-left:20px;padding-left:0}
+.row:hover{background:var(--hover)}
+.row.on{background:var(--sel)}
+.row .t{font-weight:500;overflow-wrap:anywhere}
+.row .s{grid-column:2/4;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-2px}
+.row .l{color:var(--mute);font-size:12px;white-space:nowrap;padding-top:2px}
+.row.done .t{text-decoration:line-through;color:var(--mute)}
+.ck{appearance:none;width:18px;height:18px;margin:2px 0 0 4px;border:1.5px solid light-dark(#b9b7b2,#5d5d62);border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.ck:hover{border-color:var(--acc)}
+.ck:checked{background:var(--acc);border-color:var(--acc)}
+.ck:checked::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.empty{padding:70px 20px;text-align:center;color:var(--mute)}
+.empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:4px}
+#detail{border-left:1px solid var(--line);overflow-y:auto;background:var(--bg);padding:20px 22px 40px}
+main.nodetail #detail{display:none}
+#detail h3{font-size:24px;line-height:1.15;letter-spacing:-.02em;margin:4px 0 10px;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.pill{font-size:12px;padding:3px 9px;border-radius:20px;background:var(--hover);color:var(--mute);white-space:nowrap}
+.pill.hot{background:light-dark(#fff0e9,#3a2a22);color:var(--acc-ink)}
+.notes{font-size:15px;overflow-wrap:anywhere}
+.notes a,.ed a{color:var(--acc-ink)}
+.notes ul,.ed ul{padding-left:20px;margin:6px 0}
+.notes p{margin:0 0 8px}
+.dbar{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 14px;font-size:13px;font-weight:550;cursor:pointer;min-height:34px}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{background:#ec4c12}
+.btn:disabled{opacity:.5;cursor:default}
+.x{float:right}
+/* sheet */
+#sheet,#fsheet,#csheet,#ssheet,#asheet{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
+#sheet.open,#fsheet.open,#csheet.open,#ssheet.open,#asheet.open{display:flex}
+#asheet{z-index:11}#csheet{z-index:10}
+.sh{background:var(--card);width:min(560px,100%);border-radius:0 0 14px 14px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:18px 20px 16px;max-height:100%;overflow-y:auto;animation:drop .18s ease-out}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.sh{animation:none}.spin svg{animation:none}}
+.sh h4{margin:0 0 12px;font-size:17px}
+.fld{display:block;margin-bottom:12px}
+.fld>span{display:block;font-size:12px;color:var(--mute);margin-bottom:4px;font-weight:550}
+.in{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.in:focus,.ed:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.datebox{display:flex;gap:6px;align-items:center}
+.tb{display:flex;gap:2px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:3px;background:var(--bar)}
+.tb button{border:0;background:transparent;width:32px;height:30px;border-radius:6px;cursor:pointer;font-size:14px}
+.tb button:hover{background:var(--hover)}
+.lk{display:none;gap:6px;padding:6px;border:1px solid var(--line);border-bottom:0;background:var(--bar)}
+.lk.open{display:flex}
+.lk .in{font-size:14px;padding:5px 8px}
+.ed{min-height:140px;max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:0 0 8px 8px;padding:10px;background:var(--bg);font-size:15px}
+.ed:empty::before{content:attr(data-ph);color:var(--mute)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}
+.foot small{color:var(--mute);font-size:12px}
+@media(max-width:760px){main,main.nodetail{grid-template-columns:minmax(0,1fr)}#detail{position:fixed;inset:82px 0 0 auto;width:min(420px,100%);box-shadow:-10px 0 30px rgba(0,0,0,.15)}.row{margin-left:16px}.day{padding-left:16px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.add span{display:none}.add{padding:0 8px}}
+</style>
+</head>
+<body>
+<div class="tbar"><h1>Tasker</h1><span class="acct" id="acct"></span></div>
+<header>
+  <nav class="filters" id="filters" aria-label="Filters"></nav>
+  <button class="ib" id="editF" title="Edit filters" aria-label="Edit filters"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+  <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button><button class="btn pri" id="syncBtn" title="Write changes to Google Tasks (⌘S)">Sync</button></span>
+  <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="ib" id="refresh" title="Refresh from Google (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+  <button class="ib add" id="addBtn" title="New task (⌘N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New task</span></button>
+</header>
+<main id="main" class="nodetail">
+  <section id="list" aria-live="polite"></section>
+  <aside id="detail"></aside>
+</main>
+<div id="fsheet" role="dialog" aria-modal="true" aria-labelledby="feTitle">
+  <form class="sh" id="fform" style="width:min(680px,100%)">
+    <h4 id="feTitle">Filters</h4>
+    <div class="fe">
+      <nav class="fl" id="feList" aria-label="Filters"></nav>
+      <div>
+        <div class="fld"><span>Lists</span><div class="opts" id="feLists"></div></div>
+        <label class="fld"><span>Name</span><input class="in" id="feName" autocomplete="off" required></label>
+        <div class="fld"><span>Due date</span><div class="seg" id="feDates">
+          <label><input type="radio" name="feDates" value="any"> All tasks</label>
+          <label><input type="radio" name="feDates" value="dated"> With a date</label>
+          <label><input type="radio" name="feDates" value="none"> Without a date</label></div></div>
+        <div class="fld"><span>Layout</span><div class="seg" id="feGroup">
+          <label><input type="radio" name="feGroup" value="days"> Rows by day</label>
+          <label><input type="radio" name="feGroup" value="flat"> Simple list</label></div></div>
+        <div class="fmove"><button type="button" class="btn" id="feUp">Move left</button><button type="button" class="btn" id="feDown">Move right</button><button type="button" class="btn" id="feDel">Delete filter</button></div>
+      </div>
+    </div>
+    <div class="foot"><small id="feMsg">Saved on this Mac in ~/.config/tasker/filters.json</small>
+      <span style="display:flex;gap:8px"><button type="button" class="btn" id="feCancel">Cancel</button><button class="btn pri">Save filters</button></span></div>
+  </form>
+</div>
+<div id="csheet" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+  <div class="sh" style="width:min(720px,100%)">
+    <h4 id="cfTitle">Resolve changes</h4>
+    <p id="cfIntro" class="cfn" style="font-size:14px"></p>
+    <div class="cfbulk"><button type="button" class="btn" id="cfAllMine">Keep all mine</button><button type="button" class="btn" id="cfAllGoogle">Use Google for all</button></div>
+    <div id="cfList"></div>
+    <div class="foot"><small>Fields you changed are highlighted. Your other fields follow Google.</small>
+      <span style="display:flex;gap:8px"><button type="button" class="btn" id="cfLater">Decide later</button><button type="button" class="btn pri" id="cfApply">Apply</button></span></div>
+  </div>
+</div>
+<div id="ssheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <form class="sh" id="sform">
+    <h4 id="sTitle">Tasker Settings</h4>
+    <label class="fld"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
+    <label class="fld"><span>Refresh from Google automatically</span><select class="in" id="sAuto"><option value="0">Never</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option></select></label>
+    <label class="chk"><input type="checkbox" id="sConfirmQuit"><span>Ask before quitting with unsynced changes</span></label>
+    <label class="chk"><input type="checkbox" id="sHideTest"><span>Hide the “Tasker Testing” lists<small>Removes the development lists (any list named “Tasker Testing…”) from filters, the list picker, “All lists” views and the menu bar.</small></span></label>
+    <div class="foot"><small id="sMsg"></small>
+      <span style="display:flex;gap:8px"><button type="button" class="btn" id="sCancel">Cancel</button><button class="btn pri">Save</button></span></div>
+  </form>
+</div>
+<div id="asheet" role="alertdialog" aria-modal="true" aria-labelledby="askT">
+  <div class="sh" style="width:min(440px,100%)">
+    <h4 id="askT"></h4><p id="askX" style="margin:0;font-size:14px;color:var(--mute)"></p>
+    <div class="foot" style="justify-content:flex-end"><span id="askB" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"></span></div>
+  </div>
+</div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <form class="sh" id="form">
+    <h4 id="shTitle">New task</h4>
+    <label class="fld"><span>Title</span><input class="in" id="fTitle" required autocomplete="off" placeholder="What needs doing?"></label>
+    <div class="two">
+      <label class="fld"><span>Due</span><span class="datebox"><input class="in" type="date" id="fDue"><button type="button" class="btn" id="noDate">No date</button></span></label>
+      <label class="fld"><span>List</span><select class="in" id="fList"></select></label>
+    </div>
+    <div class="fld"><span>Description</span>
+      <div class="tb" role="toolbar" aria-label="Formatting">
+        <button type="button" data-c="bold" title="Bold (⌘B)"><b>B</b></button>
+        <button type="button" data-c="italic" title="Italic (⌘I)"><i>I</i></button>
+        <button type="button" data-c="underline" title="Underline (⌘U)"><u>U</u></button>
+        <button type="button" data-c="insertUnorderedList" title="Bulleted list">•≡</button>
+        <button type="button" id="lkBtn" title="Link (⌘K)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
+      </div>
+      <div class="lk" id="lk"><input class="in" id="lkUrl" placeholder="https://…" autocomplete="off"><button type="button" class="btn" id="lkOk">Add link</button></div>
+      <div class="ed" id="fNotes" contenteditable="true" data-ph="Notes, links, details…" role="textbox" aria-multiline="true"></div>
+    </div>
+    <div class="foot"><small id="fMsg">Saved on this Mac. Sync writes it to Google.</small>
+      <span style="display:flex;gap:8px"><button type="button" class="btn" id="cancel">Cancel</button><button class="btn pri" id="save">Add task</button></span></div>
+  </form>
+</div>
+<script src="engine.js"></script>
+<script>
+{
+const E = window.TaskerEngine;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const keyDate = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d); };
+const todayKey = () => dayKey(new Date());
+const addDays = (k, n) => { const d = keyDate(k); d.setDate(d.getDate()+n); return dayKey(d); };
+const dueOf = t => t.due ? String(t.due).slice(0, 10) : null;
+const isTestName = n => /^Tasker Testing\b/.test(n);   // "Tasker Testing", "Tasker Testing 2", …
+const lname = l => (l?.title || '').trim();
+
+/* ---------- state ---------- */
+const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter: 'default', sel: null, loading: false, syncing: false, error: null, info: null, sample: false, lastLoad: 0, editing: null, account: '' };
+const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true };
+let SET = { ...SETTINGS_DEFAULT };
+const DEFAULT_FILTERS = () => [
+  { id: 'default', name: 'Default', lists: ['title:Current'], dates: 'any', group: 'days' },
+  { id: 'nodate', name: 'No date', lists: [], dates: 'none', group: 'flat' },
+];
+let FILTERS = DEFAULT_FILTERS();
+try { S.filter = localStorage.getItem('tasker.filter') || 'default'; } catch {}
+
+let desktop = null, GWS = null, ENV = [], DIR = null;
+
+/* Files in ~/.config/tasker when installed; this browser's storage otherwise. */
+async function readJSON(name, fallback) {
+  try { const raw = DIR ? await desktop.fs.readFile(`${DIR}/${name}`, 'utf8') : localStorage.getItem('tasker.' + name); return raw ? JSON.parse(raw) : fallback; }
+  catch { return fallback; }
+}
+async function writeJSON(name, value) {
+  const json = JSON.stringify(value, null, 2);
+  if (DIR) { await desktop.fs.mkdir(DIR, { recursive: true }); await desktop.fs.writeFile(`${DIR}/${name}`, json, 'utf8'); }
+  else try { localStorage.setItem('tasker.' + name, json); } catch {}
+}
+const saveState = () => writeJSON('state.json', { records: S.records }).catch(e => { S.error = 'Could not save local changes: ' + e.message; render(); });
+const saveFilters = () => writeJSON('filters.json', FILTERS);
+const saveSettings = () => writeJSON('settings.json', SET);
+async function loadLocal() {
+  const f = await readJSON('filters.json', null); if (Array.isArray(f) && f.length) FILTERS = f;
+  SET = { ...SETTINGS_DEFAULT, ...(await readJSON('settings.json', {})) };
+  S.records = (await readJSON('state.json', {})).records || {};
+}
+
+/* ---------- lists and filters ---------- */
+const isTesting = id => isTestName(lname(S.lists.find(l => l.id === id)));
+const shownLists = () => S.lists.filter(l => !(SET.hideTesting && isTestName(lname(l))));
+const listName = id => lname(S.lists.find(l => l.id === id)) || '';
+const matchF = (f, t) => !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t));
+const curF = () => FILTERS.find(f => f.id === S.filter) || FILTERS[0];
+function resolveFilters() {
+  let changed = false;
+  for (const f of FILTERS) f.lists = f.lists.map(x => { if (!x.startsWith('title:')) return x; const l = S.lists.find(l => lname(l) === x.slice(6)); if (l) { changed = true; return l.id; } return x; });
+  if (changed) saveFilters().catch(() => {});
+}
+const nPending = () => Object.keys(S.records).length;
+function recompute() { S.tasks = E.view(S.remote, S.records).filter(t => t.title || t.notes); }
+
+/* ---------- gws bridge ---------- */
+function run(args) {
+  return new Promise((resolve, reject) => {
+    let out = '', err = '', done = false;
+    const p = desktop.childProcess.spawn('/usr/bin/env', [...ENV, GWS, ...args]);
+    p.stdout.on('data', c => out += c);
+    p.stderr.on('data', c => err += c);
+    p.on('error', e => { if (!done) { done = true; reject(e); } });
+    p.on('close', code => {
+      if (done) return; done = true;
+      if (code === 0) resolve(out);
+      else reject(new Error((err + out).replace(/Using keyring backend:.*\n?/g, '').trim() || `gws exited with code ${code}`));
+    });
+  });
+}
+const pages = out => out.split('\n').filter(l => l.trim().startsWith('{')).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+const one = out => { const i = out.indexOf('{'); return i < 0 ? null : JSON.parse(out.slice(i)); };
+const P = o => JSON.stringify(o);
+const gapi = {
+  async get(listId, id) {
+    try { return one(await run(['tasks', 'tasks', 'get', '--params', P({ tasklist: listId, task: id })])); }
+    catch (e) { if (/404|not ?found/i.test(e.message)) return null; throw e; }
+  },
+  insert: async (listId, body) => one(await run(['tasks', 'tasks', 'insert', '--params', P({ tasklist: listId }), '--json', P(body)])),
+  patch: async (listId, id, body) => one(await run(['tasks', 'tasks', 'patch', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
+  update: async (listId, id, body) => one(await run(['tasks', 'tasks', 'update', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
+  del: async (listId, id) => { await run(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]); },
+};
+/* In the browser preview the "Google" side is an in-memory copy. */
+const sapi = {
+  async get(listId, id) { return S.sampleStore.find(t => t.listId === listId && t.id === id) || null; },
+  async insert(listId, body) { const t = { id: 's' + Date.now() + Math.random().toString(36).slice(2, 5), status: 'needsAction', ...body, listId }; S.sampleStore.push(t); return t; },
+  async patch(listId, id, body) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); Object.assign(t, body); return t; },
+  async update(listId, id, body) { const i = S.sampleStore.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw new Error('404 not found'); S.sampleStore[i] = { ...body, id, listId }; return S.sampleStore[i]; },
+  async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
+};
+const api = () => S.sample ? sapi : gapi;
+
+async function findGws() {
+  for (const p of ['/opt/homebrew/bin/gws', '/usr/local/bin/gws']) if (await desktop.fs.exists(p).catch(() => false)) return p;
+  const r = await desktop.childProcess.exec('/bin/zsh -lc "command -v gws"').catch(() => null);
+  const p = r?.stdout?.trim();
+  if (p) return p;
+  throw new Error('The gws command was not found. Install it with: brew install googleworkspace-cli');
+}
+
+async function fetchRemote() {
+  if (S.sample) { S.lists = S.sampleLists; return S.sampleStore.filter(t => t.status !== 'completed').map(t => ({ ...t })); }
+  if (!GWS) {
+    GWS = await findGws();
+    const dir = (await desktop.os.homedir()) + '/.config/gws-tasker';
+    if (await desktop.fs.exists(dir + '/credentials.enc').catch(() => false)) ENV = ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
+    run(['auth', 'status']).then(o => { S.account = one(o)?.user || ''; render(); }).catch(() => {});
+  }
+  const lp = pages(await run(['tasks', 'tasklists', 'list', '--page-all', '--params', P({ maxResults: 100 })]));
+  S.lists = lp.flatMap(p => p.items || []);
+  const per = await Promise.all(S.lists.map(async l => {
+    const ps = pages(await run(['tasks', 'tasks', 'list', '--page-all', '--params', P({ tasklist: l.id, maxResults: 100, showCompleted: false, showHidden: false })]));
+    return ps.flatMap(p => p.items || []).map(t => ({ ...t, listId: l.id }));
+  }));
+  return per.flat();
+}
+
+/* Refresh = import Google data, then compare with local changes.
+   mode: 'auto' (timer/focus: conflicts only flagged), 'manual' (opens the dialog), 'sync' (dialog, then push). */
+async function refresh(mode = 'manual') {
+  if (S.loading || S.needsAccess) return false;
+  S.loading = true; S.error = null; spin(true);
+  let ok = true;
+  try {
+    const remote = await fetchRemote();
+    const snap = S.records;
+    const d = await E.detect(remote, snap, api());
+    const recs = { ...S.records };   // keep edits made while we were fetching
+    for (const k of Object.keys(snap)) if (!(k in d.records) && recs[k] === snap[k]) delete recs[k];
+    if (Object.keys(recs).length !== Object.keys(S.records).length) { S.records = recs; saveState(); }
+    S.remote = remote; S.conflicts = d.conflicts.filter(c => S.records[c.key] === c.rec);
+    resolveFilters(); recompute();
+    S.lastLoad = Date.now();
+  } catch (e) { S.error = e.message; ok = false; }
+  S.loading = false; spin(false); render(); updateTray();
+  if (ok && S.conflicts.length && mode !== 'auto') openConflicts(mode === 'sync');
+  return ok;
+}
+
+async function sync() {
+  if (S.syncing || S.loading) return;
+  if (!nPending()) { S.info = 'Nothing to sync.'; render(); return refresh('manual'); }
+  const ok = await refresh('sync');
+  if (!ok || S.conflicts.length) return;     // the dialog continues with push()
+  await push();
+}
+async function push() {
+  S.syncing = true; S.error = null; render();
+  const snap = S.records;
+  const r = await E.push(snap, api());
+  const recs = { ...S.records };
+  for (const x of r.results) if (x.ok && recs[x.key] === snap[x.key]) delete recs[x.key];
+  S.records = recs; saveState();
+  const fails = r.results.filter(x => !x.ok);
+  S.syncing = false;
+  if (fails.length) S.error = `${fails.length} change${fails.length === 1 ? '' : 's'} could not be synced and ${fails.length === 1 ? 'is' : 'are'} kept for the next sync. ${fails[0].error}`;
+  else S.info = `Synced ${r.results.length} change${r.results.length === 1 ? '' : 's'} to Google.`;
+  await refresh('auto');
+}
+
+/* ---------- local edits ---------- */
+function setRecords(recs) { S.records = recs; saveState(); recompute(); render(); updateTray(); }
+function setDone(t, done) { setRecords(E.edit(S.records, t, { ...t, status: done ? 'completed' : 'needsAction' })); }
+function revert(t) { setRecords(E.revert(S.records, t.key)); if (!S.tasks.find(x => x.key === S.sel)) { S.sel = null; render(); } }
+
+/* ---------- Markdown <-> rich text ---------- */
+function toMd(node) {
+  let s = '';
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) { s += n.nodeValue.replace(/ /g, ' '); continue; }
+    if (n.nodeType !== 1) continue;
+    const tag = n.tagName.toLowerCase(), inner = toMd(n);
+    const wrap = (a, b = a) => inner.trim() ? a + inner + b : inner;
+    if (tag === 'b' || tag === 'strong') s += wrap('**');
+    else if (tag === 'i' || tag === 'em') s += wrap('*');
+    else if (tag === 'u') s += wrap('<u>', '</u>');
+    else if (tag === 'a') { const h = n.getAttribute('href') || ''; s += /^https?:\/\//.test(h) ? `[${inner || h}](${h})` : inner; }
+    else if (tag === 'br') s += '\n';
+    else if (tag === 'li') s += '- ' + inner.trim() + '\n';
+    else if (tag === 'ul' || tag === 'ol') s += (s && !s.endsWith('\n') ? '\n' : '') + inner;
+    else if (tag === 'div' || tag === 'p') s += (s && !s.endsWith('\n') ? '\n' : '') + inner + (inner.endsWith('\n') ? '' : '\n');
+    else s += inner;
+  }
+  return s;
+}
+const cleanMd = s => s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+
+function inline(s) {
+  return esc(s)
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
+    .replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/g, '<u>$1</u>');
+}
+function mdToHtml(md) {
+  const out = []; let ul = null, para = [];
+  const flushP = () => { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
+  for (const line of String(md || '').split('\n')) {
+    const m = line.match(/^\s*[-*•]\s+(.*)$/);
+    if (m) { flushP(); (ul ||= []).push('<li>' + inline(m[1]) + '</li>'); continue; }
+    if (ul) { out.push('<ul>' + ul.join('') + '</ul>'); ul = null; }
+    if (!line.trim()) flushP(); else para.push(line);
+  }
+  if (ul) out.push('<ul>' + ul.join('') + '</ul>');
+  flushP();
+  return out.join('');
+}
+const plain = md => String(md || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|<\/?u>|(^|\s)\*|\*(\s|$)/g, '$1$2').replace(/\s*\n\s*/g, ' · ');
+
+/* ---------- rendering ---------- */
+const fmtLong = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+const fmtShort = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+function dayName(k) {
+  const t = todayKey();
+  if (k === t) return 'Today';
+  if (k === addDays(t, 1)) return 'Tomorrow';
+  if (k === addDays(t, -1)) return 'Yesterday';
+  const diff = (keyDate(k) - keyDate(t)) / 864e5;
+  if (diff > 1 && diff < 7) return keyDate(k).toLocaleDateString(undefined, { weekday: 'long' });
+  return fmtShort(k);
+}
+const byDue = (a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || (a.position || '').localeCompare(b.position || '') || (a.title || '').localeCompare(b.title || '');
+const visible = () => { const f = curF(); return S.tasks.filter(t => matchF(f, t)).sort(byDue); };
+const conflictKeys = () => new Set(S.conflicts.map(c => c.key));
+
+function rowHtml(t, ck) {
+  const sub = plain(t.notes);
+  return `<div class="row${t.key === S.sel ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" tabindex="0">
+    <input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>
+    <div class="t">${esc(t.title || '(untitled)')}</div>
+    <div class="l">${curF().lists.length !== 1 && S.lists.length > 1 ? esc(listName(t.listId)) : ''}</div>
+    ${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
+}
+
+function render() {
+  $('#acct').textContent = S.account || '';
+  const F = curF(); S.filter = F.id;
+  $('#filters').innerHTML = FILTERS.map(f => `<button class="chip" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}">${esc(f.name)}<span class="n">${S.tasks.filter(t => t.status !== 'completed' && matchF(f, t)).length}</span></button>`).join('');
+  const np = nPending();
+  $('#sync').classList.toggle('on', np > 0 || S.syncing);
+  $('#syncBtn').textContent = S.syncing ? 'Syncing…' : `Sync ${np} change${np === 1 ? '' : 's'}`;
+  $('#syncBtn').disabled = $('#discard').disabled = S.syncing || S.loading;
+  const items = visible(), tk = todayKey(), ck = conflictKeys();
+  let html = '';
+  if (S.sample) html += `<div class="note"><span><b>Sample tasks.</b> Install Tasker as an app from the Claude desktop app to see and edit your Google Tasks.</span><span id="inst"></span></div>`;
+  if (S.error) html += `<div class="note err"><span><b>Something went wrong.</b> ${esc(S.error)}</span><button class="btn" id="retry">Try again</button></div>`;
+  else if (S.info) html += `<div class="note ok"><span>${esc(S.info)}</span><button class="btn" id="okInfo">OK</button></div>`;
+  if (S.conflicts.length) html += `<div class="note warn"><span><b>${S.conflicts.length} task${S.conflicts.length === 1 ? '' : 's'} changed in Google</b> while you had unsynced changes.</span><button class="btn pri" id="review">Review</button></div>`;
+  if (S.needsAccess) html += `<div class="note"><span><b>Connect to Google Tasks.</b> Tasker reads and writes your tasks through the gws command on this Mac, which needs full access.</span><button class="btn pri" id="grant">Allow access</button></div>`;
+  if (!items.length && !S.loading && !S.needsAccess) html += `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
+  if (F.group === 'flat') {
+    if (items.length) html += `<div class="day"><h2>${esc(F.name)}</h2><span>${items.length} task${items.length === 1 ? '' : 's'}</span></div>` + items.map(t => rowHtml(t, ck)).join('');
+  } else {
+    const groups = new Map();
+    for (const t of items) { const k = dueOf(t) || 'none'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
+    for (const [k, ts] of groups) {
+      const cls = k === tk ? ' today' : (k !== 'none' && k < tk ? ' past' : '');
+      const sub = k === 'none' ? `${ts.length} task${ts.length === 1 ? '' : 's'}` : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · overdue' : '');
+      html += `<div class="day${cls}"><h2>${esc(k === 'none' ? 'No date' : dayName(k))}</h2><span>${esc(sub)}</span></div>` + ts.map(t => rowHtml(t, ck)).join('');
+    }
+  }
+  $('#list').innerHTML = html;
+  renderDetail();
+  installButton();
+  desktop?.app?.dock.setBadge(String(S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && dueOf(t) <= tk).length || '')).catch(() => {});
+}
+
+function renderDetail() {
+  const t = S.tasks.find(x => x.key === S.sel);
+  $('#main').classList.toggle('nodetail', !t);
+  if (!t) { $('#detail').innerHTML = ''; return; }
+  const k = dueOf(t), tk = todayKey();
+  $('#detail').innerHTML = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h3>${esc(t.title || '(untitled)')}</h3>
+    <div class="meta"><span class="pill${k && k <= tk ? ' hot' : ''}">${k ? esc(dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k))) + (k < tk ? ' · overdue' : '') : 'No date'}</span><span class="pill">${esc(listName(t.listId))}</span>${t.status === 'completed' ? '<span class="pill">Done</span>' : ''}${t.pending ? `<span class="pill hot">${t.isNew ? 'New, not synced' : 'Not synced'}</span>` : ''}</div>
+    <div class="notes">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
+    <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.pending ? `<button class="btn" id="dRevert">${t.isNew ? 'Delete draft' : 'Revert'}</button>` : ''}${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}</div>`;
+}
+
+const spin = on => $('#refresh').classList.toggle('spin', on);
+function select(key) { S.sel = key; render(); document.querySelector(`.row[data-key="${CSS.escape(key)}"]`)?.scrollIntoView?.({ block: 'nearest' }); }
+function setFilter(f) { S.filter = f; try { localStorage.setItem('tasker.filter', f); } catch {} render(); }
+
+/* ---------- small dialog ---------- */
+function ask(title, text, buttons) {
+  return new Promise(res => {
+    $('#askT').textContent = title; $('#askX').textContent = text;
+    $('#askB').innerHTML = buttons.map((b, i) => `<button type="button" class="btn${b.pri ? ' pri' : ''}" data-i="${i}">${esc(b.label)}</button>`).join('');
+    $('#askB').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; $('#asheet').classList.remove('open'); res(buttons[+b.dataset.i].value); };
+    $('#asheet').classList.add('open');
+    $('#askB .pri')?.focus();
+  });
+}
+
+/* ---------- consolidation dialog ---------- */
+let CF = { keep: {}, andSync: false };
+const fv = (f, v) => f === 'due' ? (v ? fmtShort(v) : 'No date') : f === 'status' ? (v === 'completed' ? 'Done' : 'Open') : f === 'notes' ? (v ? plain(v).slice(0, 140) : '(empty)') : (v || '(empty)');
+const FN = { title: 'Title', notes: 'Description', due: 'Due', status: 'Status' };
+function openConflicts(andSync) {
+  CF = { keep: Object.fromEntries(S.conflicts.map(c => [c.key, true])), andSync };
+  $('#cfApply').textContent = andSync ? 'Apply and sync' : 'Apply';
+  renderConflicts();
+  $('#csheet').classList.add('open');
+}
+function renderConflicts() {
+  $('#cfIntro').textContent = `${S.conflicts.length} task${S.conflicts.length === 1 ? ' was' : 's were'} changed in Google after you changed ${S.conflicts.length === 1 ? 'it' : 'them'} here. Choose which version to keep for each.`;
+  $('#cfList').innerHTML = S.conflicts.map(c => {
+    const mine = { ...c.rec.base, ...c.rec.changes };
+    const fields = c.kind === 'deleted' ? [] : E.F.filter(f => (c.remote[f] ?? null) !== (mine[f] ?? null) || (c.rec.base[f] ?? null) !== (c.remote[f] ?? null));
+    const keep = !!CF.keep[c.key];
+    return `<div class="cf">
+      <div class="cfh"><b>${esc(mine.title || '(untitled)')}</b><span class="pill">${esc(listName(c.rec.listId))}</span><span class="pill hot">${c.kind === 'deleted' ? 'Deleted in Google' : 'Changed in Google'}</span></div>
+      ${c.kind === 'deleted' ? `<p class="cfn">Keeping your version creates the task again in Google.</p>` :
+      `<div class="scroll"><table class="cft"><thead><tr><th></th><th>Google now</th><th>Yours</th></tr></thead><tbody>${fields.map(f => `<tr><th>${FN[f]}</th><td>${esc(fv(f, c.remote[f]))}</td><td class="${f in c.rec.changes ? 'mine' : ''}">${esc(fv(f, f in c.rec.changes ? mine[f] : c.remote[f]))}</td></tr>`).join('')}</tbody></table></div>`}
+      <div class="seg cfc" role="radiogroup">
+        <label><input type="radio" name="cf-${esc(c.key)}" data-k="${esc(c.key)}" value="google" ${keep ? '' : 'checked'}> Discard mine, use Google</label>
+        <label><input type="radio" name="cf-${esc(c.key)}" data-k="${esc(c.key)}" value="mine" ${keep ? 'checked' : ''}> Keep mine</label>
+      </div></div>`;
+  }).join('');
+}
+$('#cfList').addEventListener('change', e => { const k = e.target.dataset.k; if (k) CF.keep[k] = e.target.value === 'mine'; });
+$('#cfAllMine').onclick = () => { for (const c of S.conflicts) CF.keep[c.key] = true; renderConflicts(); };
+$('#cfAllGoogle').onclick = () => { for (const c of S.conflicts) CF.keep[c.key] = false; renderConflicts(); };
+$('#cfLater').onclick = () => $('#csheet').classList.remove('open');
+$('#cfApply').onclick = async () => {
+  $('#csheet').classList.remove('open');
+  const recs = E.resolve(S.records, S.conflicts, CF.keep);
+  S.conflicts = []; setRecords(recs);
+  if (CF.andSync && nPending()) await push();
+};
+
+/* ---------- task editor sheet ---------- */
+let savedRange = null;
+function openSheet(t) {
+  S.editing = t || null;
+  $('#shTitle').textContent = t ? 'Edit task' : 'New task';
+  $('#save').textContent = t ? 'Save' : 'Add task';
+  $('#fTitle').value = t?.title || '';
+  $('#fDue').value = t ? (dueOf(t) || '') : todayKey();
+  const lists = shownLists();
+  $('#fList').innerHTML = lists.map(l => `<option value="${esc(l.id)}">${esc(lname(l))}</option>`).join('');
+  const f = curF();
+  $('#fList').value = t?.listId || (f.lists.length === 1 ? f.lists[0] : (lists.find(l => lname(l) === 'Current') || lists[0])?.id) || '';
+  $('#fNotes').innerHTML = t?.notes ? mdToHtml(t.notes) : '';
+  $('#fMsg').textContent = 'Saved on this Mac. Sync writes it to Google.';
+  $('#lk').classList.remove('open');
+  $('#sheet').classList.add('open');
+  setTimeout(() => $('#fTitle').focus(), 30);
+}
+const closeSheet = () => $('#sheet').classList.remove('open');
+function showLink() {
+  const sel = getSelection();
+  savedRange = sel.rangeCount && $('#fNotes').contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+  $('#lk').classList.add('open'); $('#lkUrl').value = ''; $('#lkUrl').focus();
+}
+function applyLink() {
+  let url = $('#lkUrl').value.trim();
+  if (!url) return;
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  const ed = $('#fNotes'); ed.focus();
+  const sel = getSelection(); sel.removeAllRanges();
+  if (savedRange) sel.addRange(savedRange); else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.addRange(r); }
+  if (sel.isCollapsed) document.execCommand('insertHTML', false, `<a href="${esc(url)}">${esc(url)}</a>&nbsp;`);
+  else document.execCommand('createLink', false, url);
+  $('#lk').classList.remove('open');
+}
+$('#form').addEventListener('submit', e => {
+  e.preventDefault();
+  const next = { title: $('#fTitle').value.trim(), due: $('#fDue').value || null, listId: $('#fList').value, notes: cleanMd(toMd($('#fNotes'))) };
+  if (!next.title) return;
+  if (!next.listId) { $('#fMsg').textContent = 'No task list is loaded yet.'; return; }
+  let key;
+  if (S.editing) { const t = S.tasks.find(x => x.key === S.editing.key) || S.editing; setRecords(E.edit(S.records, t, { ...t, ...next })); key = t.key; }
+  else { const r = E.create(S.records, { ...next, status: 'needsAction' }); setRecords(r.records); key = r.key; }
+  closeSheet();
+  const t = S.tasks.find(x => x.key === key);
+  if (t && !matchF(curF(), t)) { const f = FILTERS.find(f => matchF(f, t)); if (f) S.filter = f.id; }
+  select(key);
+});
+$('#cancel').onclick = closeSheet;
+$('#noDate').onclick = () => { $('#fDue').value = ''; };
+$('#sheet').addEventListener('mousedown', e => { if (e.target.id === 'sheet') closeSheet(); });
+document.querySelectorAll('.tb [data-c]').forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); document.execCommand(b.dataset.c); }));
+$('#lkBtn').addEventListener('mousedown', e => { e.preventDefault(); showLink(); });
+$('#lkOk').onclick = applyLink;
+$('#lkUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } if (e.key === 'Escape') { e.stopPropagation(); $('#lk').classList.remove('open'); $('#fNotes').focus(); } });
+$('#fNotes').addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); showLink(); } });
+$('#fNotes').addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+
+/* ---------- filter editor ---------- */
+let FD = [], FSel = null;
+function openFE() { FD = structuredClone(FILTERS); FSel = curF().id; feRender(); $('#fsheet').classList.add('open'); }
+const feCur = () => FD.find(f => f.id === FSel);
+function feRender() {
+  const f = feCur(), lists = shownLists();
+  $('#feList').innerHTML = FD.map(x => `<button type="button" data-fid="${esc(x.id)}" aria-current="${x.id === FSel}">${esc(x.name || 'Untitled')}</button>`).join('') + `<button type="button" class="newf" id="feNew">+ New filter</button>`;
+  $('#feLists').innerHTML = `<label class="all"><input type="checkbox" id="feAll" ${f.lists.length ? '' : 'checked'}> All lists</label>` +
+    lists.map(l => `<label><input type="checkbox" data-lid="${esc(l.id)}" ${f.lists.includes(l.id) ? 'checked' : ''}> ${esc(lname(l))}${isTestName(lname(l)) ? ' <small style="color:var(--mute)">(development)</small>' : ''}</label>`).join('') +
+    (lists.length ? '' : '<small style="color:var(--mute)">Lists appear once tasks have loaded.</small>');
+  $('#feName').value = f.name;
+  for (const g of ['Dates', 'Group']) for (const r of document.querySelectorAll(`[name=fe${g}]`)) r.checked = r.value === f[g.toLowerCase()];
+  $('#feDel').disabled = FD.length < 2;
+  $('#feMsg').textContent = DIR ? 'Saved on this Mac in ~/.config/tasker/filters.json' : 'Saved in this browser.';
+}
+$('#feList').addEventListener('click', e => {
+  const b = e.target.closest('[data-fid]'); if (b) { FSel = b.dataset.fid; return feRender(); }
+  if (e.target.id === 'feNew') { const id = 'f' + Date.now().toString(36); FD.push({ id, name: 'New filter', lists: [], dates: 'any', group: 'days' }); FSel = id; feRender(); $('#feName').select(); }
+});
+$('#feLists').addEventListener('change', e => {
+  const f = feCur();
+  if (e.target.id === 'feAll') f.lists = [];
+  else f.lists = [...document.querySelectorAll('#feLists [data-lid]:checked')].map(x => x.dataset.lid);
+  feRender();
+});
+$('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; });
+$('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; });
+$('#feGroup').addEventListener('change', e => { feCur().group = e.target.value; });
+const feMove = d => { const i = FD.findIndex(f => f.id === FSel), j = i + d; if (j < 0 || j >= FD.length) return; [FD[i], FD[j]] = [FD[j], FD[i]]; feRender(); };
+$('#feUp').onclick = () => feMove(-1);
+$('#feDown').onclick = () => feMove(1);
+$('#feDel').onclick = () => { if (FD.length < 2) return; const i = FD.findIndex(f => f.id === FSel); FD.splice(i, 1); FSel = FD[Math.max(0, i - 1)].id; feRender(); };
+$('#feCancel').onclick = () => $('#fsheet').classList.remove('open');
+$('#fform').addEventListener('submit', async e => {
+  e.preventDefault();
+  for (const f of FD) f.name = f.name.trim() || 'Untitled';
+  FILTERS = FD; S.filter = FSel;
+  try { await saveFilters(); $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); if (desktop?.Menu) appMenu(); }
+  catch (err) { $('#feMsg').textContent = 'Not saved: ' + err.message; }
+});
+
+/* ---------- settings ---------- */
+function openSettings() {
+  $('#sHideTest').checked = SET.hideTesting;
+  $('#sConfirmQuit').checked = SET.confirmQuit;
+  $('#sAuto').value = String(SET.autoRefresh);
+  $('#sTray').innerHTML = `<option value="all">All tasks with a date</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
+  $('#sTray').value = FILTERS.some(f => f.id === SET.trayFilter) ? SET.trayFilter : 'all';
+  $('#sMsg').textContent = `Tasker ${document.querySelector('meta[name=tasker-version]')?.content || 'dev'} · ` + (DIR ? 'saved in ~/.config/tasker/settings.json' : 'saved in this browser');
+  $('#ssheet').classList.add('open');
+}
+$('#sCancel').onclick = () => $('#ssheet').classList.remove('open');
+$('#sform').addEventListener('submit', async e => {
+  e.preventDefault();
+  SET = { hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value };
+  try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); }
+  catch (err) { $('#sMsg').textContent = 'Not saved: ' + err.message; }
+});
+
+/* ---------- events ---------- */
+$('#editF').onclick = () => openFE();
+$('#settingsBtn').onclick = () => openSettings();
+$('#syncBtn').onclick = () => sync();
+$('#discard').onclick = async () => {
+  const n = nPending();
+  const v = await ask('Discard unsynced changes?', `${n} change${n === 1 ? '' : 's'} made in Tasker will be thrown away. Google Tasks is not touched.`, [{ label: 'Cancel', value: false }, { label: 'Discard', value: true, pri: true }]);
+  if (v) { S.conflicts = []; setRecords({}); }
+};
+$('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f); });
+$('#addBtn').onclick = () => openSheet();
+$('#refresh').onclick = () => refresh('manual');
+$('#list').addEventListener('click', e => {
+  const ckb = e.target.closest('[data-ck]');
+  if (ckb) { const t = S.tasks.find(x => x.key === ckb.dataset.ck); if (t) setDone(t, ckb.checked); return; }
+  if (e.target.id === 'retry') { S.error = null; return refresh('manual'); }
+  if (e.target.id === 'okInfo') { S.info = null; return render(); }
+  if (e.target.id === 'review') return openConflicts(false);
+  if (e.target.id === 'grant') return grant();
+  const r = e.target.closest('.row'); if (r) select(r.dataset.key);
+});
+$('#list').addEventListener('keydown', e => { const r = e.target.closest('.row'); if (r && (e.key === 'Enter' || e.key === ' ') && !e.target.matches('input')) { e.preventDefault(); select(r.dataset.key); } });
+$('#detail').addEventListener('click', e => {
+  const t = S.tasks.find(x => x.key === S.sel);
+  if (e.target.closest('#close')) { S.sel = null; render(); }
+  else if (t && e.target.closest('#dDone')) setDone(t, t.status !== 'completed');
+  else if (t && e.target.closest('#dEdit')) openSheet(t);
+  else if (t && e.target.closest('#dRevert')) revert(t);
+});
+const SHEETS = ['#asheet', '#csheet', '#ssheet', '#fsheet', '#sheet'];
+for (const id of SHEETS) if (id !== '#asheet' && id !== '#csheet') $(id).addEventListener('mousedown', e => { if (e.target === $(id)) $(id).classList.remove('open'); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    const open = SHEETS.find(id => $(id).classList.contains('open'));
+    if (open === '#asheet') return;
+    if (open) return $(open).classList.remove('open');
+    if (S.sel) { S.sel = null; render(); }
+  }
+  if (!desktop?.fs && (e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); openSheet(); }
+  if (!desktop?.fs && (e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); sync(); }
+});
+window.addEventListener('focus', () => { if (Date.now() - S.lastLoad > 60e3 && SET.autoRefresh) refresh('auto'); });
+setInterval(() => { if (SET.autoRefresh && Date.now() - S.lastLoad >= SET.autoRefresh * 60e3) refresh('auto'); }, 30e3);
+
+/* Quit with unsynced changes: the platform offers no quit hook, so the page
+   holds the unload and asks in its own dialog. Changes are kept on disk either way. */
+let allowQuit = false;
+window.addEventListener('beforeunload', e => {
+  if (!desktop?.fs || allowQuit || !SET.confirmQuit || !nPending()) return;
+  e.preventDefault(); e.returnValue = '';
+  desktop.window.show().catch(() => {});
+  const n = nPending();
+  ask('Quit with unsynced changes?', `${n} change${n === 1 ? ' is' : 's are'} not in Google Tasks yet. ${n === 1 ? 'It stays' : 'They stay'} saved on this Mac and will be here next time you open Tasker.`,
+    [{ label: 'Cancel', value: 'cancel' }, { label: 'Quit anyway', value: 'quit' }, { label: 'Sync now', value: 'sync', pri: true }]).then(v => {
+    if (v === 'sync') sync();
+    if (v === 'quit') { allowQuit = true; S.info = 'Press ⌘Q again to quit.'; render(); }
+  });
+});
+
+/* ---------- desktop: icon, menus, menu bar ---------- */
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 256); grd.addColorStop(0, '#ff7a3d'); grd.addColorStop(1, '#f2470f');
+  g.fillStyle = grd; g.beginPath(); g.roundRect(16, 16, 224, 224, 52); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(58, 50, 140, 160, 18); g.fill();
+  g.strokeStyle = '#f2470f'; g.lineWidth = 14; g.lineCap = g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(84, 104); g.lineTo(104, 124); g.lineTo(140, 84); g.stroke();
+  g.strokeStyle = '#ffc4ad'; g.lineWidth = 11;
+  for (const y of [156, 182]) { g.beginPath(); g.moveTo(84, y); g.lineTo(y === 156 ? 172 : 144, y); g.stroke(); }
+  return c.toDataURL('image/png');
+}
+function drawTray() {
+  const c = document.createElement('canvas'); c.width = c.height = 36; const g = c.getContext('2d');
+  g.strokeStyle = '#000'; g.lineWidth = 3; g.lineCap = g.lineJoin = 'round';
+  g.beginPath(); g.roundRect(5, 5, 26, 26, 7); g.stroke();
+  g.beginPath(); g.moveTo(11, 18.5); g.lineTo(16, 23.5); g.lineTo(25, 13); g.stroke();
+  return c.toDataURL('image/png');
+}
+async function showTask(key) {
+  await desktop.window.show().catch(() => {});
+  const t = S.tasks.find(t => t.key === key);
+  if (t && !matchF(curF(), t)) { const f = FILTERS.find(f => matchF(f, t)); if (f) setFilter(f.id); }
+  select(key);
+}
+let trayOk = false;
+async function updateTray() {
+  if (!desktop?.tray || !trayOk) return;
+  const tk = todayKey(), tf = FILTERS.find(f => f.id === SET.trayFilter);
+  const top = S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && (tf ? matchF(tf, t) : !(SET.hideTesting && isTesting(t.listId)))).sort(byDue).slice(0, 10);
+  const label = t => { const k = dueOf(t), n = (t.title || '(untitled)'); return `${k < tk ? 'Overdue' : dayName(k)}  ·  ${n.length > 48 ? n.slice(0, 47) + '…' : n}`; };
+  const np = nPending();
+  const menu = [
+    ...(top.length ? top.map(t => ({ label: label(t), click: () => showTask(t.key) })) : [{ label: S.error ? 'Could not load tasks' : 'No dated tasks', enabled: false }]),
+    { type: 'separator' },
+    { label: 'New task…', click: async () => { await desktop.window.show().catch(() => {}); openSheet(); } },
+    { label: 'Open Tasker', click: () => desktop.window.show() },
+    { label: 'Refresh', click: () => refresh('auto') },
+    ...(np ? [{ label: `Sync ${np} change${np === 1 ? '' : 's'}`, click: async () => { await desktop.window.show().catch(() => {}); sync(); } }] : []),
+  ];
+  const due = S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && dueOf(t) <= tk && !(SET.hideTesting && isTesting(t.listId))).length;
+  desktop.tray.set({ icon: drawTray(), title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu }).catch(() => {});
+}
+function appMenu() {
+  desktop.Menu.setApplicationMenu([
+    { label: 'File', submenu: [
+      { label: 'New Task', accelerator: 'CmdOrCtrl+N', click: () => openSheet() },
+      { label: 'Refresh from Google', accelerator: 'CmdOrCtrl+R', click: () => refresh('manual') },
+      { label: 'Sync Changes', accelerator: 'CmdOrCtrl+S', click: () => sync() },
+      { type: 'separator' },
+      { label: 'Tasker Settings…', click: () => openSettings() } ] },
+    { role: 'editMenu' },
+    { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Edit Filters…', click: () => openFE() }] },
+  ]).catch(() => {});
+}
+
+async function startLocal() {
+  DIR = (await desktop.os.homedir()) + '/.config/tasker';
+  await loadLocal(); recompute(); appMenu(); render();
+}
+async function grant() {
+  const st = await desktop.permissions.request(['full-access', 'menu-bar']).catch(e => { S.error = e.message; return null; });
+  if (!st) return render();
+  if (st['full-access'] !== 'granted') { S.error = 'Tasker needs full access to run gws. You can change this in the app menu under Permissions.'; return render(); }
+  S.needsAccess = false; trayOk = st['menu-bar'] === 'granted';
+  await startLocal(); refresh('manual');
+}
+
+async function installButton() {
+  const slot = $('#inst'); if (!slot || desktop?.fs) return;
+  const st = await desktop?.install?.state().catch(() => 'unavailable');
+  if (st !== 'available' && !(st === 'installed' && desktop.install.open)) return;
+  slot.innerHTML = `<button class="btn pri">${st === 'installed' ? 'Open app' : 'Install as app'}</button>`;
+  slot.firstChild.onclick = () => desktop.install[st === 'installed' ? 'open' : 'request']().catch(() => {});
+}
+
+async function sample() {
+  const tk = todayKey();
+  S.sample = true;
+  S.sampleLists = [{ id: 'a', title: 'Current' }, { id: 'b', title: 'Home Projects' }];
+  S.sampleStore = [
+    ['Send quarterly invoice', -2, 'a', 'Use the **new template**. Copy to [accounting](https://example.com).'],
+    ['Call the plumber about the boiler', -1, 'b', ''],
+    ['Review Tasker design', 0, 'a', '- check the *menu bar* list\n- try the <u>No date</u> filter'],
+    ['Pick up dry cleaning', 0, 'a', ''],
+    ['Book flights for March', 1, 'a', 'Compare prices first.'],
+    ['Renew passport', 4, 'a', 'Forms at https://travel.state.gov'],
+    ['Plan garden beds', 9, 'b', ''],
+    ['Read "The Overstory"', null, 'a', ''],
+    ['Ideas for the cabin weekend', null, 'b', 'Hiking, **board games**, sauna.'],
+  ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l }));
+  window.__taskerSample = { S, E, refresh, sync };   // browser preview only: lets tests reach the sample data
+  await loadLocal();
+  await refresh('auto');
+}
+
+/* ---------- boot ---------- */
+render();
+(async () => {
+  desktop = await window.claude?.use?.('desktop').catch(() => null);
+  if (!desktop?.fs) return sample();
+  desktop.app.dock.setIcon(drawIcon()).catch(() => {});
+  desktop.window.setOptions({ titleBarStyle: 'hiddenInset', dragHeight: 36, trafficLightPosition: { x: 16, y: 11 }, width: 980, height: 680, minWidth: 460, minHeight: 380 }).catch(() => {});
+  const st = await desktop.permissions.state().catch(() => ({}));
+  trayOk = st['menu-bar'] === 'granted';
+  if (st['full-access'] === 'granted') {
+    await startLocal();
+    if (st['menu-bar'] === 'prompt') desktop.permissions.request(['menu-bar']).then(s => { trayOk = s['menu-bar'] === 'granted'; updateTray(); }).catch(() => {});
+    refresh(nPending() ? 'manual' : 'auto');
+  } else { S.needsAccess = true; render(); }
+})();
+}
+</script>
+</body>
+</html>

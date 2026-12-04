@@ -1,0 +1,10 @@
+# secrets
+.env
+.env.*
+
+# dependencies and build output
+node_modules/
+dist/
+
+# macOS
+.DS_Store

@@ -1,0 +1,55 @@
+const { JSDOM } = require('jsdom');
+const path = require('path').resolve(__dirname, '../app') + '/';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const errors = [];
+  const dom = await JSDOM.fromFile(path + 'index.html', { runScripts: 'dangerously', resources: 'usable', url: 'file://' + path + 'index.html', pretendToBeVisual: true,
+    beforeParse(w) { w.CSS = { escape: s => s.replace(/["\\]/g, '\\$&') }; w.structuredClone = structuredClone; w.addEventListener('error', e => errors.push(e.message)); } });
+  const w = dom.window, d = w.document, $ = s => d.querySelector(s);
+  await sleep(1500);
+  const T = w.__taskerSample; if (!T) throw new Error('sample not booted; errors: ' + errors.join('; '));
+  const check = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
+  check(d.querySelectorAll('.row').length > 0, 'rows render (' + d.querySelectorAll('.row').length + ')');
+  check([...d.querySelectorAll('.chip')].map(c => c.firstChild.textContent).join(',') === 'Default,No date', 'filter chips');
+  // toggle done locally
+  const ck = $('.row .ck'); ck.checked = true; ck.dispatchEvent(new w.Event('click', { bubbles: true }));
+  await sleep(50);
+  check($('#sync').classList.contains('on') && /Sync 1 change/.test($('#syncBtn').textContent), 'sync button shows 1 change');
+  const key = ck.dataset.ck, id = key.split('|')[1];
+  check(T.S.sampleStore.find(t => t.id === id).status === 'needsAction', 'Google copy untouched before sync');
+  // conflict: change title in "Google"
+  T.S.sampleStore.find(t => t.id === id).title = 'Changed in Google';
+  $('#syncBtn').click(); await sleep(300);
+  check($('#csheet').classList.contains('open'), 'consolidation dialog opens on sync');
+  check(/Changed in Google/.test($('#cfList').textContent), 'dialog shows Google value');
+  check($('#cfApply').textContent === 'Apply and sync', 'apply-and-sync label');
+  $('#cfApply').click(); await sleep(300);
+  const g = T.S.sampleStore.find(t => t.id === id);
+  check(g.status === 'completed' && g.title === 'Changed in Google', 'keep mine: my done + Google title merged');
+  check(!$('#sync').classList.contains('on'), 'nothing pending after sync');
+  // new task via form stays local
+  $('#addBtn').click(); await sleep(50);
+  $('#fTitle').value = 'Local only task';
+  $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(100);
+  check(!T.S.sampleStore.some(t => t.title === 'Local only task'), 'Save does not write to Google');
+  check(/Sync 1 change/.test($('#syncBtn').textContent), 'new task pending');
+  // refresh with a conflicting remote edit opens dialog; choose Google
+  const other = T.S.tasks.find(t => !t.pending && t.status !== 'completed');
+  T.S.records = T.E.edit(T.S.records, other, { ...other, title: 'Mine edit' });
+  T.S.sampleStore.find(t => t.id === other.id).title = 'Theirs edit';
+  $('#refresh').click(); await sleep(300);
+  check($('#csheet').classList.contains('open') && $('#cfApply').textContent === 'Apply', 'refresh opens dialog (no push)');
+  $('#cfAllGoogle').click(); $('#cfApply').click(); await sleep(100);
+  check(T.S.tasks.find(t => t.id === other.id).title === 'Theirs edit', 'use Google applied');
+  check(T.S.sampleStore.some(t => t.title === 'Local only task') === false, 'refresh never pushes');
+  // settings + discard dialog
+  $('#settingsBtn').click(); await sleep(50);
+  check($('#ssheet').classList.contains('open') && $('#sTray').options.length === 3, 'settings sheet opens');
+  $('#sCancel').click();
+  $('#discard').click(); await sleep(50);
+  check($('#asheet').classList.contains('open'), 'discard asks first');
+  [...d.querySelectorAll('#askB button')].find(b => b.textContent === 'Discard').click(); await sleep(50);
+  check(!$('#sync').classList.contains('on'), 'discard clears pending');
+  check(errors.length === 0, 'no script errors ' + errors.join('; '));
+  process.exit();
+})().catch(e => { console.error('FATAL', e); process.exit(2); });

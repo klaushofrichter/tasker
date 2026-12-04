@@ -1,0 +1,32 @@
+name: Tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Offline: the sync scenarios run against an in-memory Google Tasks; the
+      # live run against the real API is manual (npm run test:live).
+      - run: npm test
+      # Threshold is high so a moderate advisory whose only fix is a major
+      # upgrade cannot block unrelated merges.
+      - run: npm audit --audit-level=high
+      - run: npm run release

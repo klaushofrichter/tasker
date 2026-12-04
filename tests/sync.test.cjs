@@ -1,0 +1,393 @@
+// Sync scenarios for the Tasker engine.
+//   node tests/sync.test.cjs              offline: an in-memory fake of Google Tasks (used in CI)
+//   TASKER_LIVE=1 node tests/sync.test.cjs  live: the real Google Tasks API through gws,
+//                                         confined to the "Tasker Testing" list (see docs/DEVELOPMENT.md)
+// In live mode every API call is checked: anything aimed at another list throws before gws runs.
+const { execFile } = require('child_process');
+const os = require('os');
+const E = require('../app/engine.js');
+
+const LIVE = process.env.TASKER_LIVE === '1';
+const TEST_LIST = 'Tasker Testing';
+const TEST_LIST2 = 'Tasker Testing 2';     // created for the move scenarios, deleted at the end
+let LIST = null, LIST2 = null;
+const guard = id => { if (!id || (id !== LIST && id !== LIST2)) throw new Error(`GUARD: refused call on list ${id}`); };
+const one = out => { const i = out.indexOf('{'); return i < 0 ? null : JSON.parse(out.slice(i)); };
+
+/* ---- live backend: gws with the Tasker profile ---- */
+const ENV = { ...process.env, GOOGLE_WORKSPACE_CLI_CONFIG_DIR: process.env.GWS_CONFIG_DIR || os.homedir() + '/.config/gws-tasker', GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND: 'file' };
+const GWS = process.env.GWS || 'gws';
+const gws = args => new Promise((res, rej) => execFile(GWS, args, { env: ENV, maxBuffer: 1 << 24 }, (err, out, errOut) => {
+  if (err) rej(new Error((errOut || '').replace(/Using keyring backend:.*\n?/g, '').trim() || err.message)); else res(out);
+}));
+const live = {
+  async lists() { return one(await gws(['tasks', 'tasklists', 'list', '--params', '{"maxResults":100}'])).items || []; },
+  async get(listId, id) {
+    try { return one(await gws(['tasks', 'tasks', 'get', '--params', JSON.stringify({ tasklist: listId, task: id })])); }
+    catch (e) { if (/404|not ?found/i.test(e.message)) return null; throw e; }
+  },
+  async insert(listId, body) { return one(await gws(['tasks', 'tasks', 'insert', '--params', JSON.stringify({ tasklist: listId }), '--json', JSON.stringify(body)])); },
+  async patch(listId, id, body) { return one(await gws(['tasks', 'tasks', 'patch', '--params', JSON.stringify({ tasklist: listId, task: id }), '--json', JSON.stringify(body)])); },
+  async update(listId, id, body) { return one(await gws(['tasks', 'tasks', 'update', '--params', JSON.stringify({ tasklist: listId, task: id }), '--json', JSON.stringify(body)])); },
+  async del(listId, id) { await gws(['tasks', 'tasks', 'delete', '--params', JSON.stringify({ tasklist: listId, task: id })]); },
+  async list(listId, completed) {
+    const out = await gws(['tasks', 'tasks', 'list', '--page-all', '--params', JSON.stringify({ tasklist: listId, maxResults: 100, showCompleted: completed, showHidden: completed })]);
+    return out.split('\n').filter(l => l.trim().startsWith('{')).flatMap(l => JSON.parse(l).items || []);
+  },
+  async move(listId, id) { await gws(['tasks', 'tasks', 'move', '--params', JSON.stringify({ tasklist: listId, task: id })]); },
+  async createList(title) { return one(await gws(['tasks', 'tasklists', 'insert', '--json', JSON.stringify({ title })])); },
+  async deleteList(id) { await gws(['tasks', 'tasklists', 'delete', '--params', JSON.stringify({ tasklist: id })]); },
+};
+
+/* ---- offline backend: behaves like Google Tasks behind gws ---- */
+function fakeGoogle() {
+  let n = 0; const store = [];
+  const now = () => new Date(Date.now() + n).toISOString();
+  const noNulls = b => { for (const [k, v] of Object.entries(b)) if (v === null) throw new Error(`400 Request body failed schema validation: ${k}: Expected type 'string', found null`); };
+  const find = (listId, id) => store.find(t => t.listId === listId && t.id === id);
+  const out = t => { const { listId, ...r } = t; return JSON.parse(JSON.stringify(r)); };
+  const norm = t => { if (t.status !== 'completed') { t.status = 'needsAction'; delete t.completed; } else t.completed ||= now(); return t; };
+  const lists = [{ id: 'fake-testing', title: TEST_LIST }, { id: 'fake-other', title: 'Other' }];
+  return {
+    async lists() { return lists.map(l => ({ ...l })); },
+    async createList(title) { const l = { id: 'fake-list-' + lists.length, title }; lists.push(l); return { ...l }; },
+    async deleteList(id) { lists.splice(lists.findIndex(l => l.id === id), 1); for (let i = store.length - 1; i >= 0; i--) if (store[i].listId === id) store.splice(i, 1); },
+    async get(listId, id) { const t = find(listId, id); if (!t) throw new Error('404 not found'); return out(t); },
+    async insert(listId, body) { noNulls(body); n++; const t = norm({ kind: 'tasks#task', title: '', ...body, id: 't' + n, listId, updated: now(), position: String(1e9 - n).padStart(20, '0') }); store.push(t); return out(t); },
+    async patch(listId, id, body) { noNulls(body); const t = find(listId, id); if (!t || t.deleted) throw new Error('404 not found'); n++; Object.assign(t, body, { updated: now() }); norm(t); return out(t); },
+    async update(listId, id, body) { noNulls(body); const t = find(listId, id); if (!t || t.deleted) throw new Error('404 not found'); n++;
+      for (const k of Object.keys(t)) if (!['id', 'listId', 'position', 'kind'].includes(k)) delete t[k];
+      Object.assign(t, body, { id, updated: now() }); norm(t); return out(t); },
+    async del(listId, id) { const i = store.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw new Error('404 not found'); store.splice(i, 1); },
+    async list(listId, completed) { return store.filter(t => t.listId === listId && (completed || t.status !== 'completed')).map(out); },
+    async move(listId, id) { const t = find(listId, id); n++; t.position = '0'.padStart(20, '0') + n; },
+  };
+}
+
+const B = LIVE ? live : fakeGoogle();
+const api = {
+  calls: 0,
+  async get(listId, id) { guard(listId); this.calls++; try { return await B.get(listId, id); } catch (e) { if (/404|not ?found/i.test(e.message)) return null; throw e; } },
+  async insert(listId, body) { guard(listId); this.calls++; return B.insert(listId, body); },
+  async patch(listId, id, body) { guard(listId); this.calls++; return B.patch(listId, id, body); },
+  async update(listId, id, body) { guard(listId); this.calls++; return B.update(listId, id, body); },
+  async del(listId, id) { guard(listId); this.calls++; return B.del(listId, id); },
+};
+async function remoteOf(listId, opts = {}) { guard(listId); return (await B.list(listId, !!opts.completed)).map(t => ({ ...t, listId })); }
+const remote = opts => remoteOf(LIST, opts);
+const remoteAll = async opts => [...await remoteOf(LIST, opts), ...await remoteOf(LIST2, opts)];
+async function wipe() { for (const id of [LIST, LIST2]) for (const t of await remoteOf(id, { completed: true })) await api.del(id, t.id); }
+const seed = async (title, extra = {}) => ({ ...(await api.insert(LIST, { title, ...extra })), listId: LIST });
+const task = async (id) => api.get(LIST, id);
+const vt = (view, id) => view.find(t => t.id === id);
+const today = '2026-12-04', tomorrow = '2026-12-05';   // any fixed dates work: due dates are plain dates
+
+let pass = 0, fail = 0;
+function eq(a, b, msg) { const A = JSON.stringify(a), B = JSON.stringify(b); if (A !== B) throw new Error(`${msg}: expected ${B}, got ${A}`); }
+function ok(c, msg) { if (!c) throw new Error(msg); }
+const push0 = E.push;
+E.push = async (recs, a) => { const r = await push0(recs, a); if (!pushMayFail) for (const x of r.results) if (!x.ok) throw new Error('push failed: ' + x.error); return r; };
+let pushMayFail = false;
+async function scenario(name, fn) {
+  try { await wipe(); await fn(); pass++; console.log('  ✓', name); }
+  catch (e) { fail++; console.log('  ✗', name, '\n      ', e.message); }
+}
+
+(async () => {
+  const lists = await B.lists();
+  LIST = lists.find(l => l.title.trim() === TEST_LIST)?.id;
+  if (!LIST) throw new Error(`No "${TEST_LIST}" list. Create it first (docs/DEVELOPMENT.md).`);
+  if (lists.some(l => l.title.trim() === TEST_LIST2)) throw new Error(`"${TEST_LIST2}" already exists, probably left by an interrupted run. Delete it in Google Tasks first.`);
+  LIST2 = (await B.createList(TEST_LIST2)).id;
+  console.log(LIVE ? `Live: Google Tasks list "${TEST_LIST}"` : 'Offline: in-memory Google Tasks');
+
+  // guard self-test: must refuse other lists without calling gws
+  await scenario('guard refuses other lists', async () => {
+    const before = api.calls; let threw = false;
+    try { await api.patch('SOME-OTHER-LIST', 'x', { title: 'nope' }); } catch (e) { threw = /GUARD/.test(e.message); }
+    ok(threw && api.calls === before, 'guard did not stop the call');
+  });
+
+  await scenario('local create is not written until push', async () => {
+    let { records } = E.create({}, { title: 'Created locally', notes: '**bold** note', due: today, listId: LIST });
+    eq((await remote()).length, 0, 'remote before push');
+    const r = await E.push(records, api);
+    eq(Object.keys(r.records).length, 0, 'records left');
+    const rs = await remote(); eq(rs.length, 1, 'remote count');
+    eq(E.fieldsOf(rs[0]), { title: 'Created locally', notes: '**bold** note', due: today, status: 'needsAction' }, 'fields');
+  });
+
+  await scenario('create with no date and no notes', async () => {
+    const { records } = E.create({}, { title: 'Undated', notes: '', due: null, listId: LIST });
+    await E.push(records, api);
+    eq(E.fieldsOf((await remote())[0]), { title: 'Undated', notes: '', due: null, status: 'needsAction' }, 'fields');
+  });
+
+  await scenario('edit title, Google unchanged: no conflict, push updates', async () => {
+    const t = await seed('Old title');
+    let v = E.view(await remote(), {});
+    let recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), title: 'New title' });
+    const d = await E.detect(await remote(), recs, api);
+    eq(d.conflicts.length, 0, 'conflicts');
+    await E.push(d.records, api);
+    eq((await task(t.id)).title, 'New title', 'remote title');
+  });
+
+  await scenario('mark done locally, then push completes it', async () => {
+    const t = await seed('To complete', { due: today + 'T00:00:00.000Z' });
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), status: 'completed' });
+    eq(E.view(await remote(), recs).find(x => x.id === t.id).status, 'completed', 'view shows local done');
+    eq((await task(t.id)).status, 'needsAction', 'Google untouched before push');
+    await E.push(recs, api);
+    eq((await task(t.id)).status, 'completed', 'remote status');
+  });
+
+  await scenario('un-complete a completed task', async () => {
+    const t = await seed('Was done', { status: 'completed' });
+    const v = E.view(await remote({ completed: true }), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), status: 'needsAction' });
+    await E.push(recs, api);
+    eq((await task(t.id)).status, 'needsAction', 'remote status');
+  });
+
+  await scenario('toggle done twice cancels the change', async () => {
+    const t = await seed('Flip flop');
+    const v = E.view(await remote(), {});
+    let recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), status: 'completed' });
+    const v2 = E.view(await remote(), recs);
+    recs = E.edit(recs, vt(v2, t.id), { ...vt(v2, t.id), status: 'needsAction' });
+    eq(Object.keys(recs).length, 0, 'records');
+  });
+
+  await scenario('clear the due date', async () => {
+    const t = await seed('Has date', { due: today + 'T00:00:00.000Z' });
+    const v = E.view(await remote(), {});
+    await E.push(E.edit({}, vt(v, t.id), { ...vt(v, t.id), due: null }), api);
+    eq(E.fieldsOf(await task(t.id)).due, null, 'due cleared');
+  });
+
+  await scenario('clear the notes', async () => {
+    const t = await seed('Has notes', { notes: 'remove me' });
+    const v = E.view(await remote(), {});
+    await E.push(E.edit({}, vt(v, t.id), { ...vt(v, t.id), notes: '' }), api);
+    eq(E.fieldsOf(await task(t.id)).notes, '', 'notes cleared');
+  });
+
+  await scenario('both sides edit the title: conflict, keep mine', async () => {
+    const t = await seed('Original');
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), title: 'Mine' });
+    await api.patch(LIST, t.id, { title: 'Theirs' });
+    const d = await E.detect(await remote(), recs, api);
+    eq(d.conflicts.map(c => [c.kind, c.remote.title]), [['changed', 'Theirs']], 'conflict');
+    await E.push(E.resolve(d.records, d.conflicts, { [d.conflicts[0].key]: true }), api);
+    eq((await task(t.id)).title, 'Mine', 'remote title');
+  });
+
+  await scenario('both sides edit the title: conflict, use Google', async () => {
+    const t = await seed('Original');
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), title: 'Mine' });
+    await api.patch(LIST, t.id, { title: 'Theirs' });
+    const d = await E.detect(await remote(), recs, api);
+    const res = E.resolve(d.records, d.conflicts, {});
+    eq(Object.keys(res).length, 0, 'records after use-Google');
+    eq(E.view(await remote(), res).find(x => x.id === t.id).title, 'Theirs', 'view shows Google');
+    eq((await task(t.id)).title, 'Theirs', 'remote unchanged');
+  });
+
+  await scenario('different fields changed: keep mine merges both', async () => {
+    const t = await seed('Merge me', { notes: 'old notes' });
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), notes: 'my notes' });
+    await api.patch(LIST, t.id, { due: tomorrow + 'T00:00:00.000Z' });
+    const d = await E.detect(await remote(), recs, api);
+    eq(d.conflicts.length, 1, 'conflict reported');
+    await E.push(E.resolve(d.records, d.conflicts, { [d.conflicts[0].key]: true }), api);
+    const f = E.fieldsOf(await task(t.id));
+    eq([f.notes, f.due], ['my notes', tomorrow], 'merged fields');
+  });
+
+  await scenario('same change on both sides resolves silently', async () => {
+    const t = await seed('Same');
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), title: 'Same new' });
+    await api.patch(LIST, t.id, { title: 'Same new' });
+    const d = await E.detect(await remote(), recs, api);
+    eq([d.conflicts.length, Object.keys(d.records).length], [0, 0], 'no conflict, record dropped');
+  });
+
+  await scenario('Google-only change, nothing local: no conflict', async () => {
+    const t = await seed('Remote only');
+    await api.patch(LIST, t.id, { title: 'Remote changed' });
+    const d = await E.detect(await remote(), {}, api);
+    eq(d.conflicts.length, 0, 'conflicts');
+    eq(E.view(await remote(), d.records)[0].title, 'Remote changed', 'view');
+  });
+
+  await scenario('reorder in Google only (position) is not a conflict', async () => {
+    const a = await seed('A'); await seed('B');
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, a.id), { ...vt(v, a.id), title: 'A edited' });
+    guard(LIST); await B.move(LIST, a.id);
+    const d = await E.detect(await remote(), recs, api);
+    eq(d.conflicts.length, 0, 'conflicts');
+  });
+
+  await scenario('task completed in Google while edited locally (hidden from list)', async () => {
+    const t = await seed('Done elsewhere');
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), title: 'Edited here' });
+    await api.patch(LIST, t.id, { status: 'completed' });
+    const rs = await remote();
+    ok(!rs.find(x => x.id === t.id), 'completed task should not be in list');
+    const d = await E.detect(rs, recs, api);
+    eq(d.conflicts.map(c => [c.kind, c.remote.status]), [['changed', 'completed']], 'conflict');
+    await E.push(E.resolve(d.records, d.conflicts, { [d.conflicts[0].key]: true }), api);
+    const f = E.fieldsOf(await task(t.id));
+    eq([f.title, f.status], ['Edited here', 'completed'], 'my title kept, Google completion kept');
+  });
+
+  await scenario('task deleted in Google, keep mine re-creates it', async () => {
+    const t = await seed('Deleted elsewhere', { notes: 'keep these notes' });
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), title: 'Still wanted' });
+    await api.del(LIST, t.id);
+    const d = await E.detect(await remote(), recs, api);
+    eq(d.conflicts.map(c => c.kind), ['deleted'], 'conflict kind');
+    await E.push(E.resolve(d.records, d.conflicts, { [d.conflicts[0].key]: true }), api);
+    const rs = await remote();
+    eq(rs.map(x => [x.title, x.notes]), [['Still wanted', 'keep these notes']], 're-created');
+  });
+
+  await scenario('task deleted in Google, use Google drops the change', async () => {
+    const t = await seed('Deleted elsewhere 2');
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), status: 'completed' });
+    await api.del(LIST, t.id);
+    const d = await E.detect(await remote(), recs, api);
+    eq(Object.keys(E.resolve(d.records, d.conflicts, {})).length, 0, 'records');
+    eq((await remote()).length, 0, 'nothing re-created');
+  });
+
+  await scenario('mixed batch: some conflict, some not', async () => {
+    const ts = []; for (let i = 0; i < 6; i++) ts.push(await seed('Batch ' + i));
+    const v = E.view(await remote(), {});
+    let recs = {};
+    for (const t of ts) recs = E.edit(recs, vt(v, t.id), { ...vt(v, t.id), title: vt(v, t.id).title + ' mine' });
+    await api.patch(LIST, ts[1].id, { title: 'Batch 1 theirs' });
+    await api.patch(LIST, ts[4].id, { title: 'Batch 4 theirs' });
+    const d = await E.detect(await remote(), recs, api);
+    eq(d.conflicts.map(c => c.remote.title).sort(), ['Batch 1 theirs', 'Batch 4 theirs'], 'conflicts');
+    const keep = { [E.keyOf(LIST, ts[1].id)]: true };            // keep mine for 1, Google for 4
+    const r = await E.push(E.resolve(d.records, d.conflicts, keep), api);
+    ok(r.results.every(x => x.ok), 'all pushed');
+    const titles = (await remote()).map(t => t.title).sort();
+    eq(titles, ['Batch 0 mine', 'Batch 1 mine', 'Batch 2 mine', 'Batch 3 mine', 'Batch 4 theirs', 'Batch 5 mine'], 'final titles');
+  });
+
+  await scenario('unicode, quotes, newlines and markdown survive the round trip', async () => {
+    const notes = 'Line 1 with "quotes" and \'apostrophes\'\n- bullet *italic* <u>under</u>\n[link](https://example.com?a=1&b=2)';
+    const { records } = E.create({}, { title: 'Ümlaut ✓ 日本 — "Q"', notes, due: today, listId: LIST });
+    await E.push(records, api);
+    const f = E.fieldsOf((await remote())[0]);
+    eq([f.title, f.notes], ['Ümlaut ✓ 日本 — "Q"', notes], 'fields');
+  });
+
+  await scenario('create then edit before sync stays one create', async () => {
+    let { records, key } = E.create({}, { title: 'Draft', due: today, listId: LIST });
+    const v = E.view([], records);
+    records = E.edit(records, vt(v, v[0].id), { ...v[0], title: 'Draft v2', status: 'completed' });
+    eq(Object.values(records).map(r => [r.kind, r.changes.title]), [['create', 'Draft v2']], 'records');
+    await E.push(records, api);
+    const rs = await remote({ completed: true });
+    eq(rs.map(x => [x.title, x.status]), [['Draft v2', 'completed']], 'remote');
+  });
+
+  await scenario('revert a local change', async () => {
+    const t = await seed('Revert me');
+    const v = E.view(await remote(), {});
+    let recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), title: 'Changed' });
+    recs = E.revert(recs, E.keyOf(LIST, t.id));
+    eq(Object.keys(recs).length, 0, 'records');
+    eq(E.view(await remote(), recs)[0].title, 'Revert me', 'view');
+  });
+
+  await scenario('a failed push keeps the record for retry', async () => {
+    const t = await seed('Will vanish');
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), title: 'Too late' });
+    await api.del(LIST, t.id);
+    pushMayFail = true; const r = await E.push(recs, api); pushMayFail = false;  // pushed without detect: Google rejects or ignores
+    const after = await api.get(LIST, t.id);
+    ok(!r.results[0].ok || !after || after.deleted, 'push should fail or hit a deleted task');
+    if (!r.results[0].ok) eq(Object.keys(r.records).length, 1, 'record kept for retry');
+  });
+
+  await scenario('move a task to another list', async () => {
+    const t = await seed('Moving task', { notes: 'travels along', due: today + 'T00:00:00.000Z' });
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), listId: LIST2 });
+    eq(E.view(await remote(), recs)[0].listId, LIST2, 'view shows the new list before sync');
+    eq((await remote()).length, 1, 'Google untouched before push');
+    await E.push(recs, api);
+    eq((await remote()).length, 0, 'gone from the first list');
+    eq((await remoteOf(LIST2)).map(x => [x.title, x.notes, E.fieldsOf(x).due]), [['Moving task', 'travels along', today]], 'in the second list');
+  });
+
+  await scenario('move and edit together', async () => {
+    const t = await seed('Move + edit');
+    const v = E.view(await remote(), {});
+    await E.push(E.edit({}, vt(v, t.id), { ...vt(v, t.id), listId: LIST2, title: 'Moved and renamed', status: 'completed' }), api);
+    eq((await remoteOf(LIST2, { completed: true })).map(x => [x.title, x.status]), [['Moved and renamed', 'completed']], 'second list');
+  });
+
+  await scenario('move back to the original list cancels the move', async () => {
+    const t = await seed('Round trip');
+    const v = E.view(await remote(), {});
+    let recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), listId: LIST2 });
+    const v2 = E.view(await remote(), recs);
+    recs = E.edit(recs, vt(v2, t.id), { ...vt(v2, t.id), listId: LIST });
+    eq(Object.keys(recs).length, 0, 'records');
+  });
+
+  await scenario('move while Google edited the task: keep mine moves the merged task', async () => {
+    const t = await seed('Move conflict', { notes: 'old' });
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), listId: LIST2 });
+    await api.patch(LIST, t.id, { notes: 'edited in Google' });
+    const d = await E.detect(await remoteAll(), recs, api);
+    eq(d.conflicts.length, 1, 'conflict');
+    await E.push(E.resolve(d.records, d.conflicts, { [d.conflicts[0].key]: true }), api);
+    eq((await remote()).length, 0, 'gone from the first list');
+    eq((await remoteOf(LIST2)).map(x => [x.title, x.notes]), [['Move conflict', 'edited in Google']], 'moved with Google notes');
+  });
+
+  await scenario('move while Google edited the task: use Google keeps it in place', async () => {
+    const t = await seed('Stay put');
+    const v = E.view(await remote(), {});
+    const recs = E.edit({}, vt(v, t.id), { ...vt(v, t.id), listId: LIST2 });
+    await api.patch(LIST, t.id, { title: 'Stay put (Google)' });
+    const d = await E.detect(await remoteAll(), recs, api);
+    eq(Object.keys(E.resolve(d.records, d.conflicts, {})).length, 0, 'records');
+    eq([(await remote()).length, (await remoteOf(LIST2)).length], [1, 0], 'unchanged in Google');
+  });
+
+  await scenario('new task created in the second list', async () => {
+    let { records } = E.create({}, { title: 'Born in list 2', listId: LIST });
+    const v = E.view([], records);
+    records = E.edit(records, v[0], { ...v[0], listId: LIST2 });
+    await E.push(records, api);
+    eq([(await remote()).length, (await remoteOf(LIST2)).map(x => x.title)], [0, ['Born in list 2']], 'created only in list 2');
+  });
+
+  await wipe();
+  if (LIST2) { await B.deleteList(LIST2); LIST2 = null; }
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch(async e => {
+  console.error('FATAL', e.message);
+  if (LIST2) await B.deleteList(LIST2).catch(() => console.error(`Could not delete "${TEST_LIST2}"; remove it in Google Tasks.`));
+  process.exit(2);
+});
