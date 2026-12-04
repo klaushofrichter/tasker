@@ -13,7 +13,7 @@
    COLOUR white / near-black ground, graphite ink, Tasker orange #ff5a1f for today, overdue and actions
    TYPE system SF (the Mac's own lettering) for everything, heavy weights for day headings
    LAYOUT title bar with filters and +, list on the left, detail pane on the right; pane overlays under 760px */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1b1d);--bar:light-dark(#f4f3f1,#232325);--ink:light-dark(#1d1d1f,#f2f2f4);--mute:light-dark(#6e6e73,#98989f);--line:light-dark(#e6e4e0,#333336);--hover:light-dark(#f6f5f2,#29292c);--sel:light-dark(#fff0e9,#3a2a22);--acc:#ff5a1f;--acc-ink:light-dark(#d9400a,#ff7a45);--card:light-dark(#ffffff,#2a2a2d)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1b1d);--bar:light-dark(#f4f3f1,#232325);--ink:light-dark(#1d1d1f,#f2f2f4);--mute:light-dark(#6e6e73,#98989f);--line:light-dark(#e6e4e0,#333336);--hover:light-dark(#f6f5f2,#29292c);--sel:light-dark(#fff0e9,#3a2a22);--acc:#ff5a1f;--acc-ink:light-dark(#d9400a,#ff7a45);--card:light-dark(#ffffff,#2a2a2d);--we-bg:light-dark(#e9f0fb,#1c2738);--we-bg-on:light-dark(#d8e5f8,#253450);--we-ink:light-dark(#2f5f9e,#8fb3e8)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -139,8 +139,8 @@ main.nodetail #detail{display:none}
 .lc{display:flex;align-items:stretch;gap:3px;height:230px;border-bottom:1px solid var(--line);padding-top:4px}
 .lcol{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border:0;background:transparent;cursor:pointer;padding:0 1px;border-radius:6px 6px 0 0;min-width:0;color:var(--ink);font:inherit}
 .lcol:hover,.lcol:focus-visible,.lcol.on{background:var(--hover);outline:none}
-.lcol.we{background:light-dark(#faf9f7,#202022)}
-.lcol.we:hover,.lcol.we.on{background:var(--hover)}
+.lcol.we{background:var(--we-bg)}
+.lcol.we:hover,.lcol.we.on{background:var(--we-bg-on)}
 .lv{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:3px;min-height:16px}
 .lb{width:100%;max-width:34px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--acc) 70%,var(--bg));min-height:2px}
 .lcol.today .lb{background:var(--acc)}
@@ -148,6 +148,7 @@ main.nodetail #detail{display:none}
 .lcol.zero .lb{background:var(--line)}
 .lx{display:flex;gap:3px;margin-top:5px}
 .lx span{flex:1 1 0;text-align:center;font-size:12px;line-height:1.2;color:var(--mute);min-width:0;overflow:hidden;white-space:nowrap}
+.lx span.we{color:var(--we-ink);font-weight:600;background:var(--we-bg);border-radius:0 0 6px 6px}
 .lx span.today{color:var(--acc-ink);font-weight:700}
 .lday{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;min-height:120px;max-height:220px;overflow-y:auto}
 .lday h5{margin:0 0 6px;font-size:14px}
@@ -187,7 +188,7 @@ main.nodetail #detail{display:none}
   <button class="ib" id="editF" title="Edit filters" aria-label="Edit filters"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
   <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button><button class="btn pri" id="syncBtn" title="Write changes to Google Tasks (⌘S)">Sync</button></span>
   <button class="ib" id="loadBtn" title="Load: open tasks per day" aria-label="Load"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-4M11 16V7M15 16v-6M19 16v-9"/></svg></button>
-  <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+  <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="ib" id="refresh" title="Refresh from Google (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
   <button class="ib add" id="addBtn" title="New task (⌘N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New task</span></button>
 </header>
@@ -604,12 +605,12 @@ function loadData() {
 function renderLoad() {
   const { cols, n, tk } = loadData(), max = Math.max(1, ...cols.map(c => c.tasks.length));
   const inRange = cols.filter(c => c.k !== 'late').reduce((a, c) => a + c.tasks.length, 0), late = cols.find(c => c.k === 'late')?.tasks.length || 0;
-  $('#ldSum').textContent = `${plural(inRange, 'open task')} due in the next ${n} days` + (late ? `, plus ${late} overdue` : '') + '. Hover over a day to see its tasks.';
+  $('#ldSum').textContent = `${plural(inRange, 'open task')} due in the next ${n} days` + (late ? `, plus ${late} overdue` : '') + '. Hover over a day to see its tasks. Weekends are shaded blue.';
   $('#ldChart').innerHTML = cols.map(c => {
     const we = c.k !== 'late' && [0, 6].includes(keyDate(c.k).getDay());
     return `<button type="button" role="listitem" class="lcol${c.k === tk ? ' today' : ''}${c.k === 'late' ? ' late' : ''}${we ? ' we' : ''}${c.tasks.length ? '' : ' zero'}${LD.day === c.k ? ' on' : ''}" data-k="${c.k}" aria-label="${esc(c.title)}: ${plural(c.tasks.length, 'task')}"><span class="lv">${c.tasks.length || ''}</span><span class="lb" style="height:${(c.tasks.length / max) * 100}%"></span></button>`;
   }).join('');
-  $('#ldAxis').innerHTML = cols.map(c => `<span class="${c.k === tk ? 'today' : ''}">${c.k === 'late' ? 'Late' : `${esc(c.wd)}<br>${c.label}`}</span>`).join('');
+  $('#ldAxis').innerHTML = cols.map(c => `<span class="${c.k === tk ? 'today' : ''}${c.k !== 'late' && [0, 6].includes(keyDate(c.k).getDay()) ? ' we' : ''}">${c.k === 'late' ? 'Late' : `${esc(c.wd)}<br>${c.label}`}</span>`).join('');
   showLoadDay(LD.day || tk);
 }
 function showLoadDay(k) {
@@ -848,6 +849,16 @@ $('#split').addEventListener('keydown', e => {
   if (d) { e.preventDefault(); setSplit((SET.split || 0.5) + d, true); }
 });
 
+/* The Settings gear shows in the toolbar only while the window fills the screen
+   (maximized or full screen); otherwise Settings is in the File menu. */
+function updateGear() {
+  if (!desktop?.fs) return;
+  const sw = screen.availWidth || screen.width, sh = screen.availHeight || screen.height;
+  const full = window.outerWidth >= sw - 16 && window.outerHeight >= sh - 40;
+  $('#settingsBtn').hidden = !full;
+}
+window.addEventListener('resize', () => { clearTimeout(updateGear.t); updateGear.t = setTimeout(updateGear, 120); });
+
 /* ---------- events ---------- */
 $('#editF').onclick = () => openFE();
 $('#settingsBtn').onclick = () => openSettings();
@@ -1012,6 +1023,7 @@ render();
   desktop = await window.claude?.use?.('desktop').catch(() => null);
   if (!desktop?.fs) return sample();
   desktop.app.dock.setIcon(drawIcon()).catch(() => {});
+  updateGear();
   desktop.window.setOptions({ titleBarStyle: 'hiddenInset', dragHeight: 36, trafficLightPosition: { x: 16, y: 11 }, width: 1100, height: 720, minWidth: 720, minHeight: 480 }).catch(() => {});
   const st = await desktop.permissions.state().catch(() => ({}));
   trayOk = st['menu-bar'] === 'granted';

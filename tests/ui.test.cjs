@@ -91,6 +91,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const todayCol = [...cols].find(c => c.classList.contains('today'));
   todayCol.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true })); await sleep(20);
   check(/2 tasks/.test($('#ldDay h5').textContent) && $('#ldDay li'), 'hover lists the day\'s tasks');
+  const weCols = [...d.querySelectorAll('#ldChart .lcol.we')], weAxis = d.querySelectorAll('#ldAxis span.we');
+  check(weCols.length >= 4 && weCols.every(c => [0, 6].includes(new Date(c.dataset.k + 'T12:00').getDay())) && weAxis.length === weCols.length, 'weekends marked in Load (' + weCols.length + ')');
   $('#ldClose').click();
   $('#settingsBtn').click(); await sleep(30);
   $('#sDays').value = '45'; $('#sform').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(30);
