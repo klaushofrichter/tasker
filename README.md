@@ -23,7 +23,10 @@ what changed in Google before it writes anything.
   A filter shows how many of its tasks are due today or overdue and turns dark orange when any are
   overdue; hover over it for a summary of its lists and counts.
 - **Task details** open beside the list. Drag the divider to resize (double-click resets it to
-  50:50); Tasker remembers the position.
+  50:50); Tasker remembers the position. Shortcuts set the due date to today, tomorrow, in 3 days,
+  in a week or in a month.
+- **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
+  overdue tasks as their own column. Hover over a day to list its tasks; click one to open it.
 - **Rich descriptions:** bold, italic, underline, bullets and links. Google Tasks stores plain text,
   so formatting is saved as light Markdown (`**bold**`, `*italic*`, `<u>underline</u>`,
   `[text](https://…)`), which Tasker shows formatted.
@@ -32,7 +35,7 @@ what changed in Google before it writes anything.
 - **Conflict resolution:** when a task changed both in Google and in Tasker, a dialog shows the two
   versions side by side and you choose per task: keep yours or use Google's. Keeping yours only
   overrides the fields you changed; Google's other changes are kept.
-- **Settings:** appearance (System, Light or Dark), what the menu bar shows, automatic refresh, a confirmation when quitting with
+- **Settings** (File → Tasker Settings…): appearance (System, Light or Dark), what the menu bar shows, the days shown in Load, automatic refresh, a confirmation when quitting with
   unsynced changes, and hiding the development lists.
 
 ## How syncing works

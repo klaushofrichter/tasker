@@ -123,9 +123,38 @@ main.nodetail #detail{display:none}
 .btn:disabled{opacity:.5;cursor:default}
 .x{float:right}
 /* sheet */
-#sheet,#fsheet,#csheet,#ssheet,#asheet{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
-#sheet.open,#fsheet.open,#csheet.open,#ssheet.open,#asheet.open{display:flex}
+#sheet,#fsheet,#csheet,#ssheet,#asheet,#lsheet{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
+#sheet.open,#fsheet.open,#csheet.open,#ssheet.open,#asheet.open,#lsheet.open{display:flex}
 #asheet{z-index:11}#csheet{z-index:10}
+.dues{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 16px}
+.dues .lab{font-size:12px;color:var(--mute);font-weight:550;align-self:center;margin-right:2px}
+.dues button{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:4px 11px;font-size:13px;cursor:pointer;min-height:30px;white-space:nowrap}
+.dues button:hover{border-color:var(--acc);color:var(--acc-ink)}
+.dues button[aria-current=true]{background:var(--sel);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+.lhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.lhead h4{margin:0}
+.lhead select{width:auto;font-size:14px;padding:5px 8px}
+.lsum{color:var(--mute);font-size:13px;margin:0 0 12px}
+.lc{display:flex;align-items:stretch;gap:3px;height:230px;border-bottom:1px solid var(--line);padding-top:4px}
+.lcol{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border:0;background:transparent;cursor:pointer;padding:0 1px;border-radius:6px 6px 0 0;min-width:0;color:var(--ink);font:inherit}
+.lcol:hover,.lcol:focus-visible,.lcol.on{background:var(--hover);outline:none}
+.lcol.we{background:light-dark(#faf9f7,#202022)}
+.lcol.we:hover,.lcol.we.on{background:var(--hover)}
+.lv{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:3px;min-height:16px}
+.lb{width:100%;max-width:34px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--acc) 70%,var(--bg));min-height:2px}
+.lcol.today .lb{background:var(--acc)}
+.lcol.late .lb{background:#c2410c}
+.lcol.zero .lb{background:var(--line)}
+.lx{display:flex;gap:3px;margin-top:5px}
+.lx span{flex:1 1 0;text-align:center;font-size:12px;line-height:1.2;color:var(--mute);min-width:0;overflow:hidden;white-space:nowrap}
+.lx span.today{color:var(--acc-ink);font-weight:700}
+.lday{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;min-height:120px;max-height:220px;overflow-y:auto}
+.lday h5{margin:0 0 6px;font-size:14px}
+.lday ul{margin:0;padding:0;list-style:none}
+.lday li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lday li span{color:var(--mute);font-size:12px;white-space:nowrap}
+.lday li button{border:0;background:none;padding:0;text-align:left;cursor:pointer;color:var(--ink);font:inherit;overflow-wrap:anywhere}
+.lday li button:hover{color:var(--acc-ink);text-decoration:underline}
 .sh{background:var(--card);width:min(560px,100%);border-radius:0 0 14px 14px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:18px 20px 16px;max-height:100%;overflow-y:auto;animation:drop .18s ease-out}
 @keyframes drop{from{transform:translateY(-14px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.sh{animation:none}.spin svg{animation:none}}
@@ -156,7 +185,8 @@ main.nodetail #detail{display:none}
   <nav class="filters" id="filters" aria-label="Filters"></nav>
   <button class="ib" id="editF" title="Edit filters" aria-label="Edit filters"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
   <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button><button class="btn pri" id="syncBtn" title="Write changes to Google Tasks (⌘S)">Sync</button></span>
-  <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="ib" id="loadBtn" title="Load: open tasks per day" aria-label="Load"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-4M11 16V7M15 16v-6M19 16v-9"/></svg></button>
+  <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
   <button class="ib" id="refresh" title="Refresh from Google (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
   <button class="ib add" id="addBtn" title="New task (⌘N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New task</span></button>
 </header>
@@ -202,12 +232,23 @@ main.nodetail #detail{display:none}
     <h4 id="sTitle">Tasker Settings</h4>
     <label class="fld"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label class="fld"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
+    <label class="fld"><span>Days shown in Load (3 to 30)</span><input class="in" type="number" id="sDays" min="3" max="30" step="1" required></label>
     <label class="fld"><span>Refresh from Google automatically</span><select class="in" id="sAuto"><option value="0">Never</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option></select></label>
     <label class="chk"><input type="checkbox" id="sConfirmQuit"><span>Ask before quitting with unsynced changes</span></label>
     <label class="chk"><input type="checkbox" id="sHideTest"><span>Hide the “Tasker Testing” lists<small>Removes the development lists (any list named “Tasker Testing…”) from filters, the list picker, “All lists” views and the menu bar.</small></span></label>
     <div class="foot"><small id="sMsg"></small>
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="sCancel">Cancel</button><button class="btn pri">Save</button></span></div>
   </form>
+</div>
+<div id="lsheet" role="dialog" aria-modal="true" aria-labelledby="ldTitle">
+  <div class="sh" style="width:min(760px,100%)">
+    <div class="lhead"><h4 id="ldTitle">Load</h4>
+      <span style="display:flex;gap:8px;align-items:center"><select class="in" id="ldScope" aria-label="Which tasks"></select><button type="button" class="btn" id="ldClose">Close</button></span></div>
+    <p class="lsum" id="ldSum"></p>
+    <div class="lc" id="ldChart" role="list"></div>
+    <div class="lx" id="ldAxis" aria-hidden="true"></div>
+    <div class="lday" id="ldDay" aria-live="polite"></div>
+  </div>
 </div>
 <div id="asheet" role="alertdialog" aria-modal="true" aria-labelledby="askT">
   <div class="sh" style="width:min(440px,100%)">
@@ -255,7 +296,7 @@ const lname = l => (l?.title || '').trim();
 
 /* ---------- state ---------- */
 const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter: 'default', sel: null, loading: false, syncing: false, error: null, info: null, sample: false, lastLoad: 0, editing: null, account: '' };
-const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5 };
+const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14 };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
   { id: 'default', name: 'Default', lists: ['title:Current'], dates: 'any', group: 'days' },
@@ -407,7 +448,7 @@ async function push() {
 }
 
 /* ---------- local edits ---------- */
-function setRecords(recs) { S.records = recs; saveState(); recompute(); render(); updateTray(); }
+function setRecords(recs) { S.records = recs; saveState(); recompute(); render(); updateTray(); if ($('#lsheet').classList.contains('open')) renderLoad(); }
 function setDone(t, done) { setRecords(E.edit(S.records, t, { ...t, status: done ? 'completed' : 'needsAction' })); }
 function revert(t) { setRecords(E.revert(S.records, t.key)); if (!S.tasks.find(x => x.key === S.sel)) { S.sel = null; render(); } }
 
@@ -531,6 +572,64 @@ function filterTip(f, c) {
     `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`].join('\n');
 }
 
+/* Due-date shortcuts in the detail pane, all counted from today. */
+const addMonths = (k, n) => { const d = keyDate(k), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return dayKey(d); };
+const DUE_SHORTCUTS = [
+  ['today', 'Today', () => todayKey()],
+  ['tomorrow', 'Tomorrow', () => addDays(todayKey(), 1)],
+  ['3d', 'In 3 days', () => addDays(todayKey(), 3)],
+  ['week', 'In a week', () => addDays(todayKey(), 7)],
+  ['month', 'In a month', () => addMonths(todayKey(), 1)],
+];
+function setDue(t, k) { setRecords(E.edit(S.records, t, { ...t, due: k })); }
+const clampDays = v => Math.min(30, Math.max(3, Math.round(+v) || 14));
+
+/* ---------- load view ---------- */
+let LD = { scope: 'all', day: null };
+function openLoad() {
+  $('#ldScope').innerHTML = `<option value="all">All lists</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
+  $('#ldScope').value = FILTERS.some(f => f.id === LD.scope) ? LD.scope : 'all';
+  LD.day = null; renderLoad(); $('#lsheet').classList.add('open');
+}
+function loadData() {
+  const tk = todayKey(), n = clampDays(SET.loadDays), f = FILTERS.find(x => x.id === LD.scope);
+  const open = S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && (f ? matchF(f, t) : !(SET.hideTesting && isTesting(t.listId))));
+  const cols = [];
+  const late = open.filter(t => dueOf(t) < tk);
+  if (late.length) cols.push({ k: 'late', label: 'Late', title: 'Overdue', tasks: late });
+  for (let i = 0; i < n; i++) { const k = addDays(tk, i); cols.push({ k, label: String(keyDate(k).getDate()), wd: keyDate(k).toLocaleDateString(undefined, { weekday: 'narrow' }), title: fmtLong(k), tasks: open.filter(t => dueOf(t) === k) }); }
+  return { cols, n, tk };
+}
+function renderLoad() {
+  const { cols, n, tk } = loadData(), max = Math.max(1, ...cols.map(c => c.tasks.length));
+  const inRange = cols.filter(c => c.k !== 'late').reduce((a, c) => a + c.tasks.length, 0), late = cols.find(c => c.k === 'late')?.tasks.length || 0;
+  $('#ldSum').textContent = `${plural(inRange, 'open task')} due in the next ${n} days` + (late ? `, plus ${late} overdue` : '') + '. Hover over a day to see its tasks.';
+  $('#ldChart').innerHTML = cols.map(c => {
+    const we = c.k !== 'late' && [0, 6].includes(keyDate(c.k).getDay());
+    return `<button type="button" role="listitem" class="lcol${c.k === tk ? ' today' : ''}${c.k === 'late' ? ' late' : ''}${we ? ' we' : ''}${c.tasks.length ? '' : ' zero'}${LD.day === c.k ? ' on' : ''}" data-k="${c.k}" aria-label="${esc(c.title)}: ${plural(c.tasks.length, 'task')}"><span class="lv">${c.tasks.length || ''}</span><span class="lb" style="height:${(c.tasks.length / max) * 100}%"></span></button>`;
+  }).join('');
+  $('#ldAxis').innerHTML = cols.map(c => `<span class="${c.k === tk ? 'today' : ''}">${c.k === 'late' ? 'Late' : `${esc(c.wd)}<br>${c.label}`}</span>`).join('');
+  showLoadDay(LD.day || tk);
+}
+function showLoadDay(k) {
+  const c = loadData().cols.find(x => x.k === k); if (!c) return;
+  document.querySelectorAll('.lcol').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  $('#ldDay').innerHTML = `<h5>${esc(c.title)} · ${plural(c.tasks.length, 'task')}</h5>` + (c.tasks.length ? `<ul>${c.tasks.sort(byDue).map(t => `<li><button type="button" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${c.k === 'late' ? esc(fmtShort(dueOf(t))) + ' · ' : ''}${esc(listName(t.listId))}</span></li>`).join('')}</ul>` : '<p class="lsum">Nothing due.</p>');
+}
+$('#ldChart').addEventListener('mouseover', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
+$('#ldChart').addEventListener('focusin', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
+$('#ldChart').addEventListener('click', e => { const b = e.target.closest('.lcol'); if (b) { LD.day = b.dataset.k; showLoadDay(b.dataset.k); } });
+$('#ldChart').addEventListener('mouseleave', () => showLoadDay(LD.day || todayKey()));
+$('#ldScope').addEventListener('change', e => { LD.scope = e.target.value; renderLoad(); });
+$('#ldClose').onclick = () => $('#lsheet').classList.remove('open');
+$('#ldDay').addEventListener('click', e => {
+  const b = e.target.closest('[data-tk]'); if (!b) return;
+  $('#lsheet').classList.remove('open');
+  const t = S.tasks.find(x => x.key === b.dataset.tk);
+  if (t && !matchF(curF(), t)) { const f = FILTERS.find(f => matchF(f, t)); if (f) S.filter = f.id; }
+  select(b.dataset.tk);
+});
+
 function renderDetail() {
   const t = S.tasks.find(x => x.key === S.sel);
   $('#main').classList.toggle('nodetail', !t);
@@ -539,6 +638,7 @@ function renderDetail() {
   $('#detail').innerHTML = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h3>${esc(t.title || '(untitled)')}</h3>
     <div class="meta"><span class="pill${k && k <= tk ? ' hot' : ''}">${k ? esc(dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k))) + (k < tk ? ' · overdue' : '') : 'No date'}</span><span class="pill">${esc(listName(t.listId))}</span>${t.status === 'completed' ? '<span class="pill">Done</span>' : ''}${t.pending ? `<span class="pill hot">${t.isNew ? 'New, not synced' : 'Not synced'}</span>` : ''}</div>
+    <div class="dues" role="group" aria-label="Set the due date"><span class="lab">Due</span>${DUE_SHORTCUTS.map(([id, label, fn]) => { const k = fn(); return `<button type="button" data-due="${id}" title="${esc(fmtLong(k))}" aria-current="${dueOf(t) === k}">${label}</button>`; }).join('')}</div>
     <div class="notes">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
     <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.pending ? `<button class="btn" id="dRevert">${t.isNew ? 'Delete draft' : 'Revert'}</button>` : ''}${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}</div>`;
 }
@@ -698,6 +798,7 @@ $('#fform').addEventListener('submit', async e => {
 function openSettings() {
   $('#sHideTest').checked = SET.hideTesting;
   $('#sTheme').value = SET.theme;
+  $('#sDays').value = SET.loadDays;
   $('#sConfirmQuit').checked = SET.confirmQuit;
   $('#sAuto').value = String(SET.autoRefresh);
   $('#sTray').innerHTML = `<option value="all">All tasks with a date</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
@@ -709,7 +810,7 @@ $('#sCancel').onclick = () => { $('#ssheet').classList.remove('open'); applyLook
 $('#sTheme').addEventListener('change', e => applyLook(e.target.value));   // preview while the sheet is open
 $('#sform').addEventListener('submit', async e => {
   e.preventDefault();
-  SET = { ...SET, hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value, theme: $('#sTheme').value };
+  SET = { ...SET, hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value, theme: $('#sTheme').value, loadDays: clampDays($('#sDays').value) };
   applyLook();
   try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); }
   catch (err) { $('#sMsg').textContent = 'Not saved: ' + err.message; }
@@ -749,6 +850,7 @@ $('#split').addEventListener('keydown', e => {
 /* ---------- events ---------- */
 $('#editF').onclick = () => openFE();
 $('#settingsBtn').onclick = () => openSettings();
+$('#loadBtn').onclick = () => openLoad();
 $('#syncBtn').onclick = () => sync();
 $('#discard').onclick = async () => {
   const n = nPending();
@@ -774,8 +876,9 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dDone')) setDone(t, t.status !== 'completed');
   else if (t && e.target.closest('#dEdit')) openSheet(t);
   else if (t && e.target.closest('#dRevert')) revert(t);
+  else if (t && e.target.closest('[data-due]')) { const sc = DUE_SHORTCUTS.find(x => x[0] === e.target.closest('[data-due]').dataset.due); if (sc) setDue(t, sc[2]()); }
 });
-const SHEETS = ['#asheet', '#csheet', '#ssheet', '#fsheet', '#sheet'];
+const SHEETS = ['#asheet', '#csheet', '#ssheet', '#lsheet', '#fsheet', '#sheet'];
 for (const id of SHEETS) if (id !== '#asheet' && id !== '#csheet') $(id).addEventListener('mousedown', e => { if (e.target === $(id)) $(id).classList.remove('open'); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -857,7 +960,7 @@ function appMenu() {
       { type: 'separator' },
       { label: 'Tasker Settings…', click: () => openSettings() } ] },
     { role: 'editMenu' },
-    { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Edit Filters…', click: () => openFE() }] },
+    { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
   ]).catch(() => {});
 }
 
@@ -882,6 +985,7 @@ async function installButton() {
 }
 
 async function sample() {
+  $('#settingsBtn').hidden = false;   // a browser has no app menu, so the preview keeps a Settings button
   const tk = todayKey();
   S.sample = true;
   S.sampleLists = [{ id: 'a', title: 'Current' }, { id: 'b', title: 'Home Projects' }];
