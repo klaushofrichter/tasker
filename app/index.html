@@ -133,6 +133,8 @@ main.nodetail #detail{display:none}
 .rprev{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0 0;font-size:14px}
 .rprev.bad{border-color:#c2410c;color:var(--acc-ink)}
 .rprev ul{margin:6px 0 0;padding-left:18px}
+.rprev label{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;cursor:pointer}
+.rprev label small{display:block;color:var(--mute)}
 .dues{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 16px}
 .dues .lab{font-size:12px;color:var(--mute);font-weight:550;align-self:center;margin-right:2px}
 .dues button{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:4px 11px;font-size:13px;cursor:pointer;min-height:30px;white-space:nowrap}
@@ -260,14 +262,14 @@ main.nodetail #detail{display:none}
 </div>
 <div id="rsheet" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
   <div class="sh" style="width:min(560px,100%)">
-    <h4 id="rsTitle">Restore local data</h4>
-    <p class="lsum">Replaces Tasker's filters, settings and unsynced changes on this Mac with those in an export file. Google Tasks is not changed.</p>
+    <h4 id="rsTitle">Restore from an export</h4>
+    <p class="lsum">Restores Tasker's local data and puts back tasks that are missing from Google Tasks. Tasks that exist in Google are never changed or deleted.</p>
     <div class="rlist" id="rsRecent"></div>
     <input type="file" id="rsFile" accept=".json,application/json" hidden>
     <button type="button" class="btn" id="rsChoose">Choose file…</button>
     <div id="rsPrev"></div>
     <div class="foot"><small id="rsMsg">Your current data is backed up first, to ~/.config/tasker/backups.</small>
-      <span style="display:flex;gap:8px"><button type="button" class="btn" id="rsCancel">Cancel</button><button type="button" class="btn pri" id="rsGo" disabled>Replace local data</button></span></div>
+      <span style="display:flex;gap:8px"><button type="button" class="btn" id="rsCancel">Cancel</button><button type="button" class="btn pri" id="rsGo" disabled>Restore</button></span></div>
   </div>
 </div>
 <div id="asheet" role="alertdialog" aria-modal="true" aria-labelledby="askT">
@@ -388,6 +390,7 @@ const gapi = {
   patch: async (listId, id, body) => one(await run(['tasks', 'tasks', 'patch', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
   update: async (listId, id, body) => one(await run(['tasks', 'tasks', 'update', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
   del: async (listId, id) => { await run(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]); },
+  insertList: async title => one(await run(['tasks', 'tasklists', 'insert', '--json', P({ title })])),
 };
 /* In the browser preview the "Google" side is an in-memory copy. */
 const sapi = {
@@ -396,6 +399,7 @@ const sapi = {
   async patch(listId, id, body) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); Object.assign(t, body); return t; },
   async update(listId, id, body) { const i = S.sampleStore.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw new Error('404 not found'); S.sampleStore[i] = { ...body, id, listId }; return S.sampleStore[i]; },
   async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
+  async insertList(title) { const l = { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 5), title }; S.sampleLists.push(l); return l; },
 };
 const api = () => S.sample ? sapi : gapi;
 
@@ -407,8 +411,9 @@ async function findGws() {
   throw new Error('The gws command was not found. Install it with: brew install googleworkspace-cli');
 }
 
-async function fetchRemote() {
-  if (S.sample) { S.lists = S.sampleLists; return S.sampleStore.filter(t => t.status !== 'completed').map(t => ({ ...t })); }
+/* Google's lists (into S.lists) and tasks. completed: also completed and hidden tasks (for export). */
+async function fetchRemote({ completed = false } = {}) {
+  if (S.sample) { S.lists = [...S.sampleLists]; return S.sampleStore.filter(t => completed || t.status !== 'completed').map(t => ({ ...t })); }
   if (!GWS) {
     GWS = await findGws();
     const dir = (await desktop.os.homedir()) + '/.config/gws-tasker';
@@ -418,7 +423,7 @@ async function fetchRemote() {
   const lp = pages(await run(['tasks', 'tasklists', 'list', '--page-all', '--params', P({ maxResults: 100 })]));
   S.lists = lp.flatMap(p => p.items || []);
   const per = await Promise.all(S.lists.map(async l => {
-    const ps = pages(await run(['tasks', 'tasks', 'list', '--page-all', '--params', P({ tasklist: l.id, maxResults: 100, showCompleted: false, showHidden: false })]));
+    const ps = pages(await run(['tasks', 'tasks', 'list', '--page-all', '--params', P({ tasklist: l.id, maxResults: 100, showCompleted: completed, showHidden: completed })]));
     return ps.flatMap(p => p.items || []).map(t => ({ ...t, listId: l.id }));
   }));
   return per.flat();
@@ -885,11 +890,18 @@ function updateGear() {
 window.addEventListener('resize', () => { clearTimeout(updateGear.t); updateGear.t = setTimeout(updateGear, 120); });
 
 /* ---------- export / restore of local data ---------- */
-const EXPORT_FORMAT = 1;
+const EXPORT_FORMAT = 2;   // 2 adds google: { lists, tasks }; format 1 files (local data only) still restore
+const TASK_KEEP = ['id', 'listId', 'title', 'notes', 'due', 'status', 'completed', 'parent', 'position', 'updated'];
 const stamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}-${pad(d.getMinutes())}`;
-function exportData() {
+function exportData(google = null) {
   return { app: 'tasker', format: EXPORT_FORMAT, version: document.querySelector('meta[name=tasker-version]')?.content || 'dev',
-    exportedAt: new Date().toISOString(), account: S.account || null, settings: SET, filters: FILTERS, state: { records: S.records } };
+    exportedAt: new Date().toISOString(), account: S.account || null, settings: SET, filters: FILTERS, state: { records: S.records }, google };
+}
+/* Everything in Google Tasks: all lists, all tasks including completed ones. */
+async function fetchGoogle() {
+  const tasks = await fetchRemote({ completed: true });
+  return { lists: S.lists.map(l => ({ id: l.id, title: l.title })),
+    tasks: tasks.map(t => Object.fromEntries(TASK_KEEP.filter(k => t[k] !== undefined).map(k => [k, t[k]]))) };
 }
 /* Checks an export file and returns { data } or { error }. */
 function readExport(text) {
@@ -898,6 +910,7 @@ function readExport(text) {
   if (d.format > EXPORT_FORMAT) return { error: 'This export comes from a newer Tasker. Update Tasker first.' };
   if (!Array.isArray(d.filters) || !d.filters.length || d.filters.some(f => !f || typeof f.id !== 'string' || !Array.isArray(f.lists))) return { error: 'The filters in this file are damaged.' };
   if (typeof d.settings !== 'object' || !d.settings || typeof d.state?.records !== 'object' || !d.state.records) return { error: 'The settings or changes in this file are damaged.' };
+  if (d.google != null && (!Array.isArray(d.google.lists) || !Array.isArray(d.google.tasks) || d.google.tasks.some(t => !t || typeof t.listId !== 'string'))) return { error: 'The Google Tasks data in this file is damaged.' };
   return { data: d };
 }
 async function uniquePath(dir, base) {
@@ -908,9 +921,14 @@ async function exportToFile(dir) {
   if (!desktop?.fs) { S.info = 'Export works in the installed app.'; return render(); }
   try {
     dir ||= (await desktop.os.homedir()) + '/Downloads';
+    let google = null, note = '';
+    try { google = await fetchGoogle(); } catch (e) { note = ' Google Tasks could not be read, so only local data was exported: ' + e.message; }
     const path = await uniquePath(dir, `Tasker ${stamp()}`);
-    await desktop.fs.writeFile(path, JSON.stringify(exportData(), null, 2), 'utf8');
-    if (!dir.includes('/.config/tasker/')) { S.info = `Exported to ${path.replace(/^.*\/Downloads\//, 'Downloads/')}.`; render(); desktop.shell.showItemInFolder(path).catch(() => {}); }
+    await desktop.fs.writeFile(path, JSON.stringify(exportData(google), null, 2), 'utf8');
+    if (!dir.includes('/.config/tasker/')) {
+      S.info = `Exported ${google ? plural(google.tasks.length, 'task') + ' in ' + plural(google.lists.length, 'list') + ' and local data' : 'local data'} to ${path.replace(/^.*\/Downloads\//, 'Downloads/')}.` + note;
+      render(); desktop.shell.showItemInFolder(path).catch(() => {});
+    }
     return path;
   } catch (e) { S.error = 'Export failed: ' + e.message; render(); }
 }
@@ -927,17 +945,57 @@ async function openRestore() {
   }
   $('#rsheet').classList.add('open');
 }
-function previewRestore(text, name) {
+/* What a restore would add back: open exported tasks that Google no longer has (by id, or by title
+   and due date in the same list, completed tasks included) and that are not already waiting as
+   new tasks here; plus the lists those tasks need, matched by id, then by title. */
+function restorePlan(google, current, currentLists) {
+  const listMap = {}, createLists = [];
+  for (const l of google.lists) {
+    const m = currentLists.find(c => c.id === l.id) || currentLists.find(c => c.title === l.title);
+    if (m) listMap[l.id] = m.id; else { listMap[l.id] = 'pending:' + l.id; createLists.push(l); }
+  }
+  const sig = (listId, t) => listId + '\u0000' + (t.title || '') + '\u0000' + (t.due || '').slice(0, 10);
+  const have = new Set([...current.map(t => sig(t.listId, t)),
+    ...Object.values(S.records).filter(r => r.kind === 'create').map(r => sig(r.listId, r.changes))]);
+  const ids = new Set(current.map(t => t.id));
+  const tasks = google.tasks.filter(t => t.status !== 'completed' && listMap[t.listId] && !ids.has(t.id) && !have.has(sig(listMap[t.listId], t)));
+  const needed = new Set(tasks.map(t => t.listId));
+  return { tasks, listMap, createLists: createLists.filter(l => needed.has(l.id)) };
+}
+async function previewRestore(text, name) {
   const r = readExport(text);
   if (r.error) { RS = null; $('#rsGo').disabled = true; $('#rsPrev').innerHTML = `<div class="rprev bad"><b>${esc(name)}</b><br>${esc(r.error)}</div>`; return; }
-  RS = r.data;
-  const n = Object.keys(RS.state.records).length, cur = nPending();
+  RS = r.data; RS.plan = null;
+  const n = Object.keys(RS.state.records).length, cur = nPending(), g = RS.google;
+  let tasksPart = '';
+  if (g) {
+    $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><p class="lsum">Comparing with Google Tasks…</p></div>`;
+    try { RS.plan = restorePlan(g, await fetchRemote({ completed: true }), S.lists); }
+    catch (e) { tasksPart = `<p style="margin:8px 0 0;color:var(--acc-ink)">Google Tasks could not be read, so tasks cannot be restored now: ${esc(e.message)}</p>`; }
+    const p = RS.plan;
+    if (p) tasksPart = `<label><input type="checkbox" id="rsTasks" ${p.tasks.length ? 'checked' : 'disabled'}><span>${p.tasks.length
+      ? `Put back ${plural(p.tasks.length, 'open task')} missing from Google<small>Added here as new tasks; Sync writes them to Google.${p.createLists.length ? ` Creates ${plural(p.createLists.length, 'missing list')} in Google now: ${esc(p.createLists.map(l => l.title).join(', '))}.` : ''} Subtasks come back as ordinary tasks.</small>`
+      : 'No tasks to put back<small>Every open task in this export is still in Google Tasks.</small>'}</span></label>`;
+  }
   $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><ul>
     <li>Exported ${esc(new Date(RS.exportedAt).toLocaleString())}${RS.account ? ' from ' + esc(RS.account) : ''}</li>
+    ${g ? `<li>Google Tasks: ${plural(g.lists.length, 'list')}, ${plural(g.tasks.length, 'task')} (${g.tasks.filter(t => t.status !== 'completed').length} open)</li>` : '<li>No Google Tasks data (an export of local data only)</li>'}
     <li>${plural(RS.filters.length, 'filter')}: ${esc(RS.filters.map(f => f.name).join(', '))}</li>
     <li>${plural(n, 'unsynced change')}</li></ul>
-    ${cur ? `<p style="margin:8px 0 0;color:var(--acc-ink)">This replaces your ${plural(cur, 'unsynced change')} here.</p>` : ''}</div>`;
-  $('#rsGo').disabled = false;
+    <label><input type="checkbox" id="rsLocal" checked><span>Restore filters, settings and unsynced changes${cur ? `<small style="color:var(--acc-ink)">Replaces your ${plural(cur, 'unsynced change')} here.</small>` : ''}</span></label>
+    ${tasksPart}</div>`;
+  const upd = () => { $('#rsGo').disabled = !($('#rsLocal').checked || $('#rsTasks')?.checked); };
+  $('#rsLocal').onchange = upd; if ($('#rsTasks')) $('#rsTasks').onchange = upd;
+  upd();
+}
+/* Lists first (a new task needs one), then each missing task as a local new task. */
+async function restoreTasks(plan) {
+  const map = { ...plan.listMap };
+  for (const l of plan.createLists) map[l.id] = (await api().insertList(l.title)).id;
+  let recs = S.records;
+  for (const t of plan.tasks) recs = E.create(recs, { title: t.title || '', notes: t.notes || '', due: t.due || '', status: 'needsAction', listId: map[t.listId] }).records;
+  setRecords(recs);
+  return plan.tasks.length;
 }
 async function applyImport(d) {
   FILTERS = d.filters; SET = { ...SETTINGS_DEFAULT, ...d.settings }; S.records = d.state.records; S.conflicts = [];
@@ -954,12 +1012,15 @@ $('#rsFile').addEventListener('change', async e => { const f = e.target.files[0]
 $('#rsCancel').onclick = () => $('#rsheet').classList.remove('open');
 $('#rsGo').onclick = async () => {
   if (!RS) return;
+  const doLocal = $('#rsLocal').checked, doTasks = !!$('#rsTasks')?.checked && RS.plan;
   $('#rsGo').disabled = true;
   try {
     if (DIR) { await desktop.fs.mkdir(DIR + '/backups', { recursive: true }); await exportToFile(DIR + '/backups'); }
-    await applyImport(RS);
+    if (doLocal) await applyImport(RS);
+    const added = doTasks ? await restoreTasks(RS.plan) : 0;
     $('#rsheet').classList.remove('open');
-    S.info = 'Local data restored.' + (DIR ? ' The previous data was backed up to ~/.config/tasker/backups.' : '');
+    S.info = [doLocal && 'Local data restored.', added && `${plural(added, 'task')} put back; press Sync to write ${added === 1 ? 'it' : 'them'} to Google.`].filter(Boolean).join(' ')
+      + (DIR ? ' The previous data was backed up to ~/.config/tasker/backups.' : '');
     render(); refresh('manual');
   } catch (e) { $('#rsMsg').textContent = 'Restore failed: ' + e.message; $('#rsGo').disabled = false; }
 };
@@ -1077,8 +1138,8 @@ function appMenu() {
       { type: 'separator' },
       { label: 'Tasker Settings…', click: () => openSettings() },
       { type: 'separator' },
-      { label: 'Export Local Data…', click: () => exportToFile() },
-      { label: 'Restore Local Data…', click: () => openRestore() } ] },
+      { label: 'Export…', click: () => exportToFile() },
+      { label: 'Restore…', click: () => openRestore() } ] },
     { role: 'editMenu' },
     { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
   ]).catch(() => {});
@@ -1142,7 +1203,7 @@ async function sample() {
     ['Oil change', 7, 'd', ''],
     ['Find a replacement watch strap', null, 'd', ''],
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
-  window.__taskerSample = { S, E, refresh, sync, openSettings, exportData, readExport, applyImport, openRestore, previewRestore, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, refresh, sync, openSettings, exportData, readExport, applyImport, openRestore, previewRestore, fetchGoogle, restorePlan, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   await loadLocal();
   await refresh('auto');
 }

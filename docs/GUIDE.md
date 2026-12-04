@@ -74,10 +74,17 @@ automatic refresh, the quit confirmation and hiding the development lists.
 
 ## Export and restore
 
-**File → Export Local Data…** saves filters, settings and unsynced changes to
-`Tasker yyyy-mm-dd-hh-mm.json` in Downloads. **File → Restore Local Data…** shows your recent
-exports, previews the one you pick, backs up the current data to `~/.config/tasker/backups/` and
-then replaces it. Google Tasks is not touched by either.
+**File → Export…** writes a complete backup to `Tasker yyyy-mm-dd-hh-mm.json` in Downloads: every
+Google Tasks list and task (completed included), plus filters, settings and unsynced changes.
+
+**File → Restore…** lists your recent exports and previews the one you pick. You choose what to restore:
+
+- **Filters, settings and unsynced changes:** replace the ones on this Mac.
+- **Tasks missing from Google:** open tasks that Google no longer has come back as new tasks, ready
+  to Sync. Missing lists are recreated in Google when you confirm.
+
+Restore never changes or deletes a task that exists in Google, and restoring twice adds nothing
+new. The current state is backed up to `~/.config/tasker/backups/` first.
 
 ## The menu bar
 

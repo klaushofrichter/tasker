@@ -100,16 +100,26 @@ Opened in a browser instead of the app, Tasker shows a made-up sample account on
 | `~/.config/tasker/state.json` | Unsynced local changes |
 | `~/.config/tasker/filters.json` | Your filters |
 | `~/.config/tasker/settings.json` | Settings |
-| `~/.config/tasker/backups/` | Automatic backup made before each restore |
+| `~/.config/tasker/backups/` | Automatic full backup made before each restore |
 | `~/.config/gws-tasker/` | The `gws` profile Tasker uses (sign-in and OAuth client), separate from your default `gws` login |
 
 ### Export and restore
 
-**File → Export Local Data…** saves your filters, settings and unsynced changes as
-`Tasker yyyy-mm-dd-hh-mm.json` in Downloads. **File → Restore Local Data…** reads such a file back,
-shows what it contains, and replaces Tasker's local data after you confirm, backing up the current
-data first. Neither touches Google Tasks; restored unsynced changes are checked against Google on the
-next refresh like any others.
+**File → Export…** saves a complete backup as `Tasker yyyy-mm-dd-hh-mm.json` in Downloads: all your
+Google Tasks lists and tasks (completed ones included), plus Tasker's filters, settings and unsynced
+changes. If Google can't be reached, the export holds the local data only, and Tasker says so.
+
+**File → Restore…** shows what an export contains and offers two parts, each optional:
+
+- **Filters, settings and unsynced changes** replace the ones on this Mac.
+- **Tasks missing from Google** come back as new tasks: open tasks from the export that Google no
+  longer has. Any lists they need are created in Google right away. The tasks themselves stay on
+  your Mac until you press **Sync**, like any other change.
+
+A restore only ever adds tasks. It never changes or deletes tasks that exist in Google, and
+restoring the same file twice adds nothing the second time. Before restoring, Tasker saves a backup
+of the current state to `~/.config/tasker/backups/`. Subtasks come back as ordinary tasks, and
+completed tasks are kept in the file for reference but not restored.
 
 ## Limitations
 

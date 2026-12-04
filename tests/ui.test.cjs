@@ -106,16 +106,41 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check(plainOf('The Overstory') === 'borrow it from Sam · start before the trip', '* bullets with italics preview cleanly');
   // export / restore of local data
   const snap = T.exportData();
-  check(snap.app === 'tasker' && snap.format === 1 && snap.filters.length === 2 && 'records' in snap.state, 'export contains filters, settings and changes');
+  check(snap.app === 'tasker' && snap.format === 2 && snap.filters.length === 2 && 'records' in snap.state, 'export contains filters, settings and changes');
   check(!!T.readExport('nope').error && !!T.readExport('{"app":"other"}').error && !!T.readExport(JSON.stringify({ ...snap, format: 99 })).error, 'restore rejects non-Tasker, broken and newer files');
   const edited = JSON.parse(JSON.stringify(snap));
   edited.filters.push({ id: 'imp', name: 'Imported', lists: [], dates: 'any', group: 'days' }); edited.settings.loadDays = 21;
-  await T.openRestore(); T.previewRestore(JSON.stringify(edited), 'Tasker test.json'); await sleep(20);
+  await T.openRestore(); await T.previewRestore(JSON.stringify(edited), 'Tasker test.json');
   check($('#rsheet').classList.contains('open') && !$('#rsGo').disabled && /3 filters/.test($('#rsPrev').textContent), 'restore previews the file');
   $('#rsGo').click(); await sleep(100);
   check(T.FILTERS.length === 3 && T.SET.loadDays === 21 && [...d.querySelectorAll('.chip')].some(c => /Imported/.test(c.textContent)), 'restore replaces filters and settings');
   await T.applyImport(T.readExport(JSON.stringify(snap)).data); await sleep(50);
   check(T.FILTERS.length === 2, 'round trip back to the export');
+  // complete export: Google lists and tasks, completed ones included
+  const SS = T.S, openCount = () => SS.sampleStore.filter(t => t.status !== 'completed').length;
+  SS.sampleStore.push({ id: 'done1', title: 'Old finished task', status: 'completed', listId: 'a' });
+  const gd = await T.fetchGoogle();
+  check(gd.lists.length === 4 && gd.tasks.length === SS.sampleStore.length && gd.tasks.some(t => t.status === 'completed'), 'export includes every list and task, completed too');
+  const full = JSON.stringify(T.exportData(gd));
+  check(!T.readExport(full).error && !!T.readExport(JSON.stringify({ ...JSON.parse(full), google: { lists: [], tasks: [{}] } })).error, 'Google data in an export is validated');
+  // lose one task in Current and the whole Errands list in Google, then restore tasks only
+  const gone = SS.sampleStore.find(t => t.listId === 'a' && t.status !== 'completed' && t.due);
+  const errands = SS.sampleStore.filter(t => t.listId === 'd' && t.status !== 'completed').length;
+  SS.sampleStore = SS.sampleStore.filter(t => t !== gone && t.listId !== 'd'); SS.sampleLists = SS.sampleLists.filter(l => l.id !== 'd');
+  await T.refresh('auto');
+  const before = Object.keys(SS.records).length;
+  await T.openRestore(); await T.previewRestore(full, 'Tasker full.json');
+  check($('#rsTasks')?.checked && new RegExp(`Put back ${errands + 1} open tasks`).test($('#rsPrev').textContent) && /Creates 1 missing list in Google now: Errands/.test($('#rsPrev').textContent), 'restore plans missing tasks and the missing list');
+  $('#rsLocal').click(); $('#rsGo').click(); await sleep(150);
+  const created = Object.values(SS.records).filter(r => r.kind === 'create');
+  check(Object.keys(SS.records).length === before + errands + 1 && SS.sampleLists.some(l => l.title === 'Errands') && created.some(r => r.changes.title === gone.title && r.listId === 'a'), 'missing tasks come back as new tasks, the list is recreated');
+  await T.previewRestore(full, 'Tasker full.json');
+  check(!$('#rsTasks') || $('#rsTasks').disabled, 'restoring again adds nothing while they wait for Sync');
+  await T.sync(); await sleep(150);
+  const afterSync = openCount();
+  await T.previewRestore(full, 'Tasker full.json');
+  check((!$('#rsTasks') || $('#rsTasks').disabled) && openCount() === afterSync && !Object.values(SS.records).some(r => r.kind === 'create'), 'after Sync, restoring again adds nothing');
+  $('#rsCancel').click();
   // in the app the Settings button is hidden; the [hidden] rule must beat .ib{display:grid}
   $('#settingsBtn').hidden = true;
   check(w.getComputedStyle($('#settingsBtn')).display === 'none', 'hidden toolbar button really is hidden');
