@@ -34,8 +34,13 @@ own tasks wait untouched, unsynced changes included.
 - **Tick the circle** to mark a task done. With Google sync on, like every edit, it stays on your
   Mac until you sync (the orange dot marks unsynced changes); with sync off it is saved at once.
 - **Task details** open on the right. Drag the divider to resize; double-click it to go back to
-  50:50. The **Due** shortcuts move the due date to today, tomorrow, in 3 days, in a week or in a
-  month (counted from today).
+  50:50. Click the **date** under the title (for example
+  "Today · Fri, Dec 4") to change it: a window offers **Today**, **Tomorrow**, **In 3 days**,
+  **In a week** and **In a month**, and a calendar of this month and next. A click sets the date and
+  closes the window; past days can't be picked. **No date** removes the date, **Cancel** (or Esc)
+  leaves it as it is.
+
+  ![Due date window](images/due-date.png)
 - The toolbar: filter editor, **Discard** (when there are unsynced changes), **Sync** (with Google
   sync on; a dot means a sync is needed), **Load**, **Refresh** and **New task**. When the window fills the screen, a gear for Settings
   appears as well.

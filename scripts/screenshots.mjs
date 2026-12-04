@@ -51,6 +51,12 @@ try {
     await shot(page, `main${sfx}.png`);
     if (scheme === 'dark') continue;
 
+    // Due-date window, opened from the date in the detail pane.
+    await page.click('#dDue');
+    await page.waitForSelector('#dsheet.open');
+    await shot(page, 'due-date.png');
+    await page.click('#dsCancel');
+
     // New task with formatted description.
     await page.click('#addBtn');
     await page.fill('#fTitle', 'Plan the summer trip');

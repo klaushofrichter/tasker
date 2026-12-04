@@ -66,8 +66,8 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
   A filter shows how many of its tasks are due today or overdue, in a dark orange badge when any
   are overdue; hover over it for a summary of its lists and counts.
 - **Task details** open beside the list, with **Open in Google** for tasks synced with Google. Drag the divider to resize (double-click resets it to
-  50:50); Tasker remembers the position. Shortcuts set the due date to today, tomorrow, in 3 days,
-  in a week or in a month.
+  50:50); Tasker remembers the position. Clicking the date opens a window with
+  quick choices (today, tomorrow, in 3 days, in a week, in a month) and a two-month calendar.
 - **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
   overdue tasks as their own column and weekends shaded. The title says how many tasks are shown
   and how many fall outside (due later, or without a date). Hover over a day to list its tasks;
