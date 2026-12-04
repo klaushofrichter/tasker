@@ -26,7 +26,11 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .chip{border:0;background:transparent;border-radius:7px;padding:5px 11px;font-size:13px;font-weight:550;color:var(--mute);cursor:pointer;white-space:nowrap}
 .chip:hover{background:var(--hover);color:var(--ink)}
 .chip[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.06)}
-.chip .n{color:var(--mute);font-weight:400;margin-left:5px;font-variant-numeric:tabular-nums}
+.chip .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--hover);color:var(--ink);font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.chip.late{background:#c2410c;color:#fff}
+.chip.late:hover{background:#a8380a;color:#fff}
+.chip.late[aria-pressed=true]{background:#c2410c;color:#fff;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #c2410c}
+.chip.late .n{background:rgba(255,255,255,.25);color:#fff}
 .ib{border:0;background:transparent;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--mute);flex:none}
 .ib:hover{background:var(--hover);color:var(--ink)}
 .ib:focus-visible,.chip:focus-visible,.row:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -52,10 +56,15 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .fmove{display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:600px){.fe{grid-template-columns:minmax(0,1fr)}.fl{border-right:0;border-bottom:1px solid var(--line);padding:0 0 8px;flex-direction:row;flex-wrap:wrap}}
 .acct{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
-@media(max-width:760px){.acct{display:none}}
+@media(max-width:700px){.acct{display:none}}
 .spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);min-height:0}
-main.nodetail{grid-template-columns:minmax(0,1fr) 0}
+main{flex:1;display:grid;grid-template-columns:minmax(0,calc(var(--split,50%) - 3px)) 6px minmax(0,1fr);min-height:0}
+main.nodetail{grid-template-columns:minmax(0,1fr) 0 0}
+#split{cursor:col-resize;position:relative;touch-action:none;outline:none}
+#split::after{content:"";position:absolute;top:0;bottom:0;left:2px;width:1px;background:var(--line);transition:background .15s}
+#split:hover::after,#split.drag::after,#split:focus-visible::after{left:1px;width:4px;background:var(--acc)}
+main.nodetail #split{display:none}
+body.resizing{cursor:col-resize;user-select:none}
 #list{overflow-y:auto;padding:6px 0 40px}
 .note{margin:12px 20px;padding:10px 14px;border-radius:10px;background:var(--hover);font-size:13px;color:var(--mute);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .note.err{background:light-dark(#fff1ec,#3a2420);color:var(--acc-ink)}
@@ -96,7 +105,7 @@ main.nodetail{grid-template-columns:minmax(0,1fr) 0}
 .ck:checked::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
 .empty{padding:70px 20px;text-align:center;color:var(--mute)}
 .empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:4px}
-#detail{border-left:1px solid var(--line);overflow-y:auto;background:var(--bg);padding:20px 22px 40px}
+#detail{overflow-y:auto;background:var(--bg);padding:20px 22px 40px}
 main.nodetail #detail{display:none}
 #detail h3{font-size:24px;line-height:1.15;letter-spacing:-.02em;margin:4px 0 10px;overflow-wrap:anywhere}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
@@ -137,7 +146,7 @@ main.nodetail #detail{display:none}
 .ed:empty::before{content:attr(data-ph);color:var(--mute)}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}
 .foot small{color:var(--mute);font-size:12px}
-@media(max-width:760px){main,main.nodetail{grid-template-columns:minmax(0,1fr)}#detail{position:fixed;inset:82px 0 0 auto;width:min(420px,100%);box-shadow:-10px 0 30px rgba(0,0,0,.15)}.row{margin-left:16px}.day{padding-left:16px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){main,main.nodetail{grid-template-columns:minmax(0,1fr)}#split{display:none}#detail{border-left:1px solid var(--line);position:fixed;inset:82px 0 0 auto;width:min(420px,100%);box-shadow:-10px 0 30px rgba(0,0,0,.15)}.row{margin-left:16px}.day{padding-left:16px}.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.add span{display:none}.add{padding:0 8px}}
 </style>
 </head>
@@ -153,6 +162,7 @@ main.nodetail #detail{display:none}
 </header>
 <main id="main" class="nodetail">
   <section id="list" aria-live="polite"></section>
+  <div id="split" role="separator" aria-orientation="vertical" aria-label="Resize the task list and details" tabindex="0" title="Drag to resize"></div>
   <aside id="detail"></aside>
 </main>
 <div id="fsheet" role="dialog" aria-modal="true" aria-labelledby="feTitle">
@@ -190,6 +200,7 @@ main.nodetail #detail{display:none}
 <div id="ssheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
   <form class="sh" id="sform">
     <h4 id="sTitle">Tasker Settings</h4>
+    <label class="fld"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label class="fld"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
     <label class="fld"><span>Refresh from Google automatically</span><select class="in" id="sAuto"><option value="0">Never</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option></select></label>
     <label class="chk"><input type="checkbox" id="sConfirmQuit"><span>Ask before quitting with unsynced changes</span></label>
@@ -244,7 +255,7 @@ const lname = l => (l?.title || '').trim();
 
 /* ---------- state ---------- */
 const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter: 'default', sel: null, loading: false, syncing: false, error: null, info: null, sample: false, lastLoad: 0, editing: null, account: '' };
-const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true };
+const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5 };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
   { id: 'default', name: 'Default', lists: ['title:Current'], dates: 'any', group: 'days' },
@@ -271,6 +282,7 @@ const saveSettings = () => writeJSON('settings.json', SET);
 async function loadLocal() {
   const f = await readJSON('filters.json', null); if (Array.isArray(f) && f.length) FILTERS = f;
   SET = { ...SETTINGS_DEFAULT, ...(await readJSON('settings.json', {})) };
+  applyLook();
   S.records = (await readJSON('state.json', {})).records || {};
 }
 
@@ -472,7 +484,10 @@ function rowHtml(t, ck) {
 function render() {
   $('#acct').textContent = S.account || '';
   const F = curF(); S.filter = F.id;
-  $('#filters').innerHTML = FILTERS.map(f => `<button class="chip" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}">${esc(f.name)}<span class="n">${S.tasks.filter(t => t.status !== 'completed' && matchF(f, t)).length}</span></button>`).join('');
+  $('#filters').innerHTML = FILTERS.map(f => {
+    const c = filterCounts(f);
+    return `<button class="chip${c.overdue ? ' late' : ''}" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}" title="${esc(filterTip(f, c))}">${esc(f.name)}${c.due ? `<span class="n" aria-label="${c.due} due">${c.due}</span>` : ''}</button>`;
+  }).join('');
   const np = nPending();
   $('#sync').classList.toggle('on', np > 0 || S.syncing);
   $('#syncBtn').textContent = S.syncing ? 'Syncing…' : `Sync ${np} change${np === 1 ? '' : 's'}`;
@@ -500,6 +515,20 @@ function render() {
   renderDetail();
   installButton();
   desktop?.app?.dock.setBadge(String(S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && dueOf(t) <= tk).length || '')).catch(() => {});
+}
+
+/* Counts for a filter: open tasks it shows, and of those due today or overdue. */
+function filterCounts(f) {
+  const tk = todayKey(), open = S.tasks.filter(t => t.status !== 'completed' && matchF(f, t));
+  const overdue = open.filter(t => dueOf(t) && dueOf(t) < tk).length, today = open.filter(t => dueOf(t) === tk).length;
+  return { open: open.length, overdue, today, due: overdue + today };
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function filterTip(f, c) {
+  const lists = f.lists.length ? f.lists.map(id => listName(id) || '(missing list)').join(', ') : (SET.hideTesting ? 'All lists except the Tasker Testing lists' : 'All lists');
+  const dates = { any: 'With or without a due date', dated: 'Only tasks with a due date', none: 'Only tasks without a due date' }[f.dates] || '';
+  return [f.name, `Lists: ${lists}`, dates, f.group === 'flat' ? 'Shown as a simple list' : 'Shown in rows by day',
+    `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`].join('\n');
 }
 
 function renderDetail() {
@@ -668,6 +697,7 @@ $('#fform').addEventListener('submit', async e => {
 /* ---------- settings ---------- */
 function openSettings() {
   $('#sHideTest').checked = SET.hideTesting;
+  $('#sTheme').value = SET.theme;
   $('#sConfirmQuit').checked = SET.confirmQuit;
   $('#sAuto').value = String(SET.autoRefresh);
   $('#sTray').innerHTML = `<option value="all">All tasks with a date</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
@@ -675,12 +705,45 @@ function openSettings() {
   $('#sMsg').textContent = `Tasker ${document.querySelector('meta[name=tasker-version]')?.content || 'dev'} · ` + (DIR ? 'saved in ~/.config/tasker/settings.json' : 'saved in this browser');
   $('#ssheet').classList.add('open');
 }
-$('#sCancel').onclick = () => $('#ssheet').classList.remove('open');
+$('#sCancel').onclick = () => { $('#ssheet').classList.remove('open'); applyLook(); };
+$('#sTheme').addEventListener('change', e => applyLook(e.target.value));   // preview while the sheet is open
 $('#sform').addEventListener('submit', async e => {
   e.preventDefault();
-  SET = { hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value };
+  SET = { ...SET, hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value, theme: $('#sTheme').value };
+  applyLook();
   try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); }
   catch (err) { $('#sMsg').textContent = 'Not saved: ' + err.message; }
+});
+
+/* ---------- appearance and the list/detail divider ---------- */
+let themeSet = false;
+function applyLook(theme = SET.theme) {
+  const root = document.documentElement;
+  if (theme === 'light' || theme === 'dark') { root.dataset.theme = theme; themeSet = true; }
+  else if (themeSet) { delete root.dataset.theme; themeSet = false; }   // "System": leave it to the OS
+  $('#main').style.setProperty('--split', (Math.round((SET.split || 0.5) * 1000) / 10) + '%');
+}
+const LIST_MIN = 280, DETAIL_MIN = 320;
+function setSplit(ratio, save) {
+  const W = $('#main').clientWidth;
+  const lo = W > LIST_MIN + DETAIL_MIN ? LIST_MIN / W : 0.2, hi = W > LIST_MIN + DETAIL_MIN ? 1 - DETAIL_MIN / W : 0.8;
+  SET.split = Math.min(Math.max(ratio, lo), hi);
+  applyLook();
+  $('#split').setAttribute('aria-valuenow', Math.round(SET.split * 100));
+  if (save) saveSettings().catch(() => {});
+}
+$('#split').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const sp = $('#split'), box = $('#main').getBoundingClientRect();
+  sp.setPointerCapture?.(e.pointerId); sp.classList.add('drag'); document.body.classList.add('resizing');
+  const move = ev => setSplit((ev.clientX - box.left) / box.width, false);
+  const up = () => { sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up); sp.classList.remove('drag'); document.body.classList.remove('resizing'); setSplit(SET.split, true); };
+  sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
+});
+$('#split').addEventListener('dblclick', () => setSplit(0.5, true));
+$('#split').addEventListener('keydown', e => {
+  const d = { ArrowLeft: -0.02, ArrowRight: 0.02 }[e.key];
+  if (d) { e.preventDefault(); setSplit((SET.split || 0.5) + d, true); }
 });
 
 /* ---------- events ---------- */
@@ -844,7 +907,7 @@ render();
   desktop = await window.claude?.use?.('desktop').catch(() => null);
   if (!desktop?.fs) return sample();
   desktop.app.dock.setIcon(drawIcon()).catch(() => {});
-  desktop.window.setOptions({ titleBarStyle: 'hiddenInset', dragHeight: 36, trafficLightPosition: { x: 16, y: 11 }, width: 980, height: 680, minWidth: 460, minHeight: 380 }).catch(() => {});
+  desktop.window.setOptions({ titleBarStyle: 'hiddenInset', dragHeight: 36, trafficLightPosition: { x: 16, y: 11 }, width: 1100, height: 720, minWidth: 720, minHeight: 480 }).catch(() => {});
   const st = await desktop.permissions.state().catch(() => ({}));
   trayOk = st['menu-bar'] === 'granted';
   if (st['full-access'] === 'granted') {

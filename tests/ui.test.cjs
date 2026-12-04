@@ -50,6 +50,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check($('#asheet').classList.contains('open'), 'discard asks first');
   [...d.querySelectorAll('#askB button')].find(b => b.textContent === 'Discard').click(); await sleep(50);
   check(!$('#sync').classList.contains('on'), 'discard clears pending');
+  // filter chips: due/overdue count, highlight, tooltip
+  T.S.records = {};
+  const y = new Date(Date.now() - 864e5), pad = n => String(n).padStart(2, '0');
+  T.S.sampleStore.push({ id: 'late1', title: 'Overdue test task', status: 'needsAction', listId: 'a', due: `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}T00:00:00.000Z` });
+  await T.refresh('auto'); await sleep(100);
+  const chips = [...d.querySelectorAll('.chip')];
+  check(chips[0].querySelector('.n')?.textContent === '3' && chips[0].classList.contains('late'), 'Default chip: 3 due/overdue, highlighted');
+  check(!chips[1].querySelector('.n') && !chips[1].classList.contains('late'), 'No date chip: no number, not highlighted');
+  check(/Lists: Current/.test(chips[0].title) && /1 overdue, 2 due today/.test(chips[0].title), 'tooltip names lists and counts');
+  // theme setting
+  $('#settingsBtn').click(); await sleep(30);
+  $('#sTheme').value = 'dark'; $('#sform').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(50);
+  check(d.documentElement.dataset.theme === 'dark', 'dark theme applied');
+  $('#settingsBtn').click(); await sleep(30);
+  $('#sTheme').value = 'system'; $('#sform').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(50);
+  check(!d.documentElement.dataset.theme, 'system theme leaves it to the OS');
+  // divider
+  $('.row').click(); await sleep(30);
+  check(!$('#main').classList.contains('nodetail') && $('#split'), 'detail open with divider');
+  check($('#main').style.getPropertyValue('--split') === '50%', 'divider defaults to 50:50');
+  $('#split').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await sleep(30);
+  check($('#main').style.getPropertyValue('--split') === '52%' , 'divider moves with the arrow keys');
   check(errors.length === 0, 'no script errors ' + errors.join('; '));
   process.exit();
 })().catch(e => { console.error('FATAL', e); process.exit(2); });
