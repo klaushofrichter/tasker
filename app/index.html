@@ -240,6 +240,7 @@ main.nodetail #detail{display:none}
 <div id="ssheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
   <form class="sh" id="sform">
     <h4 id="sTitle">Tasker Settings</h4>
+    <label class="fld"><span>Tasks are stored in</span><select class="in" id="sBackend"><option value="google">Google Tasks (through gws)</option><option value="local">This Mac only (~/.config/tasker/tasks.json)</option></select></label>
     <label class="fld"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label class="fld"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
     <label class="fld"><span>Days shown in Load (3 to 30)</span><input class="in" type="number" id="sDays" min="3" max="30" step="1" required></label>
@@ -318,7 +319,7 @@ const lname = l => (l?.title || '').trim();
 
 /* ---------- state ---------- */
 const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter: 'default', sel: null, loading: false, syncing: false, error: null, info: null, sample: false, lastLoad: 0, editing: null, account: '' };
-const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14 };
+const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google' };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
   { id: 'default', name: 'Default', lists: ['title:Current'], dates: 'any', group: 'days' },
@@ -391,6 +392,11 @@ const gapi = {
   update: async (listId, id, body) => one(await run(['tasks', 'tasks', 'update', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
   del: async (listId, id) => { await run(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]); },
   insertList: async title => one(await run(['tasks', 'tasklists', 'insert', '--json', P({ title })])),
+  async lists() { await initGws(); return pages(await run(['tasks', 'tasklists', 'list', '--page-all', '--params', P({ maxResults: 100 })])).flatMap(p => p.items || []); },
+  async list(listId, completed) {
+    const ps = pages(await run(['tasks', 'tasks', 'list', '--page-all', '--params', P({ tasklist: listId, maxResults: 100, showCompleted: !!completed, showHidden: !!completed })]));
+    return ps.flatMap(p => p.items || []);
+  },
 };
 /* In the browser preview the "Google" side is an in-memory copy. */
 const sapi = {
@@ -400,8 +406,15 @@ const sapi = {
   async update(listId, id, body) { const i = S.sampleStore.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw new Error('404 not found'); S.sampleStore[i] = { ...body, id, listId }; return S.sampleStore[i]; },
   async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
   async insertList(title) { const l = { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 5), title }; S.sampleLists.push(l); return l; },
+  async lists() { return S.sampleLists.map(l => ({ ...l })); },
+  async list(listId, completed) { return S.sampleStore.filter(t => t.listId === listId && (completed || t.status !== 'completed')).map(t => ({ ...t })); },
 };
-const api = () => S.sample ? sapi : gapi;
+/* The local backend: tasks in ~/.config/tasker/tasks.json (in the browser preview, localStorage). */
+let LSTORE = null;
+const localStore = () => LSTORE ||= E.localStore({ read: () => readJSON('tasks.json', null), write: d => writeJSON('tasks.json', d) });
+const googleApi = () => S.sample ? sapi : gapi;
+const isLocal = () => SET.backend === 'local';
+const api = () => isLocal() ? localStore() : googleApi();
 
 async function findGws() {
   for (const p of ['/opt/homebrew/bin/gws', '/usr/local/bin/gws']) if (await desktop.fs.exists(p).catch(() => false)) return p;
@@ -411,21 +424,18 @@ async function findGws() {
   throw new Error('The gws command was not found. Install it with: brew install googleworkspace-cli');
 }
 
-/* Google's lists (into S.lists) and tasks. completed: also completed and hidden tasks (for export). */
+async function initGws() {
+  if (S.sample || GWS) return;
+  GWS = await findGws();
+  const dir = (await desktop.os.homedir()) + '/.config/gws-tasker';
+  if (await desktop.fs.exists(dir + '/credentials.enc').catch(() => false)) ENV = ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
+  run(['auth', 'status']).then(o => { S.account = one(o)?.user || ''; render(); }).catch(() => {});
+}
+/* The backend's lists (into S.lists) and tasks. completed: also completed and hidden tasks (for export). */
 async function fetchRemote({ completed = false } = {}) {
-  if (S.sample) { S.lists = [...S.sampleLists]; return S.sampleStore.filter(t => completed || t.status !== 'completed').map(t => ({ ...t })); }
-  if (!GWS) {
-    GWS = await findGws();
-    const dir = (await desktop.os.homedir()) + '/.config/gws-tasker';
-    if (await desktop.fs.exists(dir + '/credentials.enc').catch(() => false)) ENV = ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
-    run(['auth', 'status']).then(o => { S.account = one(o)?.user || ''; render(); }).catch(() => {});
-  }
-  const lp = pages(await run(['tasks', 'tasklists', 'list', '--page-all', '--params', P({ maxResults: 100 })]));
-  S.lists = lp.flatMap(p => p.items || []);
-  const per = await Promise.all(S.lists.map(async l => {
-    const ps = pages(await run(['tasks', 'tasks', 'list', '--page-all', '--params', P({ tasklist: l.id, maxResults: 100, showCompleted: completed, showHidden: completed })]));
-    return ps.flatMap(p => p.items || []).map(t => ({ ...t, listId: l.id }));
-  }));
+  const b = api();
+  S.lists = await b.lists();
+  const per = await Promise.all(S.lists.map(async l => (await b.list(l.id, completed)).map(t => ({ ...t, listId: l.id }))));
   return per.flat();
 }
 
@@ -468,12 +478,17 @@ async function push() {
   const fails = r.results.filter(x => !x.ok);
   S.syncing = false;
   if (fails.length) S.error = `${fails.length} change${fails.length === 1 ? '' : 's'} could not be synced and ${fails.length === 1 ? 'is' : 'are'} kept for the next sync. ${fails[0].error}`;
-  else S.info = `Synced ${r.results.length} change${r.results.length === 1 ? '' : 's'} to Google.`;
+  else if (!isLocal()) S.info = `Synced ${r.results.length} change${r.results.length === 1 ? '' : 's'} to Google.`;
   await refresh('auto');
 }
 
 /* ---------- local edits ---------- */
-function setRecords(recs) { S.records = recs; saveState(); recompute(); render(); updateTray(); if ($('#lsheet').classList.contains('open')) renderLoad(); }
+function setRecords(recs) {
+  S.records = recs; saveState(); recompute(); render(); updateTray(); if ($('#lsheet').classList.contains('open')) renderLoad();
+  if (isLocal() && nPending()) queueMicrotask(saveLocal);
+}
+/* With tasks stored on this Mac there is nobody else to sync with: changes are written straight away. */
+async function saveLocal() { if (isLocal() && nPending() && !S.syncing && !S.loading) await push(); }
 function setDone(t, done) { setRecords(E.edit(S.records, t, { ...t, status: done ? 'completed' : 'needsAction' })); }
 function revert(t) { setRecords(E.revert(S.records, t.key)); if (!S.tasks.find(x => x.key === S.sel)) { S.sel = null; render(); } }
 
@@ -554,7 +569,7 @@ function rowHtml(t, ck) {
 }
 
 function render() {
-  $('#acct').textContent = S.account || '';
+  $('#acct').textContent = isLocal() ? 'Tasks on this Mac' : S.account || '';
   const F = curF(); S.filter = F.id;
   $('#filters').innerHTML = FILTERS.map(f => {
     const c = filterCounts(f);
@@ -829,6 +844,7 @@ $('#fform').addEventListener('submit', async e => {
 function openSettings() {
   $('#sHideTest').checked = SET.hideTesting;
   $('#sTheme').value = SET.theme;
+  $('#sBackend').value = SET.backend;
   $('#sDays').value = SET.loadDays;
   $('#sConfirmQuit').checked = SET.confirmQuit;
   $('#sAuto').value = String(SET.autoRefresh);
@@ -842,11 +858,43 @@ $('#sCancel').onclick = () => { $('#ssheet').classList.remove('open'); applyLook
 $('#sTheme').addEventListener('change', e => applyLook(e.target.value));   // preview while the sheet is open
 $('#sform').addEventListener('submit', async e => {
   e.preventDefault();
+  const backend = $('#sBackend').value;
+  if (backend !== SET.backend && !(await switchBackend(backend))) { $('#sBackend').value = SET.backend; return; }
   SET = { ...SET, hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value, theme: $('#sTheme').value, loadDays: clampDays($('#sDays').value) };
   applyLook();
   try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); }
   catch (err) { $('#sMsg').textContent = 'Not saved: ' + err.message; }
 });
+
+/* Switching where tasks live: optionally copy every list and task across (E.copyAll: lists matched by
+   title, tasks already there skipped, so it can be repeated), then read from the new backend.
+   Filters refer to lists by name across the switch, since list ids differ between backends. */
+const backendName = b => b === 'local' ? 'this Mac' : 'Google Tasks';
+async function switchBackend(to) {
+  const from = SET.backend;
+  if (nPending()) { $('#sMsg').textContent = `Sync or discard your ${plural(nPending(), 'unsynced change')} before switching.`; return false; }
+  const v = await ask(`Store tasks in ${backendName(to)}?`,
+    `Copy all lists and tasks from ${backendName(from)} to ${backendName(to)} first? Tasks already there are not copied twice. Nothing is deleted from ${backendName(from)}.`,
+    [{ label: 'Cancel', value: null }, { label: 'Switch without copying', value: 'switch' }, { label: 'Copy and switch', value: 'copy', pri: true }]);
+  if (!v) return false;
+  const src = from === 'local' ? localStore() : googleApi(), dst = to === 'local' ? localStore() : googleApi();
+  let msg = `Tasks are now stored in ${backendName(to)}.`;
+  try {
+    $('#sMsg').textContent = 'Switching…';
+    S.lists = await src.lists();
+    FILTERS = FILTERS.map(f => ({ ...f, lists: f.lists.map(x => x.startsWith('title:') ? x : 'title:' + (lname(S.lists.find(l => l.id === x)) || x)) }));
+    if (v === 'copy') {
+      const r = await E.copyAll(src, dst, { only: l => !(SET.hideTesting && isTestName(l.title)) });
+      msg += ` Copied ${plural(r.tasks, 'task')}${r.lists ? ` and ${plural(r.lists, 'new list')}` : ''}${r.skipped ? `; ${r.skipped} already there` : ''}.`;
+    }
+    if (to === 'local' && !(await dst.lists()).length) await dst.insertList('My Tasks');
+  } catch (e) { $('#sMsg').textContent = 'Switching failed: ' + e.message; return false; }
+  SET = { ...SET, backend: to }; S.remote = []; S.conflicts = [];
+  await Promise.all([saveSettings(), saveFilters()]);
+  S.info = msg;
+  refresh('manual');
+  return true;
+}
 
 /* ---------- appearance and the list/detail divider ---------- */
 let themeSet = false;
@@ -1218,7 +1266,7 @@ async function sample() {
     ['Oil change', 7, 'd', ''],
     ['Find a replacement watch strap', null, 'd', ''],
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
-  window.__taskerSample = { S, E, refresh, sync, openSettings, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchGoogle, restorePlan, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, refresh, sync, openSettings, setRecords, localStore, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchGoogle, restorePlan, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   await loadLocal();
   await refresh('auto');
 }

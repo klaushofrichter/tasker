@@ -5,7 +5,7 @@
 | Path | What it is |
 | --- | --- |
 | `app/index.html` | The whole app: markup, styles, UI, `gws` bridge, desktop integration |
-| `app/engine.js` | The sync engine: local records, conflict detection and resolution, push. No UI, no I/O of its own; Google access comes in as an `api` object. |
+| `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document) and `copyAll` for switching backends. No UI, no I/O of its own: the backend and the file access come in as objects. |
 | `tests/sync.test.cjs` | Sync scenarios, offline (in-memory Google) or live (real Google Tasks) |
 | `tests/ui.test.cjs` | The page in sample mode under jsdom: rendering, local edits, conflict dialog, settings |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
@@ -28,6 +28,10 @@ The offline backend in `tests/sync.test.cjs` imitates Google Tasks behind `gws` 
 completed tasks are hidden from list results, deleted tasks return 404, and request bodies with
 `null` values are rejected, as `gws` does. That last point is why clearing a due date or un-completing
 a task is written as a full update rather than a patch (see `writeUpdate` in `engine.js`).
+
+The backend tests run the engine against the local store (kept in memory) and switch local →
+Google → local with `copyAll`, comparing every field and the order of the tasks after each copy
+and checking that a repeated copy adds nothing.
 
 ### Live tests and the test lists
 

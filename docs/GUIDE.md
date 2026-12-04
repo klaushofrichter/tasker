@@ -72,6 +72,14 @@ queued.
 **File → Tasker Settings…** holds appearance, what the menu bar shows, the days shown in Load,
 automatic refresh, the quit confirmation and hiding the development lists.
 
+## Google Tasks or this Mac
+
+**Settings → Tasks are stored in** switches between Google Tasks and a file on this Mac
+(`~/.config/tasker/tasks.json`). On this Mac, changes are saved immediately and there is nothing
+to sync. When switching, choose **Copy and switch** to bring every list and task along (repeat
+switches copy only what's new), or **Switch without copying** to start from what is already
+there. The title bar shows the signed-in Google account, or "Tasks on this Mac".
+
 ## Export and restore
 
 **File → Export…** writes a complete backup to `Tasker yyyy-mm-dd-hh-mm.json` in Downloads: every

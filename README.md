@@ -61,6 +61,20 @@ A tour with more screenshots: **[docs/GUIDE.md](docs/GUIDE.md)**.
 
 The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots show a made-up account.
 
+## Where tasks are stored
+
+Tasker has two backends, chosen in **Settings → Tasks are stored in**:
+
+- **Google Tasks** (the default), through `gws`, with local-first editing and Sync as described
+  below.
+- **This Mac only**, in `~/.config/tasker/tasks.json`. No Google account or `gws` is needed, and
+  changes are saved straight away.
+
+When you switch, Tasker offers to copy every list and task, completed ones included, into the
+other backend. Lists are matched by name, and tasks that are already there are skipped, so you
+can switch back and forth without duplicates. Nothing is deleted from the backend you leave.
+Unsynced changes must be synced or discarded before switching. Subtasks arrive as ordinary tasks.
+
 ## How syncing works
 
 | Action | What it does |
@@ -100,6 +114,7 @@ Opened in a browser instead of the app, Tasker shows a made-up sample account on
 | `~/.config/tasker/state.json` | Unsynced local changes |
 | `~/.config/tasker/filters.json` | Your filters |
 | `~/.config/tasker/settings.json` | Settings |
+| `~/.config/tasker/tasks.json` | Lists and tasks when they are stored on this Mac |
 | `~/.config/tasker/backups/` | Automatic full backup made before each restore |
 | `~/.config/gws-tasker/` | The `gws` profile Tasker uses (sign-in and OAuth client), separate from your default `gws` login |
 

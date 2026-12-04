@@ -73,12 +73,19 @@ const api = {
   async patch(listId, id, body) { guard(listId); this.calls++; return B.patch(listId, id, body); },
   async update(listId, id, body) { guard(listId); this.calls++; return B.update(listId, id, body); },
   async del(listId, id) { guard(listId); this.calls++; return B.del(listId, id); },
+  /* Reading the list names is harmless; reading tasks goes through the guard. */
+  async lists() { return B.lists(); },
+  async list(listId, completed) { guard(listId); this.calls++; return B.list(listId, completed); },
   /* Only the one test list name may be created; its id then passes the guard. */
   async insertList(title) {
     if (title !== TEST_LIST3 || LIST3) throw new Error(`GUARD: refused to create list "${title}"`);
     this.calls++; const l = await B.createList(title); LIST3 = l.id; return l;
   },
 };
+/* The local backend, with its JSON document kept in memory (the app keeps it in ~/.config/tasker/tasks.json). */
+const memIO = () => { let json = null; return { async read() { return json && JSON.parse(json); }, async write(d) { json = JSON.stringify(d); }, get json() { return json; } }; };
+const byPos = (a, b) => String(a.position).localeCompare(String(b.position));
+const ordered = async (store, listId) => (await store.list(listId, true)).sort(byPos).map(E.fieldsOf);
 async function dropList3() { if (LIST3) { const id = LIST3; LIST3 = null; await B.deleteList(id); } }
 async function remoteOf(listId, opts = {}) { guard(listId); return (await B.list(listId, !!opts.completed)).map(t => ({ ...t, listId })); }
 const remote = opts => remoteOf(LIST, opts);
@@ -152,6 +159,72 @@ async function scenario(name, fn) {
       const before = byTitle(local.map(t => E.fieldsOf(t)));
       const after = byTitle(E.view((await remoteOf(LIST3, { completed: true })), {}).map(t => E.fieldsOf(t)));
       eq(after, before, 'view after sync equals view before sync');
+    } finally { await dropList3(); }
+  });
+
+  await scenario('local backend: a new list and tasks pushed to it survive reopening the file', async () => {
+    const io = memIO(), store = E.localStore(io);
+    let { records, listId } = E.createList({}, 'Home');
+    for (const title of ['Paint the door', 'Fix the shelf', 'Call the plumber']) records = E.create(records, { title, notes: '', due: today, status: 'needsAction', listId }).records;
+    const r = await E.push(records, store);
+    eq(Object.keys(r.records).length, 0, 'records left');
+    const again = E.localStore(io);            // a fresh start reads the same file
+    const [home] = await again.lists();
+    eq(home.title, 'Home', 'list');
+    eq((await ordered(again, home.id)).map(t => t.title), ['Call the plumber', 'Fix the shelf', 'Paint the door'], 'tasks, newest on top as in Google');
+    // edits through the engine behave as with Google: done, un-done, clear the due date, delete via move
+    const v = E.view((await again.list(home.id, true)).map(t => ({ ...t, listId: home.id })), {});
+    const shelf = v.find(t => t.title === 'Fix the shelf');
+    let recs = E.edit({}, shelf, { ...shelf, status: 'completed', due: null });
+    await E.push(recs, again);
+    const t = await again.get(home.id, shelf.id);
+    ok(t.status === 'completed' && t.completed && !t.due, 'done and no due date');
+    recs = E.edit({}, { ...shelf, base: E.fieldsOf(t) }, { ...E.fieldsOf(t), listId: home.id, status: 'needsAction' });
+    await E.push(recs, again);
+    ok((await again.get(home.id, shelf.id)).status === 'needsAction' && !(await again.get(home.id, shelf.id)).completed, 'un-done');
+    eq(await again.get(home.id, 'nope'), null, 'unknown task');
+  });
+
+  await scenario('switch local → Google → local: everything copied, compared, order kept', async () => {
+    try {
+      const local = E.localStore(memIO());
+      const L = await local.insertList(TEST_LIST3);
+      await local.insertList('Only on this Mac');        // not part of the switch below (only TEST_LIST3 may reach Google in tests)
+      const want = [
+        { title: 'Bottom task', notes: '', due: null, status: 'needsAction' },
+        { title: 'Finished one', notes: 'done before the switch', due: today, status: 'completed' },
+        { title: 'Ünïcödé ✓ "quotes" & <angle>', notes: '**bold** and [link](https://example.com)\nsecond line', due: tomorrow, status: 'needsAction' },
+        { title: 'Top task', notes: 'newest', due: today, status: 'needsAction' },
+      ];
+      for (const w of want) await local.insert(L.id, E.bodyOf(w, true));
+      const localOrder = await ordered(local, L.id);
+      eq(localOrder.map(t => t.title), [...want].reverse().map(t => t.title), 'local order');
+      const only = l => l.title === TEST_LIST3;
+
+      // local → Google
+      const up = await E.copyAll(local, api, { only });
+      eq([up.lists, up.tasks, up.skipped], [1, 4, 0], 'copied to Google');
+      ok(LIST3, 'list created in Google');
+      eq(await ordered(api, LIST3), localOrder, 'Google has the same tasks in the same order');
+      eq((await B.lists()).filter(only).length, 1, 'one list of that name in Google');
+
+      // switching again adds nothing
+      const again = await E.copyAll(local, api, { only });
+      eq([again.lists, again.tasks, again.skipped], [0, 0, 4], 'second copy');
+      eq((await api.list(LIST3, true)).length, 4, 'no duplicates in Google');
+
+      // Google → a fresh local store
+      const back = E.localStore(memIO());
+      const down = await E.copyAll(api, back, { only });
+      eq([down.lists, down.tasks], [1, 4], 'copied back');
+      const [B3] = await back.lists();
+      eq(await ordered(back, B3.id), localOrder, 'round trip equals the original');
+
+      // a change made in Google after the switch shows up in the next copy only as an addition
+      await api.insert(LIST3, { title: 'Added in Google later' });
+      const more = await E.copyAll(api, back, { only });
+      eq([more.tasks, more.skipped], [1, 4], 'only the new task copied');
+      eq((await ordered(back, B3.id))[0].title, 'Added in Google later', 'new task on top');
     } finally { await dropList3(); }
   });
 

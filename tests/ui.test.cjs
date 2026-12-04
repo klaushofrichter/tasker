@@ -149,6 +149,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await T.readExportBytes(zbytes.slice(0, 40), 'broken.json.gz');
   check(/could not be decompressed/.test($('#rsPrev').textContent) && $('#rsGo').disabled, 'a damaged gzip file is refused');
   $('#rsCancel').click();
+  // switching where tasks live: Google (the sample) → this Mac → Google
+  {
+    const SS = T.S, gOpen = () => SS.sampleStore.filter(t => t.status !== 'completed').length;
+    await T.refresh('auto'); await sleep(50);
+    const openBefore = gOpen(), shownBefore = SS.tasks.length, listsBefore = SS.sampleLists.length;
+    T.openSettings(); $('#sBackend').value = 'local'; $('#sform').requestSubmit(); await sleep(50);
+    check($('#asheet').classList.contains('open') && /Copy all lists and tasks from Google Tasks to this Mac/.test($('#askX').textContent), 'switching asks whether to copy');
+    [...d.querySelectorAll('#askB button')].find(b => b.textContent === 'Copy and switch').click(); await sleep(300);
+    const store = T.localStore();
+    check(T.SET.backend === 'local' && T.api === store && $('#acct').textContent === 'Tasks on this Mac', 'switched to this Mac');
+    check((await store.lists()).length === listsBefore && SS.tasks.length === shownBefore, 'same lists and tasks after the switch (' + SS.tasks.length + '/' + shownBefore + ')');
+    // a new task in local mode is written straight to the local store
+    const L = (await store.lists())[0];
+    T.setRecords(T.E.create(SS.records, { title: 'Made on this Mac', notes: '', due: null, status: 'needsAction', listId: L.id }).records); await sleep(200);
+    check(Object.keys(SS.records).length === 0 && (await store.list(L.id, true)).some(t => t.title === 'Made on this Mac'), 'local mode saves at once, nothing left to sync');
+    check(gOpen() === openBefore, 'Google untouched while on this Mac');
+    // back to Google with copy: only the new task is added
+    T.openSettings(); $('#sBackend').value = 'google'; $('#sform').requestSubmit(); await sleep(50);
+    [...d.querySelectorAll('#askB button')].find(b => b.textContent === 'Copy and switch').click(); await sleep(300);
+    check(T.SET.backend === 'google' && gOpen() === openBefore + 1 && SS.sampleStore.some(t => t.title === 'Made on this Mac'), 'switching back copies only what is new');
+    check(/Copied 1 task/.test(SS.info || ''), 'switch reports what was copied: ' + SS.info);
+    check(T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:') || !SS.lists.some(l => l.title === x.slice(6)))), 'filters still point at their lists');
+  }
   // in the app the Settings button is hidden; the [hidden] rule must beat .ib{display:grid}
   $('#settingsBtn').hidden = true;
   check(w.getComputedStyle($('#settingsBtn')).display === 'none', 'hidden toolbar button really is hidden');

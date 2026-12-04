@@ -171,7 +171,76 @@
     return { records: left, results };
   }
 
-  const api = { F, keyOf, fieldsOf, diff, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf };
+  /* ---------- backends ----------
+     A backend is where tasks live: Google Tasks (through gws, in the app) or the local store below.
+     Both answer the api above plus lists() -> [{id, title}] and list(listId, completed) -> tasks. */
+
+  /* Tasks kept in one JSON document on this Mac; io.read() -> object|null, io.write(object).
+     It behaves like Google Tasks where the engine relies on it: new tasks go on top of their list,
+     completing sets `completed`, an unknown task is a 404. */
+  function localStore(io) {
+    let data = null, n = 0;
+    const load = async () => {
+      if (data) return data;
+      const d = await io.read();
+      data = d && Array.isArray(d.lists) && Array.isArray(d.tasks) ? d : { app: 'tasker-local', format: 1, lists: [], tasks: [] };
+      n = data.tasks.length;
+      return data;
+    };
+    const save = () => io.write(data);
+    const now = () => new Date().toISOString();
+    const nid = p => p + Date.now().toString(36) + (++n).toString(36) + Math.random().toString(36).slice(2, 6);
+    const find = (listId, id) => data.tasks.find(t => t.listId === listId && t.id === id);
+    const out = t => { const { listId, ...r } = t; return JSON.parse(JSON.stringify(r)); };
+    const norm = t => { if (t.status !== 'completed') { t.status = 'needsAction'; delete t.completed; } else t.completed ||= now(); return t; };
+    const missing = () => new Error('404 not found');
+    const top = listId => { const ps = data.tasks.filter(t => t.listId === listId).map(t => +t.position); return String(Math.min(1e9, ...ps) - 1).padStart(20, '0'); };
+    return {
+      kind: 'local',
+      async lists() { await load(); return data.lists.map(l => ({ ...l })); },
+      async insertList(title) { await load(); const l = { id: nid('L'), title, updated: now() }; data.lists.push(l); await save(); return { ...l }; },
+      async deleteList(id) { await load(); data.lists = data.lists.filter(l => l.id !== id); data.tasks = data.tasks.filter(t => t.listId !== id); await save(); },
+      async list(listId, completed) { await load(); return data.tasks.filter(t => t.listId === listId && (completed || t.status !== 'completed')).sort((a, b) => a.position.localeCompare(b.position)).map(out); },
+      async get(listId, id) { await load(); const t = find(listId, id); return t ? out(t) : null; },
+      async insert(listId, body) {
+        await load(); if (!data.lists.some(l => l.id === listId)) throw missing();
+        const t = norm({ title: '', ...body, id: nid('T'), listId, updated: now(), position: top(listId) });
+        data.tasks.push(t); await save(); return out(t);
+      },
+      async patch(listId, id, body) { await load(); const t = find(listId, id); if (!t) throw missing(); Object.assign(t, body, { updated: now() }); norm(t); await save(); return out(t); },
+      async update(listId, id, body) {
+        await load(); const t = find(listId, id); if (!t) throw missing();
+        for (const k of Object.keys(t)) if (!['id', 'listId', 'position'].includes(k)) delete t[k];
+        Object.assign(t, body, { id, updated: now() }); norm(t); await save(); return out(t);
+      },
+      async del(listId, id) { await load(); const i = data.tasks.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw missing(); data.tasks.splice(i, 1); await save(); },
+    };
+  }
+
+  /* Switching backends: copy every list (matched by title) and task (completed too) from one
+     backend to another. A task the target already has in that list (same title and due date) is
+     skipped, so copying again adds nothing. Order is kept: both backends put a new task on top, so
+     each list is copied bottom-up. Subtasks arrive as ordinary tasks. opts.only(list) limits the
+     lists copied. */
+  async function copyAll(from, to, opts = {}) {
+    const sig = t => (t.title || '') + '\u0000' + (t.due || '').slice(0, 10);
+    const targets = await to.lists();
+    const res = { lists: 0, tasks: 0, skipped: 0 };
+    for (const l of (await from.lists()).filter(opts.only || (() => true))) {
+      let d = targets.find(x => x.title === l.title);
+      if (!d) { d = await to.insertList(l.title); targets.push(d); res.lists++; }
+      const have = new Set((await to.list(d.id, true)).map(sig));
+      const src = (await from.list(l.id, true)).sort((a, b) => String(a.position || '').localeCompare(String(b.position || '')));
+      for (const t of src.reverse()) {
+        if (have.has(sig(t))) { res.skipped++; continue; }
+        await to.insert(d.id, bodyOf(fieldsOf(t), true));
+        have.add(sig(t)); res.tasks++;
+      }
+    }
+    return res;
+  }
+
+  const api = { F, keyOf, fieldsOf, diff, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, localStore, copyAll };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
