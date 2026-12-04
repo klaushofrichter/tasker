@@ -216,6 +216,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check(/Added 1 task from this Mac/.test(SS.info || ''), 'reports what was added: ' + SS.info);
     check(T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:') || !SS.lists.some(l => l.title === x.slice(6)))), 'filters still point at their lists');
   }
+  // a failed sync keeps its error message (the refresh after it used to clear it)
+  {
+    const SS = T.S;
+    const store = SS.sampleStore;
+    SS.sampleStore = Object.assign([...store], { push() { throw new Error('503 Google is busy'); } });
+    T.setRecords(T.E.create(SS.records, { title: 'Written while Google is busy', notes: '', due: null, status: 'needsAction', listId: 'a' }).records);
+    await T.sync(); await sleep(100);
+    check(/could not be synced and is kept.*503/.test(SS.error || '') && Object.keys(SS.records).length === 1, 'failed sync reports an error: ' + SS.error);
+    SS.sampleStore = store; T.setRecords({}); SS.error = null;
+  }
   // in the app the Settings button is hidden; the [hidden] rule must beat .ib{display:grid}
   $('#settingsBtn').hidden = true;
   check(w.getComputedStyle($('#settingsBtn')).display === 'none', 'hidden toolbar button really is hidden');

@@ -351,7 +351,11 @@ async function readJSON(name, fallback) {
 }
 async function writeJSON(name, value) {
   const json = JSON.stringify(value, null, 2);
-  if (DIR) { await desktop.fs.mkdir(DIR, { recursive: true }); await desktop.fs.writeFile(`${DIR}/${name}`, json, 'utf8'); }
+  if (DIR) {   // write a temporary file, then rename: a crash mid-write never leaves a half-written file
+    await desktop.fs.mkdir(DIR, { recursive: true });
+    await desktop.fs.writeFile(`${DIR}/${name}.tmp`, json, 'utf8');
+    await desktop.fs.rename(`${DIR}/${name}.tmp`, `${DIR}/${name}`);
+  }
   else try { localStorage.setItem('tasker.' + name, json); } catch {}
 }
 const saveState = () => writeJSON('state.json', { records: S.records }).catch(e => { S.error = 'Could not save local changes: ' + e.message; render(); });
@@ -425,7 +429,12 @@ const sapi = {
 };
 /* The local backend: tasks in ~/.config/tasker/tasks.json (in the browser preview, localStorage). */
 let LSTORE = null;
-const localStore = () => LSTORE ||= E.localStore({ read: () => readJSON('tasks.json', null), write: d => writeJSON('tasks.json', d) });
+async function readTaskFile() {
+  if (!DIR) { try { const raw = localStorage.getItem('tasker.tasks.json'); return raw ? JSON.parse(raw) : null; } catch { return null; } }
+  if (!(await desktop.fs.exists(`${DIR}/tasks.json`))) return null;
+  return JSON.parse(await desktop.fs.readFile(`${DIR}/tasks.json`, 'utf8'));   // a damaged file throws: nothing overwrites it
+}
+const localStore = () => LSTORE ||= E.localStore({ read: readTaskFile, write: d => writeJSON('tasks.json', d) });
 const googleApi = () => S.sample ? sapi : gapi;
 const isLocal = () => SET.backend === 'local';
 const api = () => isLocal() ? localStore() : googleApi();
@@ -474,8 +483,10 @@ async function loadCache() {
 const stateSig = (lists, tasks) => JSON.stringify([lists.map(l => [l.id, l.title]).sort(), tasks.map(t => [t.listId, t.id, t.updated || '', t.title, t.notes || '', t.due || '', t.status]).sort()]);
 async function checkGoogle() {
   if (isLocal() || S.loading || S.syncing || S.needsAccess) return;
+  const gen = S.gen;
   try {
     const r = await fetchFrom(googleApi(), false);
+    if (gen !== S.gen || S.loading || S.syncing) return;      // a refresh or sync ran meanwhile: its data is newer
     S.googleAhead = stateSig(r.lists, r.tasks) !== stateSig(S.lists, S.remote);
     S.checkError = null;
   } catch (e) { S.checkError = e.message; }
@@ -504,11 +515,12 @@ async function refresh(mode = 'manual') {
     if (Object.keys(recs).length !== Object.keys(S.records).length) { S.records = recs; saveState(); }
     S.remote = remote; S.conflicts = d.conflicts.filter(c => S.records[c.key] === c.rec);
     resolveFilters(); recompute();
-    S.lastLoad = Date.now(); S.googleAhead = false; S.offerLocal = false; S.checkedAt = Date.now(); S.checkError = null;
+    S.gen = (S.gen || 0) + 1; S.lastLoad = Date.now(); S.googleAhead = false; S.offerLocal = false; S.checkedAt = Date.now(); S.checkError = null;
     saveCache();
   } catch (e) { S.error = e.message; ok = false; if (!isLocal() && !S.lastLoad) S.offerLocal = true; }
   S.loading = false; spin(false); render(); updateTray();
   if (ok && S.conflicts.length && mode !== 'auto') openConflicts(mode === 'sync');
+  if (isLocal() && nPending()) queueMicrotask(saveLocal);   // changes made while reading are saved now
   return ok;
 }
 
@@ -527,10 +539,12 @@ async function push() {
   for (const x of r.results) if (x.ok && recs[x.key] === snap[x.key]) delete recs[x.key];
   S.records = recs; saveState();
   const fails = r.results.filter(x => !x.ok);
+  S.failedRecords = fails.length ? S.records : null;   // not retried automatically until something changes
   S.syncing = false;
-  if (fails.length) S.error = `${fails.length} change${fails.length === 1 ? '' : 's'} could not be synced and ${fails.length === 1 ? 'is' : 'are'} kept for the next sync. ${fails[0].error}`;
+  await refresh('auto');                                // before the message: refresh clears old errors
+  if (fails.length) S.error = `${fails.length} change${fails.length === 1 ? '' : 's'} could not be ${isLocal() ? 'saved' : 'synced'} and ${fails.length === 1 ? 'is' : 'are'} kept for the next ${isLocal() ? 'try' : 'sync'}. ${fails[0].error}`;
   else if (!isLocal()) S.info = `Synced ${r.results.length} change${r.results.length === 1 ? '' : 's'} to Google.`;
-  await refresh('auto');
+  render();
 }
 
 /* ---------- local edits ---------- */
@@ -539,7 +553,7 @@ function setRecords(recs) {
   if (isLocal() && nPending()) queueMicrotask(saveLocal);
 }
 /* With tasks stored on this Mac there is nobody else to sync with: changes are written straight away. */
-async function saveLocal() { if (isLocal() && nPending() && !S.syncing && !S.loading) await push(); }
+async function saveLocal() { if (isLocal() && nPending() && !S.syncing && !S.loading && S.records !== S.failedRecords) await push(); }
 function setDone(t, done) { setRecords(E.edit(S.records, t, { ...t, status: done ? 'completed' : 'needsAction' })); }
 function revert(t) { setRecords(E.revert(S.records, t.key)); if (!S.tasks.find(x => x.key === S.sel)) { S.sel = null; render(); } }
 
@@ -939,6 +953,10 @@ const backendName = b => b === 'local' ? 'this Mac' : 'Google Tasks';
 function busy(text) { $('#busyT').textContent = text || ''; $('#busy').classList.toggle('on', !!text); }
 async function switchBackend(to) {
   const local = localStore(), google = googleApi();
+  if (to === 'google' && nPending()) {
+    await saveLocal();
+    if (nPending()) { S.error = 'Some changes on this Mac could not be saved, so Google sync was not turned on.'; render(); return false; }
+  }
   if (to === 'local' && nPending()) {
     const go = await ask(`Sync ${plural(nPending(), 'change')} first?`, 'Your unsynced changes are written to Google Tasks before sync is turned off.',
       [{ label: 'Cancel', value: false }, { label: 'Sync and turn off', value: true, pri: true }]);
@@ -969,7 +987,7 @@ async function switchBackend(to) {
       try { tasks = await fetchFrom(google, true); lists = tasks.lists; tasks = tasks.tasks; }
       catch (e) {
         const c = await readJSON('google-cache.json', null);
-        if (!c) throw e;
+        if (!c || !Array.isArray(c.lists) || !Array.isArray(c.tasks)) throw e;
         lists = c.lists; tasks = c.tasks; note = ` Google Tasks could not be reached, so the copy from ${new Date(c.at).toLocaleString()} was used (open tasks only).`;
       }
       titled(lists);
@@ -1123,6 +1141,8 @@ async function openRestore() {
   }
   $('#rsheet').classList.add('open');
 }
+/* Restore matches tasks by list, title and due date. */
+const sig = (listId, t) => listId + '\u0000' + (t.title || '') + '\u0000' + (t.due || '').slice(0, 10);
 /* What a restore would add back: open exported tasks that Google no longer has (by id, or by title
    and due date in the same list, completed tasks included) and that are not already waiting as
    new tasks here; plus the lists those tasks need, matched by id, then by title. */
@@ -1132,7 +1152,6 @@ function restorePlan(google, current, currentLists) {
     const m = currentLists.find(c => c.id === l.id) || currentLists.find(c => c.title === l.title);
     if (m) listMap[l.id] = m.id; else { listMap[l.id] = 'pending:' + l.id; createLists.push(l); }
   }
-  const sig = (listId, t) => listId + '\u0000' + (t.title || '') + '\u0000' + (t.due || '').slice(0, 10);
   const have = new Set([...current.map(t => sig(t.listId, t)),
     ...Object.values(S.records).filter(r => r.kind === 'create').map(r => sig(r.listId, r.changes))]);
   const ids = new Set(current.map(t => t.id));
@@ -1152,7 +1171,7 @@ async function previewRestore(text, name, error) {
     catch (e) { tasksPart = `<p style="margin:8px 0 0;color:var(--acc-ink)">Google Tasks could not be read, so tasks cannot be restored now: ${esc(e.message)}</p>`; }
     const p = RS.plan;
     if (p) tasksPart = `<label><input type="checkbox" id="rsTasks" ${p.tasks.length ? 'checked' : 'disabled'}><span>${p.tasks.length
-      ? `Put back ${plural(p.tasks.length, 'open task')} missing from ${isLocal() ? 'this Mac' : 'Google'}<small>${isLocal() ? 'Added straight away.' : 'Added here as new tasks; Sync writes them to Google.'}${p.createLists.length ? ` Creates ${plural(p.createLists.length, 'missing list')} in Google now: ${esc(p.createLists.map(l => l.title).join(', '))}.` : ''} Subtasks come back as ordinary tasks.</small>`
+      ? `Put back ${plural(p.tasks.length, 'open task')} missing from ${isLocal() ? 'this Mac' : 'Google'}<small>${isLocal() ? 'Added straight away.' : 'Added here as new tasks; Sync writes them to Google.'}${p.createLists.length ? ` Creates ${plural(p.createLists.length, 'missing list')} ${isLocal() ? 'on this Mac' : 'in Google'} now: ${esc(p.createLists.map(l => l.title).join(', '))}.` : ''} Subtasks come back as ordinary tasks.</small>`
       : `No tasks to put back<small>Every open task in this export is still in ${isLocal() ? 'Tasker' : 'Google Tasks'}.</small>`}</span></label>`;
   }
   $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><ul>
@@ -1171,9 +1190,11 @@ async function restoreTasks(plan) {
   const map = { ...plan.listMap };
   for (const l of plan.createLists) map[l.id] = (await api().insertList(l.title)).id;
   let recs = S.records;
-  for (const t of plan.tasks) recs = E.create(recs, { title: t.title || '', notes: t.notes || '', due: t.due || '', status: 'needsAction', listId: map[t.listId] }).records;
+  const waiting = new Set(Object.values(recs).filter(r => r.kind === 'create').map(r => sig(r.listId, r.changes)));
+  const tasks = plan.tasks.filter(t => !waiting.has(sig(map[t.listId], t)));   // restored local data may hold them already
+  for (const t of tasks) recs = E.create(recs, { title: t.title || '', notes: t.notes || '', due: t.due || '', status: 'needsAction', listId: map[t.listId] }).records;
   setRecords(recs);
-  return plan.tasks.length;
+  return tasks.length;
 }
 async function applyImport(d) {
   // the Google sync setting stays as it is: turning it on or off goes through Settings (copy and confirmation)
@@ -1184,7 +1205,7 @@ async function applyImport(d) {
 $('#rsRecent').addEventListener('click', async e => {
   const b = e.target.closest('[data-path]'); if (!b) return;
   document.querySelectorAll('#rsRecent button').forEach(x => x.setAttribute('aria-current', x === b));
-  let bytes; try { bytes = await desktop.fs.readFile(b.dataset.path); } catch (err) { return previewRestore('', b.textContent, 'The file could not be read: ' + err.message); }
+  let bytes; try { bytes = Uint8Array.from(atob(await desktop.fs.readFile(b.dataset.path, 'base64')), c => c.charCodeAt(0)); } catch (err) { return previewRestore('', b.textContent, 'The file could not be read: ' + err.message); }
   readExportBytes(bytes, b.textContent);
 });
 $('#rsChoose').onclick = () => $('#rsFile').click();

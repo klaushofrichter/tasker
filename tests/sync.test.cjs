@@ -185,6 +185,34 @@ async function scenario(name, fn) {
     eq(await again.get(home.id, 'nope'), null, 'unknown task');
   });
 
+  await scenario('local store: a damaged file is an error and is never overwritten', async () => {
+    const io = memIO(); await io.write({ not: 'a task file' });
+    const before = io.json, store = E.localStore(io); let threw = false;
+    try { await store.insertList('X'); } catch (e) { threw = /damaged/.test(e.message); }
+    ok(threw && io.json === before, 'damaged file was replaced');
+  });
+
+  await scenario('local store: new tasks stay on top when Google positions start at 0', async () => {
+    const store = E.localStore(memIO());
+    await store.replace([{ id: 'g1', title: 'From Google' }], [
+      { id: 'a', listId: 'g1', title: 'First', status: 'needsAction', position: '00000000000000000000' },
+      { id: 'b', listId: 'g1', title: 'Second', status: 'needsAction', position: '00000000000000000001' }]);
+    await store.insert('g1', { title: 'New 1' }); await store.insert('g1', { title: 'New 2' });
+    eq((await ordered(store, 'g1')).map(t => t.title), ['New 2', 'New 1', 'First', 'Second'], 'order');
+  });
+
+  await scenario('copy keeps identical tasks and tells open from done', async () => {
+    const a = E.localStore(memIO()), b = E.localStore(memIO());
+    const la = await a.insertList('L'), lb = await b.insertList('L');
+    for (const t of ['Call mom', 'Call mom', 'Pay rent']) await a.insert(la.id, { title: t });
+    await b.insert(lb.id, { title: 'Pay rent', status: 'completed' });
+    const r = await E.copyAll(a, b);
+    eq([r.tasks, r.skipped], [3, 0], 'first copy');
+    eq((await b.list(lb.id, true)).map(t => t.title + (t.status === 'completed' ? ' (done)' : '')).sort(), ['Call mom', 'Call mom', 'Pay rent', 'Pay rent (done)'], 'target');
+    const again = await E.copyAll(a, b);
+    eq([again.tasks, again.skipped], [0, 3], 'second copy adds nothing');
+  });
+
   await scenario('switch local → Google → local: everything copied, compared, order kept', async () => {
     try {
       const local = E.localStore(memIO());

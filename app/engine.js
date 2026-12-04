@@ -178,7 +178,8 @@
      A backend is where tasks live: Google Tasks (through gws, in the app) or the local store below.
      Both answer the api above plus lists() -> [{id, title}] and list(listId, completed) -> tasks. */
 
-  /* Tasks kept in one JSON document on this Mac; io.read() -> object|null, io.write(object).
+  /* Tasks kept in one JSON document on this Mac; io.read() -> object, or null when there is no
+     document yet (it must throw when one exists but can't be read, so nothing overwrites it).
      It behaves like Google Tasks where the engine relies on it: new tasks go on top of their list,
      completing sets `completed`, an unknown task is a 404. */
   function localStore(io) {
@@ -186,7 +187,8 @@
     const load = async () => {
       if (data) return data;
       const d = await io.read();
-      data = d && Array.isArray(d.lists) && Array.isArray(d.tasks) ? d : { app: 'tasker-local', format: 1, lists: [], tasks: [] };
+      if (d != null && !(Array.isArray(d.lists) && Array.isArray(d.tasks))) throw new Error('The task file on this Mac is damaged; it was left as it is.');
+      data = d || { app: 'tasker-local', format: 1, lists: [], tasks: [] };
       n = data.tasks.length;
       return data;
     };
@@ -197,7 +199,15 @@
     const out = t => { const { listId, ...r } = t; return JSON.parse(JSON.stringify(r)); };
     const norm = t => { if (t.status !== 'completed') { t.status = 'needsAction'; delete t.completed; } else t.completed ||= now(); return t; };
     const missing = () => new Error('404 not found');
-    const top = listId => { const ps = data.tasks.filter(t => t.listId === listId).map(t => +t.position); return String(Math.min(1e9, ...ps) - 1).padStart(20, '0'); };
+    const pos = i => String(i).padStart(20, '0');
+    /* A position above every task in the list (new tasks go on top, as in Google). Positions from
+       Google may start at 0; then the list is renumbered first, keeping its order. */
+    const top = listId => {
+      const mine = data.tasks.filter(t => t.listId === listId).sort((a, b) => String(a.position).localeCompare(String(b.position)));
+      let min = Math.min(1e9, ...mine.map(t => +t.position || 0));
+      if (min < 1) { mine.forEach((t, i) => { t.position = pos(1e9 + i * 1024); }); min = 1e9; }
+      return pos(min - 1);
+    };
     return {
       kind: 'local',
       async lists() { await load(); return data.lists.map(l => ({ ...l })); },
@@ -233,18 +243,22 @@
      each list is copied bottom-up. Subtasks arrive as ordinary tasks. opts.only(list) limits the
      lists copied. */
   async function copyAll(from, to, opts = {}) {
-    const sig = t => (t.title || '') + '\u0000' + (t.due || '').slice(0, 10);
+    /* Same title, due date and status counts as the same task; identical tasks are counted, so two
+       "Call mom" tasks stay two, and a repeated copy finds both already there. */
+    const sig = t => (t.title || '') + '\u0000' + (t.due || '').slice(0, 10) + '\u0000' + (t.status === 'completed' ? 'c' : 'o');
     const targets = await to.lists();
     const res = { lists: 0, tasks: 0, skipped: 0 };
     for (const l of (await from.lists()).filter(opts.only || (() => true))) {
       let d = targets.find(x => x.title === l.title);
       if (!d) { d = await to.insertList(l.title); targets.push(d); res.lists++; }
-      const have = new Set((await to.list(d.id, true)).map(sig));
+      const have = new Map();
+      for (const t of await to.list(d.id, true)) have.set(sig(t), (have.get(sig(t)) || 0) + 1);
       const src = (await from.list(l.id, true)).sort((a, b) => String(a.position || '').localeCompare(String(b.position || '')));
       for (const t of src.reverse()) {
-        if (have.has(sig(t))) { res.skipped++; continue; }
+        const k = sig(t);
+        if (have.get(k) > 0) { have.set(k, have.get(k) - 1); res.skipped++; continue; }
         await to.insert(d.id, bodyOf(fieldsOf(t), true));
-        have.add(sig(t)); res.tasks++;
+        res.tasks++;
       }
     }
     return res;
