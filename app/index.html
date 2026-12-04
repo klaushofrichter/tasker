@@ -38,6 +38,12 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .add:hover{background:#ec4c12;color:#fff}
 .sync{display:none;align-items:center;gap:6px}
 .sync.on{display:flex}
+#syncBtn{position:relative}
+#syncBtn .sbadge{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#c2410c;box-shadow:0 0 0 2px var(--bg)}
+#busy{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
+#busy.on{display:flex}
+#busy div{background:var(--card);color:var(--ink);border-radius:14px;padding:22px 28px;font-size:15px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-width:420px}
+#abBody p{margin:6px 0}#abBody a{color:var(--acc-ink)}
 .sync .btn{min-height:30px;padding:4px 12px}
 .row.pend .t::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-left:8px;vertical-align:middle}
 .fe{display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px}
@@ -123,8 +129,8 @@ main.nodetail #detail{display:none}
 .btn:disabled{opacity:.5;cursor:default}
 .x{float:right}
 /* sheet */
-#sheet,#fsheet,#csheet,#ssheet,#asheet,#lsheet,#rsheet{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
-#sheet.open,#fsheet.open,#csheet.open,#ssheet.open,#asheet.open,#lsheet.open,#rsheet.open{display:flex}
+#sheet,#fsheet,#csheet,#ssheet,#asheet,#lsheet,#rsheet,#absheet{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
+#sheet.open,#fsheet.open,#csheet.open,#ssheet.open,#asheet.open,#lsheet.open,#rsheet.open,#absheet.open{display:flex}
 #asheet{z-index:11}#csheet{z-index:10}
 .rlist{display:flex;flex-direction:column;gap:4px;margin:0 0 12px}
 .rlist button{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;text-align:left;cursor:pointer;font:inherit;font-size:14px;color:var(--ink)}
@@ -194,7 +200,7 @@ main.nodetail #detail{display:none}
 <header>
   <nav class="filters" id="filters" aria-label="Filters"></nav>
   <button class="ib" id="editF" title="Edit filters" aria-label="Edit filters"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
-  <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button><button class="btn pri" id="syncBtn" title="Write changes to Google Tasks (⌘S)">Sync</button></span>
+  <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button><button class="btn" id="syncBtn">Sync</button></span>
   <button class="ib" id="loadBtn" title="Load: open tasks per day" aria-label="Load"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-4M11 16V7M15 16v-6M19 16v-9"/></svg></button>
   <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="ib" id="refresh" title="Refresh from Google (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
@@ -240,11 +246,11 @@ main.nodetail #detail{display:none}
 <div id="ssheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
   <form class="sh" id="sform">
     <h4 id="sTitle">Tasker Settings</h4>
-    <label class="fld"><span>Tasks are stored in</span><select class="in" id="sBackend"><option value="google">Google Tasks (through gws)</option><option value="local">This Mac only (~/.config/tasker/tasks.json)</option></select></label>
+    <label class="chk"><input type="checkbox" id="sSync"><span>Sync with Google Tasks<small>Your tasks are also in Google Tasks, so you can see and change them in Gmail, Calendar, the Google Tasks apps and anything else that uses Google Tasks. Off: tasks are kept only on this Mac (~/.config/tasker/tasks.json) and no Google sign-in is needed.</small></span></label>
     <label class="fld"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label class="fld"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
     <label class="fld"><span>Days shown in Load (3 to 30)</span><input class="in" type="number" id="sDays" min="3" max="30" step="1" required></label>
-    <label class="fld"><span>Refresh from Google automatically</span><select class="in" id="sAuto"><option value="0">Never</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option></select></label>
+    <label class="fld"><span>Check Google Tasks for changes</span><select class="in" id="sAuto"><option value="0">Never</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option></select></label>
     <label class="chk"><input type="checkbox" id="sConfirmQuit"><span>Ask before quitting with unsynced changes</span></label>
     <label class="chk"><input type="checkbox" id="sHideTest"><span>Hide the “Tasker Testing” lists<small>Removes the development lists (any list named “Tasker Testing…”) from filters, the list picker, “All lists” views and the menu bar.</small></span></label>
     <div class="foot"><small id="sMsg"></small>
@@ -271,6 +277,14 @@ main.nodetail #detail{display:none}
     <div id="rsPrev"></div>
     <div class="foot"><small id="rsMsg">Your current data is backed up first, to ~/.config/tasker/backups.</small>
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="rsCancel">Cancel</button><button type="button" class="btn pri" id="rsGo" disabled>Restore</button></span></div>
+  </div>
+</div>
+<div id="busy" role="alertdialog" aria-modal="true" aria-live="polite"><div id="busyT">Working…</div></div>
+<div id="absheet" role="dialog" aria-modal="true" aria-labelledby="abTitle">
+  <div class="sh" style="width:min(440px,100%)">
+    <h4 id="abTitle">About Tasker</h4>
+    <div id="abBody"></div>
+    <div class="foot"><small></small><button type="button" class="btn pri" id="abClose">OK</button></div>
   </div>
 </div>
 <div id="asheet" role="alertdialog" aria-modal="true" aria-labelledby="askT">
@@ -431,12 +445,48 @@ async function initGws() {
   if (await desktop.fs.exists(dir + '/credentials.enc').catch(() => false)) ENV = ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
   run(['auth', 'status']).then(o => { S.account = one(o)?.user || ''; render(); }).catch(() => {});
 }
-/* The backend's lists (into S.lists) and tasks. completed: also completed and hidden tasks (for export). */
+/* A backend's lists and tasks. completed: also completed and hidden tasks (for export). From Google,
+   fields Tasker doesn't know (see E.KNOWN) are noted for a warning. */
+async function fetchFrom(b, completed) {
+  const lists = await b.lists();
+  const tasks = (await Promise.all(lists.map(async l => (await b.list(l.id, completed)).map(t => ({ ...t, listId: l.id }))))).flat();
+  if (b !== localStore()) {
+    const fresh = [...E.unknownFields(lists, E.KNOWN.list), ...E.unknownFields(tasks, E.KNOWN.task)].filter(f => !(SET.ackFields || []).includes(f));
+    if (fresh.join() !== (S.newFields || []).join()) { S.newFields = fresh; render(); }
+  }
+  return { lists, tasks };
+}
 async function fetchRemote({ completed = false } = {}) {
-  const b = api();
-  S.lists = await b.lists();
-  const per = await Promise.all(S.lists.map(async l => (await b.list(l.id, completed)).map(t => ({ ...t, listId: l.id }))));
-  return per.flat();
+  const r = await fetchFrom(api(), completed);
+  S.lists = r.lists;
+  return r.tasks;
+}
+/* In Google mode the last data read from Google is kept on disk, so Tasker opens at once. */
+const saveCache = () => !isLocal() && writeJSON('google-cache.json', { at: Date.now(), account: S.account || null, lists: S.lists, tasks: S.remote }).catch(() => {});
+async function loadCache() {
+  const c = await readJSON('google-cache.json', null);
+  if (!c || !Array.isArray(c.tasks)) return false;
+  S.lists = c.lists || []; S.remote = c.tasks; S.account ||= c.account || ''; S.lastLoad = c.at || 0;
+  resolveFilters(); recompute(); render(); updateTray();
+  return true;
+}
+/* Background check: has Google changed since Tasker last read it? Marks the Sync button; reads only. */
+const stateSig = (lists, tasks) => JSON.stringify([lists.map(l => [l.id, l.title]).sort(), tasks.map(t => [t.listId, t.id, t.updated || '', t.title, t.notes || '', t.due || '', t.status]).sort()]);
+async function checkGoogle() {
+  if (isLocal() || S.loading || S.syncing || S.needsAccess) return;
+  try {
+    const r = await fetchFrom(googleApi(), false);
+    S.googleAhead = stateSig(r.lists, r.tasks) !== stateSig(S.lists, S.remote);
+    S.checkError = null;
+  } catch (e) { S.checkError = e.message; }
+  S.checkedAt = Date.now(); render();
+}
+function syncTip(np) {
+  if (S.syncing) return 'Syncing with Google Tasks…';
+  const why = [np && plural(np, 'change') + ' made here', S.googleAhead && 'Google Tasks has changes'].filter(Boolean);
+  if (why.length) return `Sync needed: ${why.join(', ')} (⌘S)`;
+  if (S.checkError) return `Could not check Google Tasks: ${S.checkError}`;
+  return 'Up to date with Google Tasks' + (S.checkedAt ? `, checked ${new Date(S.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '') + ' (⌘S syncs)';
 }
 
 /* Refresh = import Google data, then compare with local changes.
@@ -454,8 +504,9 @@ async function refresh(mode = 'manual') {
     if (Object.keys(recs).length !== Object.keys(S.records).length) { S.records = recs; saveState(); }
     S.remote = remote; S.conflicts = d.conflicts.filter(c => S.records[c.key] === c.rec);
     resolveFilters(); recompute();
-    S.lastLoad = Date.now();
-  } catch (e) { S.error = e.message; ok = false; }
+    S.lastLoad = Date.now(); S.googleAhead = false; S.offerLocal = false; S.checkedAt = Date.now(); S.checkError = null;
+    saveCache();
+  } catch (e) { S.error = e.message; ok = false; if (!isLocal() && !S.lastLoad) S.offerLocal = true; }
   S.loading = false; spin(false); render(); updateTray();
   if (ok && S.conflicts.length && mode !== 'auto') openConflicts(mode === 'sync');
   return ok;
@@ -576,16 +627,25 @@ function render() {
     return `<button class="chip${c.overdue ? ' late' : ''}" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}" title="${esc(filterTip(f, c))}">${esc(f.name)}${c.due ? `<span class="n" aria-label="${c.due} due">${c.due}</span>` : ''}</button>`;
   }).join('');
   const np = nPending();
-  $('#sync').classList.toggle('on', np > 0 || S.syncing);
-  $('#syncBtn').textContent = S.syncing ? 'Syncing…' : `Sync ${np} change${np === 1 ? '' : 's'}`;
+  /* Google mode: Sync is always there; a dot marks that a sync is needed (local changes, or Google
+     changed since the last sync, as found by the background check). */
+  const need = !isLocal() && (np > 0 || S.googleAhead);
+  $('#sync').classList.toggle('on', !isLocal() || np > 0 || S.syncing);
+  $('#discard').hidden = !np;
+  $('#syncBtn').innerHTML = esc(S.syncing ? 'Syncing…' : np ? `Sync ${np} change${np === 1 ? '' : 's'}` : 'Sync') + (need && !S.syncing ? '<span class="sbadge" aria-hidden="true"></span>' : '');
+  $('#syncBtn').classList.toggle('pri', need);
+  $('#syncBtn').title = syncTip(np);
+  $('#syncBtn').setAttribute('aria-label', need ? 'Sync needed' : 'Sync');
   $('#syncBtn').disabled = $('#discard').disabled = S.syncing || S.loading;
   const items = visible(), tk = todayKey(), ck = conflictKeys();
   let html = '';
   if (S.sample && !S.appLook) html += `<div class="note"><span><b>Sample tasks.</b> Install Tasker as an app from the Claude desktop app to see and edit your Google Tasks.</span><span id="inst"></span></div>`;
   if (S.error) html += `<div class="note err"><span><b>Something went wrong.</b> ${esc(S.error)}</span><button class="btn" id="retry">Try again</button></div>`;
   else if (S.info) html += `<div class="note ok"><span>${esc(S.info)}</span><button class="btn" id="okInfo">OK</button></div>`;
+  if (S.newFields?.length) html += `<div class="note warn"><span><b>Google Tasks sent data Tasker doesn't know yet:</b> ${esc(S.newFields.join(', '))}. Tasker leaves it as it is in Google, and exports keep it, but Tasker doesn't show or edit it. Updating Tasker may add support.</span><button class="btn" id="ackFields">OK</button></div>`;
+  if (S.offerLocal && !isLocal()) html += `<div class="note"><span><b>Can't reach Google Tasks.</b> You can keep working with tasks on this Mac only and turn Google sync on later in Settings.</span><button class="btn" id="goLocal">Continue on this Mac</button></div>`;
   if (S.conflicts.length) html += `<div class="note warn"><span><b>${S.conflicts.length} task${S.conflicts.length === 1 ? '' : 's'} changed in Google</b> while you had unsynced changes.</span><button class="btn pri" id="review">Review</button></div>`;
-  if (S.needsAccess) html += `<div class="note"><span><b>Connect to Google Tasks.</b> Tasker reads and writes your tasks through the gws command on this Mac, which needs full access.</span><button class="btn pri" id="grant">Allow access</button></div>`;
+  if (S.needsAccess) html += `<div class="note"><span><b>Allow access.</b> Tasker keeps your tasks and settings in files on this Mac and, with Google sync on, talks to Google Tasks through the gws command. Both need full access.</span><button class="btn pri" id="grant">Allow access</button></div>`;
   if (!items.length && !S.loading && !S.needsAccess) html += `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
   if (F.group === 'flat') {
     if (items.length) html += `<div class="day"><h2>${esc(F.name)}</h2><span>${items.length} task${items.length === 1 ? '' : 's'}</span></div>` + items.map(t => rowHtml(t, ck)).join('');
@@ -844,13 +904,14 @@ $('#fform').addEventListener('submit', async e => {
 function openSettings() {
   $('#sHideTest').checked = SET.hideTesting;
   $('#sTheme').value = SET.theme;
-  $('#sBackend').value = SET.backend;
+  $('#sSync').checked = !isLocal();
+  $('#sAuto').disabled = isLocal();
   $('#sDays').value = SET.loadDays;
   $('#sConfirmQuit').checked = SET.confirmQuit;
   $('#sAuto').value = String(SET.autoRefresh);
   $('#sTray').innerHTML = `<option value="all">All tasks with a date</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
   $('#sTray').value = FILTERS.some(f => f.id === SET.trayFilter) ? SET.trayFilter : 'all';
-  const ver = document.querySelector('meta[name=tasker-version]')?.content || 'dev';
+  const ver = version();
   $('#sMsg').textContent = `Tasker${S.appLook && ver === 'dev' ? '' : ' ' + ver} · ` + (DIR || S.appLook ? 'saved in ~/.config/tasker/settings.json' : 'saved in this browser');
   $('#ssheet').classList.add('open');
 }
@@ -858,43 +919,98 @@ $('#sCancel').onclick = () => { $('#ssheet').classList.remove('open'); applyLook
 $('#sTheme').addEventListener('change', e => applyLook(e.target.value));   // preview while the sheet is open
 $('#sform').addEventListener('submit', async e => {
   e.preventDefault();
-  const backend = $('#sBackend').value;
-  if (backend !== SET.backend && !(await switchBackend(backend))) { $('#sBackend').value = SET.backend; return; }
+  const backend = $('#sSync').checked ? 'google' : 'local';
+  if (backend !== SET.backend && !(await switchBackend(backend))) { $('#sSync').checked = !isLocal(); return; }
   SET = { ...SET, hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value, theme: $('#sTheme').value, loadDays: clampDays($('#sDays').value) };
   applyLook();
   try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); }
   catch (err) { $('#sMsg').textContent = 'Not saved: ' + err.message; }
 });
 
-/* Switching where tasks live: optionally copy every list and task across (E.copyAll: lists matched by
-   title, tasks already there skipped, so it can be repeated), then read from the new backend.
-   Filters refer to lists by name across the switch, since list ids differ between backends. */
+/* Turning Google sync on or off.
+   On:  everything on this Mac is added to Google Tasks (E.copyAll: lists matched by name, tasks
+        already there skipped), then Tasker syncs with Google, in the foreground. If that fails or
+        the person cancels, Tasker stays on this Mac.
+   Off: unsynced changes are synced first; then this Mac gets an exact copy of Google Tasks (every
+        field kept) and Tasker stops using Google. Google keeps its copy.
+   Filters refer to lists by name across the switch, since list ids differ. */
 const backendName = b => b === 'local' ? 'this Mac' : 'Google Tasks';
+function busy(text) { $('#busyT').textContent = text || ''; $('#busy').classList.toggle('on', !!text); }
 async function switchBackend(to) {
-  const from = SET.backend;
-  if (nPending()) { $('#sMsg').textContent = `Sync or discard your ${plural(nPending(), 'unsynced change')} before switching.`; return false; }
-  const v = await ask(`Store tasks in ${backendName(to)}?`,
-    `Copy all lists and tasks from ${backendName(from)} to ${backendName(to)} first? Tasks already there are not copied twice. Nothing is deleted from ${backendName(from)}.`,
-    [{ label: 'Cancel', value: null }, { label: 'Switch without copying', value: 'switch' }, { label: 'Copy and switch', value: 'copy', pri: true }]);
-  if (!v) return false;
-  const src = from === 'local' ? localStore() : googleApi(), dst = to === 'local' ? localStore() : googleApi();
-  let msg = `Tasks are now stored in ${backendName(to)}.`;
+  const local = localStore(), google = googleApi();
+  if (to === 'local' && nPending()) {
+    const go = await ask(`Sync ${plural(nPending(), 'change')} first?`, 'Your unsynced changes are written to Google Tasks before sync is turned off.',
+      [{ label: 'Cancel', value: false }, { label: 'Sync and turn off', value: true, pri: true }]);
+    if (!go) return false;
+    $('#ssheet').classList.remove('open');
+    busy('Syncing with Google Tasks…'); await sync(); busy();
+    if (nPending() || S.conflicts.length) { S.error = 'Google sync is still on: some changes could not be synced yet.'; render(); return false; }
+  }
+  const nLocal = to === 'google' ? (await Promise.all((await local.lists()).map(l => local.list(l.id, true)))).flat().length : 0;
+  const ok = await ask(to === 'google' ? 'Turn on Google sync?' : 'Turn off Google sync?',
+    to === 'google'
+      ? `Tasker signs in to Google Tasks through gws and syncs now.${nLocal ? ` The ${plural(nLocal, 'task')} on this Mac ${nLocal === 1 ? 'is' : 'are'} added to Google Tasks; tasks already there are not added twice.` : ''} If it can't reach Google, Tasker keeps working on this Mac.`
+      : 'Tasker keeps a copy of your Google tasks on this Mac and stops using Google. Google Tasks keeps its tasks, but changes made here reach it only when you turn sync on again.',
+    [{ label: 'Cancel', value: false }, { label: to === 'google' ? 'Turn on and sync' : 'Turn off sync', value: true, pri: true }]);
+  if (!ok) return false;
+  $('#ssheet').classList.remove('open');
+  const titled = lists => { FILTERS = FILTERS.map(f => ({ ...f, lists: f.lists.map(x => x.startsWith('title:') ? x : 'title:' + (lname(lists.find(l => l.id === x)) || x)) })); };
+  let msg;
   try {
-    $('#sMsg').textContent = 'Switching…';
-    S.lists = await src.lists();
-    FILTERS = FILTERS.map(f => ({ ...f, lists: f.lists.map(x => x.startsWith('title:') ? x : 'title:' + (lname(S.lists.find(l => l.id === x)) || x)) }));
-    if (v === 'copy') {
-      const r = await E.copyAll(src, dst, { only: l => !(SET.hideTesting && isTestName(l.title)) });
-      msg += ` Copied ${plural(r.tasks, 'task')}${r.lists ? ` and ${plural(r.lists, 'new list')}` : ''}${r.skipped ? `; ${r.skipped} already there` : ''}.`;
+    if (to === 'google') {
+      busy('Signing in to Google Tasks and syncing…');
+      titled(await local.lists());
+      const r = await E.copyAll(local, google);
+      msg = `Google sync is on.${r.tasks ? ` Added ${plural(r.tasks, 'task')} from this Mac to Google Tasks${r.lists ? `, with ${plural(r.lists, 'new list')}` : ''}.` : ''}`;
+    } else {
+      busy('Copying your Google tasks to this Mac…');
+      let lists, tasks, note = '';
+      try { tasks = await fetchFrom(google, true); lists = tasks.lists; tasks = tasks.tasks; }
+      catch (e) {
+        const c = await readJSON('google-cache.json', null);
+        if (!c) throw e;
+        lists = c.lists; tasks = c.tasks; note = ` Google Tasks could not be reached, so the copy from ${new Date(c.at).toLocaleString()} was used (open tasks only).`;
+      }
+      titled(lists);
+      await local.replace(lists, tasks);
+      if (!lists.length) await local.insertList('My Tasks');
+      msg = `Google sync is off. ${plural(tasks.length, 'task')} in ${plural(lists.length, 'list')} are now on this Mac.` + note;
     }
-    if (to === 'local' && !(await dst.lists()).length) await dst.insertList('My Tasks');
-  } catch (e) { $('#sMsg').textContent = 'Switching failed: ' + e.message; return false; }
-  SET = { ...SET, backend: to }; S.remote = []; S.conflicts = [];
+  } catch (e) {
+    busy();
+    S.error = to === 'google' ? `Google sync could not be turned on: ${e.message} Tasker continues on this Mac.` : `Google sync is still on: ${e.message}`;
+    render(); return false;
+  }
+  SET = { ...SET, backend: to }; S.remote = []; S.conflicts = []; S.googleAhead = false; S.offerLocal = false;
   await Promise.all([saveSettings(), saveFilters()]);
-  S.info = msg;
-  refresh('manual');
+  const fine = await refresh('manual');
+  busy();
+  if (!fine && to === 'google') {               // signed out or offline after all: back to this Mac
+    const err = S.error;
+    SET = { ...SET, backend: 'local' }; await saveSettings(); S.error = null; await refresh('manual');
+    S.error = `Google sync could not be turned on: ${err} Tasker continues on this Mac.`; render(); return false;
+  }
+  S.info = msg; render(); if (desktop?.Menu) appMenu();
   return true;
 }
+/* Google can't be reached at the first start: work on this Mac instead, nothing to copy. */
+async function continueLocally() {
+  SET = { ...SET, backend: 'local' }; S.offerLocal = false; S.error = null; S.remote = []; S.conflicts = [];
+  await saveSettings();
+  if (!(await localStore().lists()).length) await localStore().insertList('My Tasks');
+  await refresh('manual');
+  S.info = 'Tasks are kept on this Mac. Turn on Google sync in Settings whenever you like.'; render(); if (desktop?.Menu) appMenu();
+}
+
+/* ---------- about ---------- */
+const version = () => document.querySelector('meta[name=tasker-version]')?.content || 'dev';
+function openAbout() {
+  $('#abBody').innerHTML = `<p><b style="font-size:17px">Tasker</b><br>Version ${esc(version())}</p>
+    <p>Your tasks on the Mac, ${isLocal() ? 'kept on this Mac only' : `synced with Google Tasks${S.account ? ' (' + esc(S.account) + ')' : ''}`}.</p>
+    <p><a href="https://github.com/klaushofrichter/tasker" target="_blank" rel="noopener">github.com/klaushofrichter/tasker</a> · MIT License</p>`;
+  $('#absheet').classList.add('open');
+}
+$('#abClose').onclick = () => $('#absheet').classList.remove('open');
 
 /* ---------- appearance and the list/detail divider ---------- */
 let themeSet = false;
@@ -939,17 +1055,16 @@ window.addEventListener('resize', () => { clearTimeout(updateGear.t); updateGear
 
 /* ---------- export / restore of local data ---------- */
 const EXPORT_FORMAT = 2;   // 2 adds google: { lists, tasks }; format 1 files (local data only) still restore
-const TASK_KEEP = ['id', 'listId', 'title', 'notes', 'due', 'status', 'completed', 'parent', 'position', 'updated'];
 const stamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}-${pad(d.getMinutes())}`;
 function exportData(google = null) {
   return { app: 'tasker', format: EXPORT_FORMAT, version: document.querySelector('meta[name=tasker-version]')?.content || 'dev',
     exportedAt: new Date().toISOString(), account: S.account || null, settings: SET, filters: FILTERS, state: { records: S.records }, google };
 }
 /* Everything in Google Tasks: all lists, all tasks including completed ones. */
+/* Everything in the current backend, every field as the backend returns it. */
 async function fetchGoogle() {
-  const tasks = await fetchRemote({ completed: true });
-  return { lists: S.lists.map(l => ({ id: l.id, title: l.title })),
-    tasks: tasks.map(t => Object.fromEntries(TASK_KEEP.filter(k => t[k] !== undefined).map(k => [k, t[k]]))) };
+  const r = await fetchFrom(api(), true);
+  return { source: isLocal() ? 'local' : 'google', lists: r.lists, tasks: r.tasks };
 }
 /* Checks an export file and returns { data } or { error }. */
 function readExport(text) {
@@ -1036,12 +1151,12 @@ async function previewRestore(text, name, error) {
     catch (e) { tasksPart = `<p style="margin:8px 0 0;color:var(--acc-ink)">Google Tasks could not be read, so tasks cannot be restored now: ${esc(e.message)}</p>`; }
     const p = RS.plan;
     if (p) tasksPart = `<label><input type="checkbox" id="rsTasks" ${p.tasks.length ? 'checked' : 'disabled'}><span>${p.tasks.length
-      ? `Put back ${plural(p.tasks.length, 'open task')} missing from Google<small>Added here as new tasks; Sync writes them to Google.${p.createLists.length ? ` Creates ${plural(p.createLists.length, 'missing list')} in Google now: ${esc(p.createLists.map(l => l.title).join(', '))}.` : ''} Subtasks come back as ordinary tasks.</small>`
-      : 'No tasks to put back<small>Every open task in this export is still in Google Tasks.</small>'}</span></label>`;
+      ? `Put back ${plural(p.tasks.length, 'open task')} missing from ${isLocal() ? 'this Mac' : 'Google'}<small>${isLocal() ? 'Added straight away.' : 'Added here as new tasks; Sync writes them to Google.'}${p.createLists.length ? ` Creates ${plural(p.createLists.length, 'missing list')} in Google now: ${esc(p.createLists.map(l => l.title).join(', '))}.` : ''} Subtasks come back as ordinary tasks.</small>`
+      : `No tasks to put back<small>Every open task in this export is still in ${isLocal() ? 'Tasker' : 'Google Tasks'}.</small>`}</span></label>`;
   }
   $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><ul>
     <li>Exported ${esc(new Date(RS.exportedAt).toLocaleString())}${RS.account ? ' from ' + esc(RS.account) : ''}</li>
-    ${g ? `<li>Google Tasks: ${plural(g.lists.length, 'list')}, ${plural(g.tasks.length, 'task')} (${g.tasks.filter(t => t.status !== 'completed').length} open)</li>` : '<li>No Google Tasks data (an export of local data only)</li>'}
+    ${g ? `<li>${g.source === 'local' ? 'Tasks on this Mac' : 'Google Tasks'}: ${plural(g.lists.length, 'list')}, ${plural(g.tasks.length, 'task')} (${g.tasks.filter(t => t.status !== 'completed').length} open)</li>` : '<li>No Google Tasks data (an export of local data only)</li>'}
     <li>${plural(RS.filters.length, 'filter')}: ${esc(RS.filters.map(f => f.name).join(', '))}</li>
     <li>${plural(n, 'unsynced change')}</li></ul>
     <label><input type="checkbox" id="rsLocal" checked><span>Restore filters, settings and unsynced changes${cur ? `<small style="color:var(--acc-ink)">Replaces your ${plural(cur, 'unsynced change')} here.</small>` : ''}</span></label>
@@ -1106,6 +1221,8 @@ $('#list').addEventListener('click', e => {
   if (ckb) { const t = S.tasks.find(x => x.key === ckb.dataset.ck); if (t) setDone(t, ckb.checked); return; }
   if (e.target.id === 'retry') { S.error = null; return refresh('manual'); }
   if (e.target.id === 'okInfo') { S.info = null; return render(); }
+  if (e.target.id === 'ackFields') { SET = { ...SET, ackFields: [...new Set([...(SET.ackFields || []), ...S.newFields])] }; S.newFields = []; saveSettings().catch(() => {}); return render(); }
+  if (e.target.id === 'goLocal') return continueLocally();
   if (e.target.id === 'review') return openConflicts(false);
   if (e.target.id === 'grant') return grant();
   const r = e.target.closest('.row'); if (r) select(r.dataset.key);
@@ -1119,7 +1236,7 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dRevert')) revert(t);
   else if (t && e.target.closest('[data-due]')) { const sc = DUE_SHORTCUTS.find(x => x[0] === e.target.closest('[data-due]').dataset.due); if (sc) setDue(t, sc[2]()); }
 });
-const SHEETS = ['#asheet', '#csheet', '#rsheet', '#ssheet', '#lsheet', '#fsheet', '#sheet'];
+const SHEETS = ['#asheet', '#absheet', '#csheet', '#rsheet', '#ssheet', '#lsheet', '#fsheet', '#sheet'];
 for (const id of SHEETS) if (id !== '#asheet' && id !== '#csheet') $(id).addEventListener('mousedown', e => { if (e.target === $(id)) $(id).classList.remove('open'); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -1131,8 +1248,8 @@ document.addEventListener('keydown', e => {
   if (!desktop?.fs && (e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); openSheet(); }
   if (!desktop?.fs && (e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); sync(); }
 });
-window.addEventListener('focus', () => { if (Date.now() - S.lastLoad > 60e3 && SET.autoRefresh) refresh('auto'); });
-setInterval(() => { if (SET.autoRefresh && Date.now() - S.lastLoad >= SET.autoRefresh * 60e3) refresh('auto'); }, 30e3);
+window.addEventListener('focus', () => { if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) > 60e3) checkGoogle(); });
+setInterval(() => { if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) >= SET.autoRefresh * 60e3) checkGoogle(); }, 30e3);
 
 /* Quit with unsynced changes: the platform offers no quit hook, so the page
    holds the unload and asks in its own dialog. Changes are kept on disk either way. */
@@ -1195,9 +1312,11 @@ async function updateTray() {
 function appMenu() {
   desktop.Menu.setApplicationMenu([
     { label: 'File', submenu: [
+      { label: 'About Tasker', click: () => openAbout() },
+      { type: 'separator' },
       { label: 'New Task', accelerator: 'CmdOrCtrl+N', click: () => openSheet() },
-      { label: 'Refresh from Google', accelerator: 'CmdOrCtrl+R', click: () => refresh('manual') },
-      { label: 'Sync Changes', accelerator: 'CmdOrCtrl+S', click: () => sync() },
+      { label: isLocal() ? 'Reload' : 'Refresh from Google', accelerator: 'CmdOrCtrl+R', click: () => refresh('manual') },
+      { label: 'Sync with Google', accelerator: 'CmdOrCtrl+S', enabled: !isLocal(), click: () => sync() },
       { type: 'separator' },
       { label: 'Tasker Settings…', click: () => openSettings() },
       { type: 'separator' },
@@ -1205,6 +1324,10 @@ function appMenu() {
       { label: 'Restore…', click: () => openRestore() } ] },
     { role: 'editMenu' },
     { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
+    { label: 'Help', submenu: [
+      { label: 'About Tasker', click: () => openAbout() },
+      { label: 'Tasker on GitHub', href: 'https://github.com/klaushofrichter/tasker', click: () => {} },
+      { label: 'Setting up Google sync', href: 'https://github.com/klaushofrichter/tasker/blob/main/docs/SETUP.md', click: () => {} } ] },
   ]).catch(() => {});
 }
 
@@ -1215,9 +1338,17 @@ async function startLocal() {
 async function grant() {
   const st = await desktop.permissions.request(['full-access', 'menu-bar']).catch(e => { S.error = e.message; return null; });
   if (!st) return render();
-  if (st['full-access'] !== 'granted') { S.error = 'Tasker needs full access to run gws. You can change this in the app menu under Permissions.'; return render(); }
+  if (st['full-access'] !== 'granted') { S.error = 'Tasker needs full access to keep its files and run gws. You can change this in the app menu under Permissions.'; return render(); }
   S.needsAccess = false; trayOk = st['menu-bar'] === 'granted';
-  await startLocal(); refresh('manual');
+  await startLocal(); launch();
+}
+/* At launch: on this Mac, read the file; with Google sync, show the last copy at once and check
+   Google in the background (the Sync button gets a dot if a sync is needed). Without a copy yet,
+   read Google in the foreground; if that fails, Tasker offers to continue on this Mac. */
+async function launch() {
+  if (isLocal()) return refresh('manual');
+  if (await loadCache()) return checkGoogle();
+  return refresh('manual');
 }
 
 async function installButton() {
@@ -1266,9 +1397,9 @@ async function sample() {
     ['Oil change', 7, 'd', ''],
     ['Find a replacement watch strap', null, 'd', ''],
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
-  window.__taskerSample = { S, E, refresh, sync, openSettings, setRecords, localStore, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchGoogle, restorePlan, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchGoogle, restorePlan, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   await loadLocal();
-  await refresh('auto');
+  await launch();
 }
 
 /* ---------- boot ---------- */
@@ -1284,7 +1415,7 @@ render();
   if (st['full-access'] === 'granted') {
     await startLocal();
     if (st['menu-bar'] === 'prompt') desktop.permissions.request(['menu-bar']).then(s => { trayOk = s['menu-bar'] === 'granted'; updateTray(); }).catch(() => {});
-    refresh(nPending() ? 'manual' : 'auto');
+    launch();
   } else { S.needsAccess = true; render(); }
 })();
 }

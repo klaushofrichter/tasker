@@ -198,6 +198,13 @@
     return {
       kind: 'local',
       async lists() { await load(); return data.lists.map(l => ({ ...l })); },
+      /* Becomes an exact copy of another backend's lists and tasks, every field kept. */
+      async replace(lists, tasks) {
+        await load(); data.lists = lists.map(l => ({ ...l }));
+        data.tasks = tasks.map(t => JSON.parse(JSON.stringify(t)));
+        for (const t of data.tasks) t.position ??= String(1e9).padStart(20, '0');
+        n = data.tasks.length; await save();
+      },
       async insertList(title) { await load(); const l = { id: nid('L'), title, updated: now() }; data.lists.push(l); await save(); return { ...l }; },
       async deleteList(id) { await load(); data.lists = data.lists.filter(l => l.id !== id); data.tasks = data.tasks.filter(t => t.listId !== id); await save(); },
       async list(listId, completed) { await load(); return data.tasks.filter(t => t.listId === listId && (completed || t.status !== 'completed')).sort((a, b) => a.position.localeCompare(b.position)).map(out); },
@@ -240,7 +247,17 @@
     return res;
   }
 
-  const api = { F, keyOf, fieldsOf, diff, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, localStore, copyAll };
+  /* Every field the Google Tasks API (v1, discovery revision 20261201) returns for a task or a list.
+     Tasker edits title, notes, due and status (completed follows status) and moves tasks between
+     lists; the rest is read-only in the API or bookkeeping, and Tasker leaves it as it is in Google. */
+  const KNOWN = {
+    task: ['kind', 'id', 'etag', 'title', 'updated', 'selfLink', 'parent', 'position', 'notes', 'status', 'due', 'completed', 'deleted', 'hidden', 'links', 'webViewLink', 'assignmentInfo'],
+    list: ['kind', 'id', 'etag', 'title', 'updated', 'selfLink'],
+  };
+  /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
+  const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && !known.includes(k)).sort();
+
+  const api = { KNOWN, unknownFields, F, keyOf, fieldsOf, diff, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, localStore, copyAll };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

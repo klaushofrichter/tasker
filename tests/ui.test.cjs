@@ -26,7 +26,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#cfApply').click(); await sleep(300);
   const g = T.S.sampleStore.find(t => t.id === id);
   check(g.status === 'completed' && g.title === 'Changed in Google', 'keep mine: my done + Google title merged');
-  check(!$('#sync').classList.contains('on'), 'nothing pending after sync');
+  check($('#discard').hidden && !$('#syncBtn .sbadge'), 'nothing pending after sync');
   // new task via form stays local
   $('#addBtn').click(); await sleep(50);
   $('#fTitle').value = 'Local only task';
@@ -49,7 +49,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#discard').click(); await sleep(50);
   check($('#asheet').classList.contains('open'), 'discard asks first');
   [...d.querySelectorAll('#askB button')].find(b => b.textContent === 'Discard').click(); await sleep(50);
-  check(!$('#sync').classList.contains('on'), 'discard clears pending');
+  check($('#discard').hidden && !$('#syncBtn .sbadge'), 'discard clears pending');
   // filter chips: due/overdue count, highlight, tooltip
   T.S.records = {};
   const y = new Date(Date.now() - 864e5), pad = n => String(n).padStart(2, '0');
@@ -149,27 +149,68 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await T.readExportBytes(zbytes.slice(0, 40), 'broken.json.gz');
   check(/could not be decompressed/.test($('#rsPrev').textContent) && $('#rsGo').disabled, 'a damaged gzip file is refused');
   $('#rsCancel').click();
-  // switching where tasks live: Google (the sample) → this Mac → Google
+  // background check: the Sync button shows when a sync is needed
   {
-    const SS = T.S, gOpen = () => SS.sampleStore.filter(t => t.status !== 'completed').length;
-    await T.refresh('auto'); await sleep(50);
-    const openBefore = gOpen(), shownBefore = SS.tasks.length, listsBefore = SS.sampleLists.length;
-    T.openSettings(); $('#sBackend').value = 'local'; $('#sform').requestSubmit(); await sleep(50);
-    check($('#asheet').classList.contains('open') && /Copy all lists and tasks from Google Tasks to this Mac/.test($('#askX').textContent), 'switching asks whether to copy');
-    [...d.querySelectorAll('#askB button')].find(b => b.textContent === 'Copy and switch').click(); await sleep(300);
+    const SS = T.S;
+    await T.refresh('manual'); await sleep(50);
+    check($('#sync').classList.contains('on') && !$('#syncBtn .sbadge') && /Up to date with Google Tasks/.test($('#syncBtn').title), 'Sync button is there and up to date');
+    SS.sampleStore.push({ id: 'g-new', title: 'Added in Google meanwhile', status: 'needsAction', listId: 'a', position: '00000' });
+    await T.checkGoogle(); await sleep(20);
+    check(!!$('#syncBtn .sbadge') && /Sync needed: Google Tasks has changes/.test($('#syncBtn').title) && !SS.tasks.some(t => t.id === 'g-new'), 'check marks Sync as needed without importing');
+    await T.refresh('manual'); await sleep(20);
+    check(!$('#syncBtn .sbadge') && SS.tasks.some(t => t.id === 'g-new'), 'refresh imports and clears the mark');
+    const t0 = SS.tasks.find(t => t.id === 'g-new');
+    T.setRecords(T.E.edit(SS.records, t0, { ...t0, title: 'Renamed here' })); await sleep(20);
+    check(!!$('#syncBtn .sbadge') && /Sync needed: 1 change made here/.test($('#syncBtn').title), 'local change marks Sync as needed');
+    await T.sync(); await sleep(100);
+    check(!$('#syncBtn .sbadge') && SS.sampleStore.some(t => t.title === 'Renamed here'), 'sync clears the mark');
+    // a field Google Tasks didn't have when Tasker was written
+    const fut = SS.sampleStore.find(t => t.status !== 'completed'); fut.futureField = { x: 1 };
+    await T.checkGoogle(); await sleep(20);
+    check(/doesn't know yet:.*futureField/.test($('#list').textContent), 'unknown Google field is reported');
+    $('#ackFields').click(); await T.checkGoogle(); await sleep(20);
+    check(!/futureField/.test($('#list').textContent) && T.SET.ackFields.includes('futureField'), 'acknowledged once, not shown again');
+    delete fut.futureField;
+    // About shows the version
+    T.openAbout();
+    check($('#absheet').classList.contains('open') && /Version dev/.test($('#abBody').textContent) && /synced with Google Tasks/.test($('#abBody').textContent), 'About shows version and mode');
+    $('#abClose').click();
+  }
+  // Google sync off and on again
+  {
+    const SS = T.S, gOpen = () => SS.sampleStore.filter(t => t.status !== 'completed').length, gAll = SS.sampleStore.length;
+    const shownBefore = SS.tasks.length, listsBefore = SS.sampleLists.length, openBefore = gOpen();
+    const pick = label => [...d.querySelectorAll('#askB button')].find(b => b.textContent === label).click();
+    // an unsynced change is synced first
+    const t1 = SS.tasks.find(t => t.listId === 'b');
+    T.setRecords(T.E.edit(SS.records, t1, { ...t1, title: t1.title + ' (edited before turning sync off)' })); await sleep(20);
+    T.openSettings(); check($('#sSync').checked, 'Google sync is on by default');
+    $('#sSync').checked = false; $('#sform').requestSubmit(); await sleep(50);
+    check(/Sync 1 change first/.test($('#askT').textContent), 'turning off asks to sync pending changes first');
+    pick('Sync and turn off'); await sleep(200);
+    check(/Turn off Google sync/.test($('#askT').textContent), 'then confirms turning off');
+    pick('Turn off sync'); await sleep(300);
     const store = T.localStore();
-    check(T.SET.backend === 'local' && T.api === store && $('#acct').textContent === 'Tasks on this Mac', 'switched to this Mac');
-    check((await store.lists()).length === listsBefore && SS.tasks.length === shownBefore, 'same lists and tasks after the switch (' + SS.tasks.length + '/' + shownBefore + ')');
-    // a new task in local mode is written straight to the local store
+    check(T.SET.backend === 'local' && T.api === store && $('#acct').textContent === 'Tasks on this Mac' && !$('#sync').classList.contains('on'), 'sync is off, no Sync button');
+    check(SS.sampleStore.some(t => t.title.endsWith('(edited before turning sync off)')), 'the pending change reached Google first');
+    const mine = (await Promise.all((await store.lists()).map(l => store.list(l.id, true)))).flat();
+    check((await store.lists()).length === listsBefore && mine.length === gAll && SS.tasks.length === shownBefore, 'this Mac has an exact copy (' + mine.length + '/' + gAll + ')');
+    // working on this Mac: saved at once, Google untouched
     const L = (await store.lists())[0];
     T.setRecords(T.E.create(SS.records, { title: 'Made on this Mac', notes: '', due: null, status: 'needsAction', listId: L.id }).records); await sleep(200);
-    check(Object.keys(SS.records).length === 0 && (await store.list(L.id, true)).some(t => t.title === 'Made on this Mac'), 'local mode saves at once, nothing left to sync');
-    check(gOpen() === openBefore, 'Google untouched while on this Mac');
-    // back to Google with copy: only the new task is added
-    T.openSettings(); $('#sBackend').value = 'google'; $('#sform').requestSubmit(); await sleep(50);
-    [...d.querySelectorAll('#askB button')].find(b => b.textContent === 'Copy and switch').click(); await sleep(300);
-    check(T.SET.backend === 'google' && gOpen() === openBefore + 1 && SS.sampleStore.some(t => t.title === 'Made on this Mac'), 'switching back copies only what is new');
-    check(/Copied 1 task/.test(SS.info || ''), 'switch reports what was copied: ' + SS.info);
+    check(Object.keys(SS.records).length === 0 && (await store.list(L.id, true)).some(t => t.title === 'Made on this Mac') && gOpen() === openBefore, 'on this Mac changes are saved at once, Google untouched');
+    // turning on while Google can't be reached: stays on this Mac
+    const keep = SS.sampleLists; SS.sampleLists = null;
+    T.openSettings(); $('#sSync').checked = true; $('#sform').requestSubmit(); await sleep(50);
+    pick('Turn on and sync'); await sleep(300);
+    check(T.SET.backend === 'local' && /could not be turned on.*continues on this Mac/.test(SS.error || ''), 'failed sign-in keeps working on this Mac: ' + SS.error);
+    SS.sampleLists = keep; SS.error = null;
+    // turning on: the new task is added to Google, nothing doubled
+    T.openSettings(); $('#sSync').checked = true; $('#sform').requestSubmit(); await sleep(50);
+    check(/Turn on Google sync/.test($('#askT').textContent) && /added to Google Tasks/.test($('#askX').textContent), 'turning on explains the sync');
+    pick('Turn on and sync'); await sleep(300);
+    check(T.SET.backend === 'google' && gOpen() === openBefore + 1 && SS.sampleStore.some(t => t.title === 'Made on this Mac'), 'turning on adds only what is new to Google');
+    check(/Added 1 task from this Mac/.test(SS.info || ''), 'reports what was added: ' + SS.info);
     check(T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:') || !SS.lists.some(l => l.title === x.slice(6)))), 'filters still point at their lists');
   }
   // in the app the Settings button is hidden; the [hidden] rule must beat .ib{display:grid}

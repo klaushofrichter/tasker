@@ -6,13 +6,30 @@
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](https://github.com/klaushofrichter/tasker/security/dependabot)
 <!-- No version numbers in this README: the release badge and the releases page carry them. -->
 
-A Mac app for **Google Tasks**, with its own window and a menu-bar list of what is due. Tasker is a
-[Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app. It
-reads and writes your tasks through the [`gws`](https://github.com/googleworkspace/cli) command-line
-tool on your Mac, so your Google sign-in never leaves your machine.
+A Mac app for your tasks, with its own window and a menu-bar list of what is due. Tasker is a
+[Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app.
 
-Edits are **local first**: nothing is written to Google until you press **Sync**, and Tasker checks
-what changed in Google before it writes anything.
+## Google Tasks sync is optional
+
+Tasker works with or without a Google account. Choose in **Settings → Sync with Google Tasks**:
+
+| | **Google sync on** (default) | **Google sync off** |
+| --- | --- | --- |
+| Where your tasks live | In Google Tasks, with a copy on this Mac | Only on this Mac, in `~/.config/tasker/tasks.json` |
+| Also available in | Gmail, Google Calendar, the Google Tasks apps on your phone, and anything else that uses Google Tasks | Tasker only |
+| Needs | The [`gws`](https://github.com/googleworkspace/cli) command-line tool, signed in through your own Google Cloud project ([setup](docs/SETUP.md)) | Nothing |
+| Editing | Local first: changes stay on your Mac until you press **Sync**, and Tasker checks what changed in Google before it writes anything | Changes are saved straight away |
+
+**With sync on**, Tasker opens immediately with the copy on your Mac and checks Google in the
+background. When a sync is needed, because you changed something or Google Tasks changed, the
+**Sync** button gets a dot and its tooltip says why. Your Google sign-in stays with `gws` on your
+Mac.
+
+**Turning sync on** signs in through `gws` and syncs before you continue. Tasks on this Mac are
+added to Google Tasks; tasks already there are not added twice. If Tasker can't reach Google, or
+you cancel, it keeps working on this Mac. **Turning sync off** first syncs any changes you haven't
+synced yet, then keeps an exact copy of your Google tasks on this Mac. Google Tasks keeps its
+copy, and nothing is deleted on either side.
 
 ![Tasker's main window](docs/images/main.png)
 
@@ -34,13 +51,16 @@ A tour with more screenshots: **[docs/GUIDE.md](docs/GUIDE.md)**.
 - **Rich descriptions:** bold, italic, underline, bullets and links. Google Tasks stores plain text,
   so formatting is saved as light Markdown (`**bold**`, `*italic*`, `<u>underline</u>`,
   `[text](https://…)`), which Tasker shows formatted.
-- **Local-first editing:** new tasks, edits, list moves and ticking tasks done all stay on your Mac
-  (orange dot) until you sync. Revert one change or discard them all.
+- **Local-first editing** (with Google sync): new tasks, edits, list moves and ticking tasks done
+  all stay on your Mac (orange dot) until you sync. Revert one change or discard them all.
 - **Conflict resolution:** when a task changed both in Google and in Tasker, a dialog shows the two
   versions side by side and you choose per task: keep yours or use Google's. Keeping yours only
   overrides the fields you changed; Google's other changes are kept.
-- **Settings** (File → Tasker Settings…): appearance (System, Light or Dark), what the menu bar shows, the days shown in Load, automatic refresh, a confirmation when quitting with
-  unsynced changes, and hiding the development lists.
+- **Settings** (File → Tasker Settings…): Google sync on or off, appearance (System, Light or
+  Dark), what the menu bar shows, the days shown in Load, how often to check Google Tasks for
+  changes, a confirmation when quitting with unsynced changes, and hiding the development lists.
+  The footer shows the version, as does **About Tasker** (File or Help menu).
+- **Export and restore** of everything: tasks, lists, filters and settings (see below).
 
 ## Screenshots
 
@@ -61,49 +81,47 @@ A tour with more screenshots: **[docs/GUIDE.md](docs/GUIDE.md)**.
 
 The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots show a made-up account.
 
-## Where tasks are stored
-
-Tasker has two backends, chosen in **Settings → Tasks are stored in**:
-
-- **Google Tasks** (the default), through `gws`, with local-first editing and Sync as described
-  below.
-- **This Mac only**, in `~/.config/tasker/tasks.json`. No Google account or `gws` is needed, and
-  changes are saved straight away.
-
-When you switch, Tasker offers to copy every list and task, completed ones included, into the
-other backend. Lists are matched by name, and tasks that are already there are skipped, so you
-can switch back and forth without duplicates. Nothing is deleted from the backend you leave.
-Unsynced changes must be synced or discarded before switching. Subtasks arrive as ordinary tasks.
-
-## How syncing works
+## How syncing with Google works
 
 | Action | What it does |
 | --- | --- |
 | Save, tick done, + New task | Stored on your Mac in `~/.config/tasker/state.json`. Google is not touched. |
+| Background check | At launch, and then as often as set in Settings (and when the window comes back after a minute or more), Tasker reads Google Tasks and compares it with its copy. It only marks the **Sync** button; it changes nothing. |
 | **Refresh** (⌘R) | Imports Google's data. New tasks appear. If a task you changed locally also changed in Google, the conflict dialog opens. Never writes to Google. |
 | **Sync** (⌘S) | Refreshes first. If there are conflicts, you resolve them; then your changes are written to Google. |
-| Automatic refresh | Like Refresh, but shows a banner instead of opening the dialog. |
 
 A change that fails to sync stays queued for the next sync. A task deleted in Google while you
-edited it can be re-created by keeping your version.
+edited it can be re-created by keeping your version. At the very first start, before Tasker has a
+copy, it reads Google Tasks right away; if that fails, it offers **Continue on this Mac**.
+
+### What Tasker does with Google's data
+
+Tasker edits a task's **title, notes, due date and done status**, and moves tasks between lists.
+Google Tasks has more fields: subtasks (`parent`), order (`position`), links and assignments from
+Gmail, Chat or Docs (`links`, `assignmentInfo`, `webViewLink`), and `hidden`/`deleted` flags. These
+are read-only in the API or bookkeeping, and Tasker leaves them as they are in Google. Exports and
+the copy made when you turn sync off keep every field. If Google Tasks ever sends a field Tasker
+doesn't know, a warning names it.
 
 ## Requirements
 
 - macOS with the [Claude desktop app](https://claude.ai/download), signed in.
-- The `gws` command-line tool, signed in to the Google account that holds your tasks through a
-  Google Cloud project of your own. **[docs/SETUP.md](docs/SETUP.md)** walks through it.
+- For Google sync only: the `gws` command-line tool, signed in to the Google account that holds
+  your tasks through a Google Cloud project of your own. **[docs/SETUP.md](docs/SETUP.md)** walks
+  through it.
 
 ## Install
 
-1. Do the setup in [docs/SETUP.md](docs/SETUP.md).
+1. For Google sync, do the setup in [docs/SETUP.md](docs/SETUP.md). Without it, turn Google sync
+   off in Settings (or choose **Continue on this Mac** at the first start).
 2. Download the latest release zip from the [releases page](https://github.com/klaushofrichter/tasker/releases)
    (or clone this repo).
 3. Publish `app/index.html` and `app/engine.js` as an artifact of your own, with the `desktop`
    capability. The simplest way is to ask Claude Code in the unzipped folder: *"Publish app/index.html
    and app/engine.js as an artifact titled Tasker and declare the desktop capability."*
 4. Open the artifact in the Claude desktop app and choose **Install as app**.
-5. Launch Tasker, click **Allow access**, and approve the two requests: full access (to run `gws`)
-   and the menu-bar item.
+5. Launch Tasker, click **Allow access**, and approve the two requests: full access (for Tasker's
+   files and to run `gws`) and the menu-bar item.
 
 Opened in a browser instead of the app, Tasker shows a made-up sample account only.
 
@@ -112,36 +130,41 @@ Opened in a browser instead of the app, Tasker shows a made-up sample account on
 | Path | Contents |
 | --- | --- |
 | `~/.config/tasker/state.json` | Unsynced local changes |
+| `~/.config/tasker/google-cache.json` | With Google sync: the last copy read from Google, so Tasker opens at once |
 | `~/.config/tasker/filters.json` | Your filters |
 | `~/.config/tasker/settings.json` | Settings |
-| `~/.config/tasker/tasks.json` | Lists and tasks when they are stored on this Mac |
+| `~/.config/tasker/tasks.json` | Lists and tasks with Google sync off |
 | `~/.config/tasker/backups/` | Automatic full backup made before each restore |
 | `~/.config/gws-tasker/` | The `gws` profile Tasker uses (sign-in and OAuth client), separate from your default `gws` login |
 
 ### Export and restore
 
 **File → Export…** saves a complete backup as `Tasker yyyy-mm-dd-hh-mm.json` in Downloads: all your
-Google Tasks lists and tasks (completed ones included), plus Tasker's filters, settings and unsynced
-changes. If Google can't be reached, the export holds the local data only, and Tasker says so.
+lists and tasks with every field (completed ones included), plus Tasker's filters, settings and
+unsynced changes. With Google sync on, the tasks come from Google Tasks; if Google can't be
+reached, the export holds Tasker's local data only, and Tasker says so.
 
 **File → Restore…** reads an export, either as saved or compressed with gzip (for example
 `Tasker 2026-12-04-09-30.json.gz`), shows what it contains, and offers two parts, each optional:
 
 - **Filters, settings and unsynced changes** replace the ones on this Mac.
-- **Tasks missing from Google** come back as new tasks: open tasks from the export that Google no
-  longer has. Any lists they need are created in Google right away. The tasks themselves stay on
-  your Mac until you press **Sync**, like any other change.
+- **Missing tasks** come back: open tasks from the export that Tasker no longer has. Any lists
+  they need are created right away. With Google sync on, the tasks stay on your Mac until you press
+  **Sync**, like any other change; with sync off they are saved at once.
 
-A restore only ever adds tasks. It never changes or deletes tasks that exist in Google, and
-restoring the same file twice adds nothing the second time. Before restoring, Tasker saves a backup
-of the current state to `~/.config/tasker/backups/`. Subtasks come back as ordinary tasks, and
-completed tasks are kept in the file for reference but not restored.
+A restore only ever adds tasks. It never changes or deletes existing tasks, and restoring the
+same file twice adds nothing the second time. Before restoring, Tasker saves a backup of the
+current state to `~/.config/tasker/backups/`. Subtasks come back as ordinary tasks, and completed
+tasks are kept in the file for reference but not restored.
 
 ## Limitations
 
 - Google Tasks keeps a date but no time for due dates, so Tasker has no time field.
-- Completed tasks disappear from Tasker after the next sync or refresh, as in Google Tasks.
-- Subtasks are shown as ordinary tasks.
+- Completed tasks disappear from Tasker's lists after the next sync or refresh, as in Google Tasks.
+- Subtasks are shown as ordinary tasks. Turning sync on adds tasks from this Mac to Google as
+  ordinary tasks.
+- Lists can't be created, renamed or deleted in Tasker yet; with sync off you start with "My Tasks"
+  or the lists copied from Google.
 - The Claude desktop app gives pages no hook for Quit. Tasker holds the window and asks in its own
   dialog; after **Quit anyway**, press ⌘Q again. Unsynced changes are saved on disk either way.
 - Each new published version asks again for its permissions.

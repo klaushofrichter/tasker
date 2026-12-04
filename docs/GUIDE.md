@@ -17,8 +17,8 @@ sample tasks; they come from the browser preview and are regenerated with `npm r
 - **Task details** open on the right. Drag the divider to resize; double-click it to go back to
   50:50. The **Due** shortcuts move the due date to today, tomorrow, in 3 days, in a week or in a
   month (counted from today).
-- The toolbar: filter editor, **Discard** and **Sync** (shown when there are unsynced changes),
-  **Load**, **Refresh** and **New task**. When the window fills the screen, a gear for Settings
+- The toolbar: filter editor, **Discard** (when there are unsynced changes), **Sync** (with Google
+  sync on; a dot means a sync is needed), **Load**, **Refresh** and **New task**. When the window fills the screen, a gear for Settings
   appears as well.
 
 Tasker follows the system appearance unless you pick Light or Dark in Settings:
@@ -72,13 +72,22 @@ queued.
 **File → Tasker Settings…** holds appearance, what the menu bar shows, the days shown in Load,
 automatic refresh, the quit confirmation and hiding the development lists.
 
-## Google Tasks or this Mac
+## Google sync on or off
 
-**Settings → Tasks are stored in** switches between Google Tasks and a file on this Mac
-(`~/.config/tasker/tasks.json`). On this Mac, changes are saved immediately and there is nothing
-to sync. When switching, choose **Copy and switch** to bring every list and task along (repeat
-switches copy only what's new), or **Switch without copying** to start from what is already
-there. The title bar shows the signed-in Google account, or "Tasks on this Mac".
+**Settings → Sync with Google Tasks** is on by default. With it on, your tasks are also in Google
+Tasks, so Gmail, Google Calendar and the Google Tasks apps show them too. Tasker opens straight
+away with its copy and checks Google in the background; a dot on **Sync** means a sync is needed,
+and its tooltip says why. With it off, tasks live only on this Mac
+(`~/.config/tasker/tasks.json`), changes are saved immediately, and no Google sign-in is needed.
+
+- **Turning sync on** signs in and syncs before you continue. Tasks from this Mac are added to
+  Google Tasks without doubling any that are already there. If Google can't be reached, Tasker
+  stays on this Mac.
+- **Turning sync off** syncs your pending changes first, then keeps an exact copy of your Google
+  tasks on this Mac.
+
+The title bar shows the Google account, or "Tasks on this Mac". **About Tasker** (File or Help
+menu) and the Settings footer show the version.
 
 ## Export and restore
 
