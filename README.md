@@ -202,3 +202,7 @@ Tests, the safety rules for the live test lists, publishing and releases:
 ## License
 
 [MIT](LICENSE)
+
+## Acknowledgements
+
+The development of Tasker is hosted by [Skylar Technology](https://skylar.technology).
