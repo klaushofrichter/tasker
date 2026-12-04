@@ -24,6 +24,7 @@
     status: t.status === 'completed' ? 'completed' : 'needsAction',
   });
   const pickF = o => { const r = {}; for (const f of F) if (f in o) r[f] = o[f]; return r; };
+  const byPosition = (a, b) => String(a.position ?? '').localeCompare(String(b.position ?? ''));
   const diff = (a, b) => { const out = {}; for (const f of F) if (f in b && (a[f] ?? null) !== (b[f] ?? null)) out[f] = b[f]; return out; };
   const tmpId = () => 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -70,12 +71,12 @@
       const key = keyOf(r.listId, r.id), rec = records[key], base = fieldsOf(r);
       seen.add(key);
       const cur = rec ? { ...rec.base, ...pickF(rec.changes) } : base;
-      out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, srcListId: r.listId, ...cur, base, position: r.position, parent: r.parent, webViewLink: r.webViewLink, pending: !!rec, isNew: false });
+      out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, ...cur, base, position: r.position, webViewLink: r.webViewLink, pending: !!rec, isNew: false });
     }
     for (const rec of Object.values(records)) {
       if (seen.has(rec.key) || rec.kind === 'list') continue;
       const cur = { ...(rec.base || fieldsOf({})), ...pickF(rec.changes) };
-      out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, srcListId: rec.listId, ...cur, base: rec.base, pending: true, isNew: rec.kind === 'create' });
+      out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, ...cur, base: rec.base, pending: true, isNew: rec.kind === 'create' });
     }
     return out;
   }
@@ -203,7 +204,7 @@
     /* A position above every task in the list (new tasks go on top, as in Google). Positions from
        Google may start at 0; then the list is renumbered first, keeping its order. */
     const top = listId => {
-      const mine = data.tasks.filter(t => t.listId === listId).sort((a, b) => String(a.position).localeCompare(String(b.position)));
+      const mine = data.tasks.filter(t => t.listId === listId).sort(byPosition);
       let min = Math.min(1e9, ...mine.map(t => +t.position || 0));
       if (min < 1) { mine.forEach((t, i) => { t.position = pos(1e9 + i * 1024); }); min = 1e9; }
       return pos(min - 1);
@@ -215,12 +216,12 @@
       async replace(lists, tasks) {
         await load(); data.lists = lists.map(l => ({ ...l }));
         data.tasks = tasks.map(t => JSON.parse(JSON.stringify(t)));
-        for (const t of data.tasks) t.position ??= String(1e9).padStart(20, '0');
+        for (const t of data.tasks) t.position ??= pos(1e9);
         n = data.tasks.length; await save();
       },
       async insertList(title) { await load(); const l = { id: nid('L'), title, updated: now() }; data.lists.push(l); await save(); return { ...l }; },
       async deleteList(id) { await load(); data.lists = data.lists.filter(l => l.id !== id); data.tasks = data.tasks.filter(t => t.listId !== id); await save(); },
-      async list(listId, completed) { await load(); return data.tasks.filter(t => t.listId === listId && (completed || t.status !== 'completed')).sort((a, b) => a.position.localeCompare(b.position)).map(out); },
+      async list(listId, completed) { await load(); return data.tasks.filter(t => t.listId === listId && (completed || t.status !== 'completed')).sort(byPosition).map(out); },
       async get(listId, id) { await load(); const t = find(listId, id); return t ? out(t) : null; },
       async insert(listId, body) {
         await load(); if (!data.lists.some(l => l.id === listId)) throw missing();
@@ -248,19 +249,26 @@
     const sig = t => (t.title || '') + '\u0000' + (t.due || '').slice(0, 10) + '\u0000' + (t.status === 'completed' ? 'c' : 'o');
     const targets = await to.lists();
     const res = { lists: 0, tasks: 0, skipped: 0 };
+    /* Lists are matched (and made) one at a time; then each target list is filled in parallel with
+       the others, its own inserts in order. */
+    const groups = new Map();   // target list id -> source lists
     for (const l of (await from.lists()).filter(opts.only || (() => true))) {
       let d = targets.find(x => x.title === l.title);
       if (!d) { d = await to.insertList(l.title); targets.push(d); res.lists++; }
-      const have = new Map();
-      for (const t of await to.list(d.id, true)) have.set(sig(t), (have.get(sig(t)) || 0) + 1);
-      const src = (await from.list(l.id, true)).sort((a, b) => String(a.position || '').localeCompare(String(b.position || '')));
-      for (const t of src.reverse()) {
-        const k = sig(t);
-        if (have.get(k) > 0) { have.set(k, have.get(k) - 1); res.skipped++; continue; }
-        await to.insert(d.id, bodyOf(fieldsOf(t), true));
-        res.tasks++;
-      }
+      groups.set(d.id, [...(groups.get(d.id) || []), l]);
     }
+    await Promise.all([...groups].map(async ([id, sources]) => {
+      const have = new Map();
+      for (const t of await to.list(id, true)) have.set(sig(t), (have.get(sig(t)) || 0) + 1);
+      for (const l of sources) {
+        for (const t of (await from.list(l.id, true)).sort(byPosition).reverse()) {
+          const k = sig(t);
+          if (have.get(k) > 0) { have.set(k, have.get(k) - 1); res.skipped++; continue; }
+          await to.insert(id, bodyOf(fieldsOf(t), true));
+          res.tasks++;
+        }
+      }
+    }));
     return res;
   }
 
@@ -274,7 +282,7 @@
   /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
   const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && !known.includes(k)).sort();
 
-  const api = { KNOWN, unknownFields, F, keyOf, fieldsOf, diff, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, localStore, copyAll };
+  const api = { KNOWN, unknownFields, F, keyOf, fieldsOf, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, localStore, copyAll };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

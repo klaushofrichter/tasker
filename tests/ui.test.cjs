@@ -6,7 +6,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const dom = await JSDOM.fromFile(path + 'index.html', { runScripts: 'dangerously', resources: 'usable', url: 'file://' + path + 'index.html', pretendToBeVisual: true,
     beforeParse(w) { w.CSS = { escape: s => s.replace(/["\\]/g, '\\$&') }; w.structuredClone = structuredClone; for (const k of ['ReadableStream', 'DecompressionStream', 'TextDecoder']) w[k] ||= globalThis[k]; w.addEventListener('error', e => errors.push(e.message)); } });
   const w = dom.window, d = w.document, $ = s => d.querySelector(s);
-  await sleep(1500);
+  for (let i = 0; i < 100 && !(w.__taskerSample?.S.lastLoad > 0); i++) await sleep(50);   // booted and loaded
   const T = w.__taskerSample; if (!T) throw new Error('sample not booted; errors: ' + errors.join('; '));
   const check = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
   check(d.querySelectorAll('.row').length > 0, 'rows render (' + d.querySelectorAll('.row').length + ')');
@@ -122,7 +122,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // complete export: Google lists and tasks, completed ones included
   const SS = T.S, openCount = () => SS.sampleStore.filter(t => t.status !== 'completed').length;
   SS.sampleStore.push({ id: 'done1', title: 'Old finished task', status: 'completed', listId: 'a' });
-  const gd = await T.fetchGoogle();
+  const gd = await T.fetchAll();
   check(gd.lists.length === 4 && gd.tasks.length === SS.sampleStore.length && gd.tasks.some(t => t.status === 'completed'), 'export includes every list and task, completed too');
   const full = JSON.stringify(T.exportData(gd));
   check(!T.readExport(full).error && !!T.readExport(JSON.stringify({ ...JSON.parse(full), google: { lists: [], tasks: [{}] } })).error, 'Google data in an export is validated');
@@ -137,6 +137,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#rsLocal').click(); $('#rsGo').click(); await sleep(150);
   const created = Object.values(SS.records).filter(r => r.kind === 'create');
   check(Object.keys(SS.records).length === before + errands + 1 && SS.sampleLists.some(l => l.title === 'Errands') && created.some(r => r.changes.title === gone.title && r.listId === 'a'), 'missing tasks come back as new tasks, the list is recreated');
+  { const c = created.find(r => r.changes.title === gone.title); check(c.changes.due === gone.due.slice(0, 10) && /^\d{4}-\d\d-\d\dT00:00:00\.000Z$/.test(T.E.bodyOf(c.changes, true).due), 'restored task keeps its due date: ' + c.changes.due); }
   await T.previewRestore(full, 'Tasker full.json');
   check(!$('#rsTasks') || $('#rsTasks').disabled, 'restoring again adds nothing while they wait for Sync');
   await T.sync(); await sleep(150);

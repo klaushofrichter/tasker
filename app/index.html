@@ -129,8 +129,8 @@ main.nodetail #detail{display:none}
 .btn:disabled{opacity:.5;cursor:default}
 .x{float:right}
 /* sheet */
-#sheet,#fsheet,#csheet,#ssheet,#asheet,#lsheet,#rsheet,#absheet{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
-#sheet.open,#fsheet.open,#csheet.open,#ssheet.open,#asheet.open,#lsheet.open,#rsheet.open,#absheet.open{display:flex}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
+.modal.open{display:flex}
 #asheet{z-index:11}#csheet{z-index:10}
 .rlist{display:flex;flex-direction:column;gap:4px;margin:0 0 12px}
 .rlist button{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;text-align:left;cursor:pointer;font:inherit;font-size:14px;color:var(--ink)}
@@ -211,7 +211,7 @@ main.nodetail #detail{display:none}
   <div id="split" role="separator" aria-orientation="vertical" aria-label="Resize the task list and details" tabindex="0" title="Drag to resize"></div>
   <aside id="detail"></aside>
 </main>
-<div id="fsheet" role="dialog" aria-modal="true" aria-labelledby="feTitle">
+<div id="fsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="feTitle">
   <form class="sh" id="fform" style="width:min(680px,100%)">
     <h4 id="feTitle">Filters</h4>
     <div class="fe">
@@ -233,7 +233,7 @@ main.nodetail #detail{display:none}
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="feCancel">Cancel</button><button class="btn pri">Save filters</button></span></div>
   </form>
 </div>
-<div id="csheet" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+<div id="csheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
   <div class="sh" style="width:min(720px,100%)">
     <h4 id="cfTitle">Resolve changes</h4>
     <p id="cfIntro" class="cfn" style="font-size:14px"></p>
@@ -243,7 +243,7 @@ main.nodetail #detail{display:none}
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="cfLater">Decide later</button><button type="button" class="btn pri" id="cfApply">Apply</button></span></div>
   </div>
 </div>
-<div id="ssheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+<div id="ssheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="sTitle">
   <form class="sh" id="sform">
     <h4 id="sTitle">Tasker Settings</h4>
     <label class="chk"><input type="checkbox" id="sSync"><span>Sync with Google Tasks<small>Your tasks are also in Google Tasks, so you can see and change them in Gmail, Calendar, the Google Tasks apps and anything else that uses Google Tasks. Off: tasks are kept only on this Mac (~/.config/tasker/tasks.json) and no Google sign-in is needed.</small></span></label>
@@ -257,7 +257,7 @@ main.nodetail #detail{display:none}
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="sCancel">Cancel</button><button class="btn pri">Save</button></span></div>
   </form>
 </div>
-<div id="lsheet" role="dialog" aria-modal="true" aria-labelledby="ldTitle">
+<div id="lsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="ldTitle">
   <div class="sh" style="width:min(760px,100%)">
     <div class="lhead"><h4 id="ldTitle">Load</h4>
       <span style="display:flex;gap:8px;align-items:center"><select class="in" id="ldScope" aria-label="Which tasks"></select><button type="button" class="btn" id="ldClose">Close</button></span></div>
@@ -267,7 +267,7 @@ main.nodetail #detail{display:none}
     <div class="lday" id="ldDay" aria-live="polite"></div>
   </div>
 </div>
-<div id="rsheet" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
+<div id="rsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
   <div class="sh" style="width:min(560px,100%)">
     <h4 id="rsTitle">Restore from an export</h4>
     <p class="lsum">Restores Tasker's local data and puts back tasks that are missing. Existing tasks are never changed or deleted.</p>
@@ -280,20 +280,20 @@ main.nodetail #detail{display:none}
   </div>
 </div>
 <div id="busy" role="alertdialog" aria-modal="true" aria-live="polite"><div id="busyT">Working…</div></div>
-<div id="absheet" role="dialog" aria-modal="true" aria-labelledby="abTitle">
+<div id="absheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="abTitle">
   <div class="sh" style="width:min(440px,100%)">
     <h4 id="abTitle">About Tasker</h4>
     <div id="abBody"></div>
     <div class="foot"><small></small><button type="button" class="btn pri" id="abClose">OK</button></div>
   </div>
 </div>
-<div id="asheet" role="alertdialog" aria-modal="true" aria-labelledby="askT">
+<div id="asheet" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="askT">
   <div class="sh" style="width:min(440px,100%)">
     <h4 id="askT"></h4><p id="askX" style="margin:0;font-size:14px;color:var(--mute)"></p>
     <div class="foot" style="justify-content:flex-end"><span id="askB" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"></span></div>
   </div>
 </div>
-<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+<div id="sheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="shTitle">
   <form class="sh" id="form">
     <h4 id="shTitle">New task</h4>
     <label class="fld"><span>Title</span><input class="in" id="fTitle" required autocomplete="off" placeholder="What needs doing?"></label>
@@ -332,7 +332,10 @@ const isTestName = n => /^Tasker Testing\b/.test(n);   // "Tasker Testing", "Tas
 const lname = l => (l?.title || '').trim();
 
 /* ---------- state ---------- */
-const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter: 'default', sel: null, loading: false, syncing: false, error: null, info: null, sample: false, lastLoad: 0, editing: null, account: '' };
+const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter: 'default', sel: null, loading: false, syncing: false, error: null, info: null, sample: false, lastLoad: 0, editing: null, account: '',
+  needsAccess: false, appLook: false,
+  gen: 0, googleAhead: false, checkedAt: 0, checkError: null,   // background check (gen counts finished reads)
+  offerLocal: false, newFields: null, failedRecords: null };
 const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google' };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
@@ -369,11 +372,14 @@ async function loadLocal() {
 }
 
 /* ---------- lists and filters ---------- */
-const isTesting = id => isTestName(lname(S.lists.find(l => l.id === id)));
 const shownLists = () => S.lists.filter(l => !(SET.hideTesting && isTestName(lname(l))));
-const listName = id => lname(S.lists.find(l => l.id === id)) || '';
+const listName = id => lname(S.lists.find(l => l.id === id));
+const isTesting = id => isTestName(listName(id));
 const matchF = (f, t) => !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t));
 const curF = () => FILTERS.find(f => f.id === S.filter) || FILTERS[0];
+const ALL = { lists: [], dates: 'any' };   // every list (still minus hidden test lists)
+const openDated = f => S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && matchF(f || ALL, t));
+const dueNow = () => openDated().filter(t => dueOf(t) <= todayKey()).length;
 function resolveFilters() {
   let changed = false;
   for (const f of FILTERS) f.lists = f.lists.map(x => { if (!x.startsWith('title:')) return x; const l = S.lists.find(l => lname(l) === x.slice(6)); if (l) { changed = true; return l.id; } return x; });
@@ -459,7 +465,7 @@ async function initGws() {
 async function fetchFrom(b, completed) {
   const lists = await b.lists();
   const tasks = (await Promise.all(lists.map(async l => (await b.list(l.id, completed)).map(t => ({ ...t, listId: l.id }))))).flat();
-  if (b !== localStore()) {
+  if (b.kind !== 'local') {
     const fresh = [...E.unknownFields(lists, E.KNOWN.list), ...E.unknownFields(tasks, E.KNOWN.task)].filter(f => !(SET.ackFields || []).includes(f));
     if (fresh.join() !== (S.newFields || []).join()) { S.newFields = fresh; render(); }
   }
@@ -483,14 +489,15 @@ async function loadCache() {
 const stateSig = (lists, tasks) => JSON.stringify([lists.map(l => [l.id, l.title]).sort(), tasks.map(t => [t.listId, t.id, t.updated || '', t.title, t.notes || '', t.due || '', t.status]).sort()]);
 async function checkGoogle() {
   if (isLocal() || S.loading || S.syncing || S.needsAccess) return;
-  const gen = S.gen;
+  const gen = S.gen, was = { ahead: S.googleAhead, error: S.checkError };
   try {
     const r = await fetchFrom(googleApi(), false);
     if (gen !== S.gen || S.loading || S.syncing) return;      // a refresh or sync ran meanwhile: its data is newer
     S.googleAhead = stateSig(r.lists, r.tasks) !== stateSig(S.lists, S.remote);
     S.checkError = null;
   } catch (e) { S.checkError = e.message; }
-  S.checkedAt = Date.now(); render();
+  S.checkedAt = Date.now();
+  if (S.googleAhead !== was.ahead || S.checkError !== was.error) render(); else $('#syncBtn').title = syncTip(nPending());
 }
 function syncTip(np) {
   if (S.syncing) return 'Syncing with Google Tasks…';
@@ -501,7 +508,7 @@ function syncTip(np) {
 }
 
 /* Refresh = import Google data, then compare with local changes.
-   mode: 'auto' (timer/focus: conflicts only flagged), 'manual' (opens the dialog), 'sync' (dialog, then push). */
+   mode: 'auto' (after a push, the menu-bar Refresh: conflicts only flagged), 'manual' (opens the dialog), 'sync' (dialog, then push). */
 async function refresh(mode = 'manual') {
   if (S.loading || S.needsAccess) return false;
   S.loading = true; S.error = null; spin(true);
@@ -515,7 +522,7 @@ async function refresh(mode = 'manual') {
     if (Object.keys(recs).length !== Object.keys(S.records).length) { S.records = recs; saveState(); }
     S.remote = remote; S.conflicts = d.conflicts.filter(c => S.records[c.key] === c.rec);
     resolveFilters(); recompute();
-    S.gen = (S.gen || 0) + 1; S.lastLoad = Date.now(); S.googleAhead = false; S.offerLocal = false; S.checkedAt = Date.now(); S.checkError = null;
+    S.gen++; S.lastLoad = Date.now(); S.googleAhead = false; S.offerLocal = false; S.checkedAt = Date.now(); S.checkError = null;
     saveCache();
   } catch (e) { S.error = e.message; ok = false; if (!isLocal() && !S.lastLoad) S.offerLocal = true; }
   S.loading = false; spin(false); render(); updateTray();
@@ -542,8 +549,8 @@ async function push() {
   S.failedRecords = fails.length ? S.records : null;   // not retried automatically until something changes
   S.syncing = false;
   await refresh('auto');                                // before the message: refresh clears old errors
-  if (fails.length) S.error = `${fails.length} change${fails.length === 1 ? '' : 's'} could not be ${isLocal() ? 'saved' : 'synced'} and ${fails.length === 1 ? 'is' : 'are'} kept for the next ${isLocal() ? 'try' : 'sync'}. ${fails[0].error}`;
-  else if (!isLocal()) S.info = `Synced ${r.results.length} change${r.results.length === 1 ? '' : 's'} to Google.`;
+  if (fails.length) S.error = `${plural(fails.length, 'change')} could not be ${isLocal() ? 'saved' : 'synced'} and ${fails.length === 1 ? 'is' : 'are'} kept for the next ${isLocal() ? 'try' : 'sync'}. ${fails[0].error}`;
+  else if (!isLocal()) S.info = `Synced ${plural(r.results.length, 'change')} to Google.`;
   render();
 }
 
@@ -601,11 +608,14 @@ function mdToHtml(md) {
   return out.join('');
 }
 /* One-line text for previews: the text mdToHtml renders, its lines and bullets joined with ' · '. */
-const plainTpl = document.createElement('template');
+const plainTpl = document.createElement('template'), plainCache = new Map();
 function plain(md) {
+  if (plainCache.has(md)) return plainCache.get(md);
+  if (plainCache.size > 5000) plainCache.clear();
   plainTpl.innerHTML = mdToHtml(md);
   plainTpl.content.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
-  return [...plainTpl.content.querySelectorAll('p, li')].flatMap(e => e.textContent.split('\n')).map(t => t.trim()).filter(Boolean).join(' · ');
+  const text = [...plainTpl.content.querySelectorAll('p, li')].flatMap(e => e.textContent.split('\n')).map(t => t.trim()).filter(Boolean).join(' · ');
+  plainCache.set(md, text); return text;
 }
 
 /* ---------- rendering ---------- */
@@ -647,7 +657,7 @@ function render() {
   const need = !isLocal() && (np > 0 || S.googleAhead);
   $('#sync').classList.toggle('on', !isLocal() || np > 0 || S.syncing);
   $('#discard').hidden = !np;
-  $('#syncBtn').innerHTML = esc(S.syncing ? 'Syncing…' : np ? `Sync ${np} change${np === 1 ? '' : 's'}` : 'Sync') + (need && !S.syncing ? '<span class="sbadge" aria-hidden="true"></span>' : '');
+  $('#syncBtn').innerHTML = esc(S.syncing ? 'Syncing…' : np ? `Sync ${plural(np, 'change')}` : 'Sync') + (need && !S.syncing ? '<span class="sbadge" aria-hidden="true"></span>' : '');
   $('#syncBtn').classList.toggle('pri', need);
   $('#syncBtn').title = syncTip(np);
   $('#syncBtn').setAttribute('aria-label', need ? 'Sync needed' : 'Sync');
@@ -659,24 +669,24 @@ function render() {
   else if (S.info) html += `<div class="note ok"><span>${esc(S.info)}</span><button class="btn" id="okInfo">OK</button></div>`;
   if (S.newFields?.length) html += `<div class="note warn"><span><b>Google Tasks sent data Tasker doesn't know yet:</b> ${esc(S.newFields.join(', '))}. Tasker leaves it as it is in Google, and exports keep it, but Tasker doesn't show or edit it. Updating Tasker may add support.</span><button class="btn" id="ackFields">OK</button></div>`;
   if (S.offerLocal && !isLocal()) html += `<div class="note"><span><b>Can't reach Google Tasks.</b> You can keep working with tasks on this Mac only and turn Google sync on later in Settings.</span><button class="btn" id="goLocal">Continue on this Mac</button></div>`;
-  if (S.conflicts.length) html += `<div class="note warn"><span><b>${S.conflicts.length} task${S.conflicts.length === 1 ? '' : 's'} changed in Google</b> while you had unsynced changes.</span><button class="btn pri" id="review">Review</button></div>`;
+  if (S.conflicts.length) html += `<div class="note warn"><span><b>${plural(S.conflicts.length, 'task')} changed in Google</b> while you had unsynced changes.</span><button class="btn pri" id="review">Review</button></div>`;
   if (S.needsAccess) html += `<div class="note"><span><b>Allow access.</b> Tasker keeps your tasks and settings in files on this Mac and, with Google sync on, talks to Google Tasks through the gws command. Both need full access.</span><button class="btn pri" id="grant">Allow access</button></div>`;
   if (!items.length && !S.loading && !S.needsAccess) html += `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
   if (F.group === 'flat') {
-    if (items.length) html += `<div class="day"><h2>${esc(F.name)}</h2><span>${items.length} task${items.length === 1 ? '' : 's'}</span></div>` + items.map(t => rowHtml(t, ck)).join('');
+    if (items.length) html += `<div class="day"><h2>${esc(F.name)}</h2><span>${plural(items.length, 'task')}</span></div>` + items.map(t => rowHtml(t, ck)).join('');
   } else {
     const groups = new Map();
     for (const t of items) { const k = dueOf(t) || 'none'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
     for (const [k, ts] of groups) {
       const cls = k === tk ? ' today' : (k !== 'none' && k < tk ? ' past' : '');
-      const sub = k === 'none' ? `${ts.length} task${ts.length === 1 ? '' : 's'}` : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · overdue' : '');
+      const sub = k === 'none' ? plural(ts.length, 'task') : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · overdue' : '');
       html += `<div class="day${cls}"><h2>${esc(k === 'none' ? 'No date' : dayName(k))}</h2><span>${esc(sub)}</span></div>` + ts.map(t => rowHtml(t, ck)).join('');
     }
   }
   $('#list').innerHTML = html;
   renderDetail();
   installButton();
-  desktop?.app?.dock.setBadge(String(S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && dueOf(t) <= tk).length || '')).catch(() => {});
+  desktop?.app?.dock.setBadge(String(dueNow() || '')).catch(() => {});
 }
 
 /* Counts for a filter: open tasks it shows, and of those due today or overdue. */
@@ -714,7 +724,7 @@ function openLoad() {
 }
 function loadData() {
   const tk = todayKey(), n = clampDays(SET.loadDays), f = FILTERS.find(x => x.id === LD.scope);
-  const open = S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && (f ? matchF(f, t) : !(SET.hideTesting && isTesting(t.listId))));
+  const open = openDated(f);
   const cols = [];
   const late = open.filter(t => dueOf(t) < tk);
   if (late.length) cols.push({ k: 'late', label: 'Late', title: 'Overdue', tasks: late });
@@ -722,7 +732,7 @@ function loadData() {
   return { cols, n, tk };
 }
 function renderLoad() {
-  const { cols, n, tk } = loadData(), max = Math.max(1, ...cols.map(c => c.tasks.length));
+  const { cols, n, tk } = LD.data = loadData(), max = Math.max(1, ...cols.map(c => c.tasks.length));
   const inRange = cols.filter(c => c.k !== 'late').reduce((a, c) => a + c.tasks.length, 0), late = cols.find(c => c.k === 'late')?.tasks.length || 0;
   $('#ldSum').textContent = `${plural(inRange, 'open task')} due in the next ${n} days` + (late ? `, plus ${late} overdue` : '') + '. Hover over a day to see its tasks. Weekends are shaded blue.';
   $('#ldChart').innerHTML = cols.map(c => {
@@ -733,7 +743,7 @@ function renderLoad() {
   showLoadDay(LD.day || tk);
 }
 function showLoadDay(k) {
-  const c = loadData().cols.find(x => x.k === k); if (!c) return;
+  const c = (LD.data ||= loadData()).cols.find(x => x.k === k); if (!c) return;
   document.querySelectorAll('.lcol').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   $('#ldDay').innerHTML = `<h5>${esc(c.title)} · ${plural(c.tasks.length, 'task')}</h5>` + (c.tasks.length ? `<ul>${c.tasks.sort(byDue).map(t => `<li><button type="button" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${c.k === 'late' ? esc(fmtShort(dueOf(t))) + ' · ' : ''}${esc(listName(t.listId))}</span></li>`).join('')}</ul>` : '<p class="lsum">Nothing due.</p>');
 }
@@ -746,9 +756,7 @@ $('#ldClose').onclick = () => $('#lsheet').classList.remove('open');
 $('#ldDay').addEventListener('click', e => {
   const b = e.target.closest('[data-tk]'); if (!b) return;
   $('#lsheet').classList.remove('open');
-  const t = S.tasks.find(x => x.key === b.dataset.tk);
-  if (t && !matchF(curF(), t)) { const f = FILTERS.find(f => matchF(f, t)); if (f) S.filter = f.id; }
-  select(b.dataset.tk);
+  reveal(b.dataset.tk);
 });
 
 function renderDetail() {
@@ -767,6 +775,12 @@ function renderDetail() {
 const spin = on => $('#refresh').classList.toggle('spin', on);
 function select(key) { S.sel = key; render(); document.querySelector(`.row[data-key="${CSS.escape(key)}"]`)?.scrollIntoView?.({ block: 'nearest' }); }
 function setFilter(f) { S.filter = f; try { localStorage.setItem('tasker.filter', f); } catch {} render(); }
+/* Selects a task, first switching to a filter that shows it if the current one doesn't. */
+function reveal(key) {
+  const t = S.tasks.find(x => x.key === key);
+  if (t && !matchF(curF(), t)) { const f = FILTERS.find(f => matchF(f, t)); if (f) setFilter(f.id); }
+  select(key);
+}
 
 /* ---------- small dialog ---------- */
 function ask(title, text, buttons) {
@@ -798,8 +812,8 @@ function renderConflicts() {
     return `<div class="cf">
       <div class="cfh"><b>${esc(mine.title || '(untitled)')}</b><span class="pill">${esc(listName(c.rec.listId))}</span><span class="pill hot">${c.kind === 'deleted' ? 'Deleted in Google' : 'Changed in Google'}</span></div>
       ${c.kind === 'deleted' ? `<p class="cfn">Keeping your version creates the task again in Google.</p>` :
-      `<div class="scroll"><table class="cft"><thead><tr><th></th><th>Google now</th><th>Yours</th></tr></thead><tbody>${fields.map(f => `<tr><th>${FN[f]}</th><td>${esc(fv(f, c.remote[f]))}</td><td class="${f in c.rec.changes ? 'mine' : ''}">${esc(fv(f, f in c.rec.changes ? mine[f] : c.remote[f]))}</td></tr>`).join('')}</tbody></table></div>`}
-      <div class="seg cfc" role="radiogroup">
+      `<div><table class="cft"><thead><tr><th></th><th>Google now</th><th>Yours</th></tr></thead><tbody>${fields.map(f => `<tr><th>${FN[f]}</th><td>${esc(fv(f, c.remote[f]))}</td><td class="${f in c.rec.changes ? 'mine' : ''}">${esc(fv(f, f in c.rec.changes ? mine[f] : c.remote[f]))}</td></tr>`).join('')}</tbody></table></div>`}
+      <div class="seg" role="radiogroup">
         <label><input type="radio" name="cf-${esc(c.key)}" data-k="${esc(c.key)}" value="google" ${keep ? '' : 'checked'}> Discard mine, use Google</label>
         <label><input type="radio" name="cf-${esc(c.key)}" data-k="${esc(c.key)}" value="mine" ${keep ? 'checked' : ''}> Keep mine</label>
       </div></div>`;
@@ -860,13 +874,10 @@ $('#form').addEventListener('submit', e => {
   if (S.editing) { const t = S.tasks.find(x => x.key === S.editing.key) || S.editing; setRecords(E.edit(S.records, t, { ...t, ...next })); key = t.key; }
   else { const r = E.create(S.records, { ...next, status: 'needsAction' }); setRecords(r.records); key = r.key; }
   closeSheet();
-  const t = S.tasks.find(x => x.key === key);
-  if (t && !matchF(curF(), t)) { const f = FILTERS.find(f => matchF(f, t)); if (f) S.filter = f.id; }
-  select(key);
+  reveal(key);
 });
 $('#cancel').onclick = closeSheet;
 $('#noDate').onclick = () => { $('#fDue').value = ''; };
-$('#sheet').addEventListener('mousedown', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.querySelectorAll('.tb [data-c]').forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); document.execCommand(b.dataset.c); }));
 $('#lkBtn').addEventListener('mousedown', e => { e.preventDefault(); showLink(); });
 $('#lkOk').onclick = applyLink;
@@ -949,7 +960,7 @@ $('#sform').addEventListener('submit', async e => {
    Off: unsynced changes are synced first; then this Mac gets an exact copy of Google Tasks (every
         field kept) and Tasker stops using Google. Google keeps its copy.
    Filters refer to lists by name across the switch, since list ids differ. */
-const backendName = b => b === 'local' ? 'this Mac' : 'Google Tasks';
+const backendName = (b = SET.backend) => b === 'local' ? 'this Mac' : 'Google Tasks';
 function busy(text) { $('#busyT').textContent = text || ''; $('#busy').classList.toggle('on', !!text); }
 async function switchBackend(to) {
   const local = localStore(), google = googleApi();
@@ -1032,11 +1043,10 @@ function openAbout() {
 $('#abClose').onclick = () => $('#absheet').classList.remove('open');
 
 /* ---------- appearance and the list/detail divider ---------- */
-let themeSet = false;
 function applyLook(theme = SET.theme) {
   const root = document.documentElement;
-  if (theme === 'light' || theme === 'dark') { root.dataset.theme = theme; themeSet = true; }
-  else if (themeSet) { delete root.dataset.theme; themeSet = false; }   // "System": leave it to the OS
+  if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+  else delete root.dataset.theme;   // "System": leave it to the OS
   $('#main').style.setProperty('--split', (Math.round((SET.split || 0.5) * 1000) / 10) + '%');
 }
 const LIST_MIN = 280, DETAIL_MIN = 320;
@@ -1074,14 +1084,13 @@ window.addEventListener('resize', () => { clearTimeout(updateGear.t); updateGear
 
 /* ---------- export / restore of local data ---------- */
 const EXPORT_FORMAT = 2;   // 2 adds google: { lists, tasks }; format 1 files (local data only) still restore
-const stamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}-${pad(d.getMinutes())}`;
+const stamp = (d = new Date()) => `${dayKey(d)}-${pad(d.getHours())}-${pad(d.getMinutes())}`;
 function exportData(google = null) {
-  return { app: 'tasker', format: EXPORT_FORMAT, version: document.querySelector('meta[name=tasker-version]')?.content || 'dev',
+  return { app: 'tasker', format: EXPORT_FORMAT, version: version(),
     exportedAt: new Date().toISOString(), account: S.account || null, settings: SET, filters: FILTERS, state: { records: S.records }, google };
 }
-/* Everything in Google Tasks: all lists, all tasks including completed ones. */
-/* Everything in the current backend, every field as the backend returns it. */
-async function fetchGoogle() {
+/* Everything in the current backend (completed tasks too), every field as the backend returns it. */
+async function fetchAll() {
   const r = await fetchFrom(api(), true);
   return { source: isLocal() ? 'local' : 'google', lists: r.lists, tasks: r.tasks };
 }
@@ -1118,7 +1127,7 @@ async function exportToFile(dir) {
   try {
     dir ||= (await desktop.os.homedir()) + '/Downloads';
     let google = null, note = '';
-    try { google = await fetchGoogle(); } catch (e) { note = ' Google Tasks could not be read, so only local data was exported: ' + e.message; }
+    try { google = await fetchAll(); } catch (e) { note = ` ${backendName()} could not be read, so only Tasker's settings and changes were exported: ` + e.message; }
     const path = await uniquePath(dir, `Tasker ${stamp()}`);
     await desktop.fs.writeFile(path, JSON.stringify(exportData(google), null, 2), 'utf8');
     if (!dir.includes('/.config/tasker/')) {
@@ -1143,7 +1152,7 @@ async function openRestore() {
 }
 /* Restore matches tasks by list, title and due date. */
 const sig = (listId, t) => listId + '\u0000' + (t.title || '') + '\u0000' + (t.due || '').slice(0, 10);
-/* What a restore would add back: open exported tasks that Google no longer has (by id, or by title
+/* What a restore would add back: open exported tasks that the current backend no longer has (by id, or by title
    and due date in the same list, completed tasks included) and that are not already waiting as
    new tasks here; plus the lists those tasks need, matched by id, then by title. */
 function restorePlan(google, current, currentLists) {
@@ -1166,9 +1175,9 @@ async function previewRestore(text, name, error) {
   const n = Object.keys(RS.state.records).length, cur = nPending(), g = RS.google;
   let tasksPart = '';
   if (g) {
-    $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><p class="lsum">Comparing with Google Tasks…</p></div>`;
+    $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><p class="lsum">Comparing with ${backendName()}…</p></div>`;
     try { RS.plan = restorePlan(g, await fetchRemote({ completed: true }), S.lists); }
-    catch (e) { tasksPart = `<p style="margin:8px 0 0;color:var(--acc-ink)">Google Tasks could not be read, so tasks cannot be restored now: ${esc(e.message)}</p>`; }
+    catch (e) { tasksPart = `<p style="margin:8px 0 0;color:var(--acc-ink)">${backendName()} could not be read, so tasks cannot be restored now: ${esc(e.message)}</p>`; }
     const p = RS.plan;
     if (p) tasksPart = `<label><input type="checkbox" id="rsTasks" ${p.tasks.length ? 'checked' : 'disabled'}><span>${p.tasks.length
       ? `Put back ${plural(p.tasks.length, 'open task')} missing from ${isLocal() ? 'this Mac' : 'Google'}<small>${isLocal() ? 'Added straight away.' : 'Added here as new tasks; Sync writes them to Google.'}${p.createLists.length ? ` Creates ${plural(p.createLists.length, 'missing list')} ${isLocal() ? 'on this Mac' : 'in Google'} now: ${esc(p.createLists.map(l => l.title).join(', '))}.` : ''} Subtasks come back as ordinary tasks.</small>`
@@ -1192,7 +1201,7 @@ async function restoreTasks(plan) {
   let recs = S.records;
   const waiting = new Set(Object.values(recs).filter(r => r.kind === 'create').map(r => sig(r.listId, r.changes)));
   const tasks = plan.tasks.filter(t => !waiting.has(sig(map[t.listId], t)));   // restored local data may hold them already
-  for (const t of tasks) recs = E.create(recs, { title: t.title || '', notes: t.notes || '', due: t.due || '', status: 'needsAction', listId: map[t.listId] }).records;
+  for (const t of tasks) recs = E.create(recs, { ...E.fieldsOf(t), status: 'needsAction', listId: map[t.listId] }).records;
   setRecords(recs);
   return tasks.length;
 }
@@ -1233,7 +1242,7 @@ $('#loadBtn').onclick = () => openLoad();
 $('#syncBtn').onclick = () => sync();
 $('#discard').onclick = async () => {
   const n = nPending();
-  const v = await ask('Discard unsynced changes?', `${n} change${n === 1 ? '' : 's'} made in Tasker will be thrown away. Google Tasks is not touched.`, [{ label: 'Cancel', value: false }, { label: 'Discard', value: true, pri: true }]);
+  const v = await ask('Discard unsynced changes?', `${plural(n, 'change')} made in Tasker will be thrown away. Google Tasks is not touched.`, [{ label: 'Cancel', value: false }, { label: 'Discard', value: true, pri: true }]);
   if (v) { S.conflicts = []; setRecords({}); }
 };
 $('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f); });
@@ -1259,13 +1268,13 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dRevert')) revert(t);
   else if (t && e.target.closest('[data-due]')) { const sc = DUE_SHORTCUTS.find(x => x[0] === e.target.closest('[data-due]').dataset.due); if (sc) setDue(t, sc[2]()); }
 });
-const SHEETS = ['#asheet', '#absheet', '#csheet', '#rsheet', '#ssheet', '#lsheet', '#fsheet', '#sheet'];
-for (const id of SHEETS) if (id !== '#asheet' && id !== '#csheet') $(id).addEventListener('mousedown', e => { if (e.target === $(id)) $(id).classList.remove('open'); });
+// clicking the backdrop closes a dialog (not the ask and conflict dialogs: they need an answer)
+for (const m of document.querySelectorAll('.modal')) if (m.id !== 'asheet' && m.id !== 'csheet') m.addEventListener('mousedown', e => { if (e.target === m) m.classList.remove('open'); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    const open = SHEETS.find(id => $(id).classList.contains('open'));
-    if (open === '#asheet') return;
-    if (open) return $(open).classList.remove('open');
+    const open = $('#asheet.open') || $('#csheet.open') || $('.modal.open');   // the topmost one
+    if (open?.id === 'asheet') return;
+    if (open) return open.classList.remove('open');
     if (S.sel) { S.sel = null; render(); }
   }
   if (!desktop?.fs && (e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); openSheet(); }
@@ -1301,6 +1310,7 @@ function drawIcon() {
   for (const y of [156, 182]) { g.beginPath(); g.moveTo(84, y); g.lineTo(y === 156 ? 172 : 144, y); g.stroke(); }
   return c.toDataURL('image/png');
 }
+let TRAY_ICON = null;
 function drawTray() {
   const c = document.createElement('canvas'); c.width = c.height = 36; const g = c.getContext('2d');
   g.strokeStyle = '#000'; g.lineWidth = 3; g.lineCap = g.lineJoin = 'round';
@@ -1310,15 +1320,13 @@ function drawTray() {
 }
 async function showTask(key) {
   await desktop.window.show().catch(() => {});
-  const t = S.tasks.find(t => t.key === key);
-  if (t && !matchF(curF(), t)) { const f = FILTERS.find(f => matchF(f, t)); if (f) setFilter(f.id); }
-  select(key);
+  reveal(key);
 }
 let trayOk = false;
 async function updateTray() {
   if (!desktop?.tray || !trayOk) return;
   const tk = todayKey(), tf = FILTERS.find(f => f.id === SET.trayFilter);
-  const top = S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && (tf ? matchF(tf, t) : !(SET.hideTesting && isTesting(t.listId)))).sort(byDue).slice(0, 10);
+  const top = openDated(tf).sort(byDue).slice(0, 10);
   const label = t => { const k = dueOf(t), n = (t.title || '(untitled)'); return `${k < tk ? 'Overdue' : dayName(k)}  ·  ${n.length > 48 ? n.slice(0, 47) + '…' : n}`; };
   const np = nPending();
   const menu = [
@@ -1327,10 +1335,10 @@ async function updateTray() {
     { label: 'New task…', click: async () => { await desktop.window.show().catch(() => {}); openSheet(); } },
     { label: 'Open Tasker', click: () => desktop.window.show() },
     { label: 'Refresh', click: () => refresh('auto') },
-    ...(np ? [{ label: `Sync ${np} change${np === 1 ? '' : 's'}`, click: async () => { await desktop.window.show().catch(() => {}); sync(); } }] : []),
+    ...(np ? [{ label: `Sync ${plural(np, 'change')}`, click: async () => { await desktop.window.show().catch(() => {}); sync(); } }] : []),
   ];
-  const due = S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && dueOf(t) <= tk && !(SET.hideTesting && isTesting(t.listId))).length;
-  desktop.tray.set({ icon: drawTray(), title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu }).catch(() => {});
+  const due = dueNow();
+  desktop.tray.set({ icon: TRAY_ICON ||= drawTray(), title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu }).catch(() => {});
 }
 function appMenu() {
   desktop.Menu.setApplicationMenu([
@@ -1420,7 +1428,7 @@ async function sample() {
     ['Oil change', 7, 'd', ''],
     ['Find a replacement watch strap', null, 'd', ''],
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
-  window.__taskerSample = { S, E, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchGoogle, restorePlan, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   await loadLocal();
   await launch();
 }
