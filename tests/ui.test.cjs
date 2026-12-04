@@ -99,6 +99,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#loadBtn').click(); await sleep(30);
   check(d.querySelectorAll('#ldChart .lcol').length === 31, 'days setting is capped at 30');
   $('#ldClose').click();
+  // one-line previews strip formatting and bullets
+  const subs = [...d.querySelectorAll('.row .s')].map(x => x.textContent);
+  check(subs.length && subs.every(t => !/\*|<u>|^- /.test(t)), 'previews show no Markdown markers');
   // export / restore of local data
   const snap = T.exportData();
   check(snap.app === 'tasker' && snap.format === 1 && snap.filters.length === 2 && 'records' in snap.state, 'export contains filters, settings and changes');

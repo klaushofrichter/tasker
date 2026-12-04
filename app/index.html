@@ -515,7 +515,14 @@ function mdToHtml(md) {
   flushP();
   return out.join('');
 }
-const plain = md => String(md || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|<\/?u>|(^|\s)\*|\*(\s|$)/g, '$1$2').replace(/\s*\n\s*/g, ' · ');
+/* One-line text for previews: links become their text, formatting markers and bullets go. */
+const plain = md => String(md || '')
+  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+  .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+  .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2')
+  .replace(/<\/?u>/g, '')
+  .replace(/^\s*[-*•]\s+/gm, '')
+  .replace(/\s*\n\s*/g, ' · ');
 
 /* ---------- rendering ---------- */
 const fmtLong = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -1101,18 +1108,37 @@ async function sample() {
   $('#settingsBtn').hidden = false;   // a browser has no app menu, so the preview keeps a Settings button
   const tk = todayKey();
   S.sample = true;
-  S.sampleLists = [{ id: 'a', title: 'Current' }, { id: 'b', title: 'Home Projects' }];
+  /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
+  S.account = 'alex.rivera@example.com';
+  S.sampleLists = [{ id: 'a', title: 'Current' }, { id: 'b', title: 'Home Projects' }, { id: 'c', title: 'Work' }, { id: 'd', title: 'Errands' }];
   S.sampleStore = [
-    ['Send quarterly invoice', -2, 'a', 'Use the **new template**. Copy to [accounting](https://example.com).'],
-    ['Call the plumber about the boiler', -1, 'b', ''],
-    ['Review Tasker design', 0, 'a', '- check the *menu bar* list\n- try the <u>No date</u> filter'],
-    ['Pick up dry cleaning', 0, 'a', ''],
-    ['Book flights for March', 1, 'a', 'Compare prices first.'],
-    ['Renew passport', 4, 'a', 'Forms at https://travel.state.gov'],
-    ['Plan garden beds', 9, 'b', ''],
+    ['Send quarterly invoice to Northwind', -2, 'a', 'Use the **new template** and attach the timesheet.\nCopy [accounting](https://example.com/accounting) on the email.'],
+    ['Review the Tasker release notes', 0, 'a', '- check the *menu bar* list\n- try the <u>No date</u> filter\n- export a backup'],
+    ['Call Dr. Patel\'s office to confirm Tuesday', 0, 'a', 'Ask whether the **lab results** are in.'],
+    ['Book flights for the March conference', 1, 'a', 'Compare **nonstop** options first. Hotel block closes on the 15th.'],
+    ['Renew car registration', 2, 'a', 'Online at https://example.com/dmv, needs the insurance card.'],
+    ['Prepare slides for the team offsite', 3, 'a', ''],
+    ['Send birthday card to Grandma Rose', 5, 'a', ''],
+    ['Quarterly budget check-in', 8, 'a', 'Bring the *savings* numbers.'],
     ['Read "The Overstory"', null, 'a', ''],
+    ['Call the plumber about the boiler', -1, 'b', 'It clicks twice before starting.'],
+    ['Repaint the front door', 4, 'b', '- sand\n- primer\n- two coats of **Hale Navy**'],
+    ['Plan the vegetable garden beds', 9, 'b', ''],
+    ['Clean the gutters', 12, 'b', ''],
+    ['Bathroom shelves: measure and order brackets', null, 'b', ''],
     ['Ideas for the cabin weekend', null, 'b', 'Hiking, **board games**, sauna.'],
-  ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l }));
+    ['Review Q1 hiring plan with Sam', 1, 'c', ''],
+    ['Draft the API migration proposal', 2, 'c', 'Outline in [the design doc](https://example.com/design). Keep it to *two pages*.'],
+    ['One-on-one with Priya', 3, 'c', ''],
+    ['Submit expense report', 6, 'c', ''],
+    ['Security training due', 10, 'c', ''],
+    ['Look into faster CI runners', null, 'c', ''],
+    ['Pick up dry cleaning', 1, 'd', ''],
+    ['Return library books', 3, 'd', ''],
+    ['Buy a new bike lock', 5, 'd', ''],
+    ['Oil change', 7, 'd', ''],
+    ['Find a replacement watch strap', null, 'd', ''],
+  ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
   window.__taskerSample = { S, E, refresh, sync, exportData, readExport, applyImport, openRestore, previewRestore, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   await loadLocal();
   await refresh('auto');

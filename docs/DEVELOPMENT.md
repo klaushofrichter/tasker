@@ -9,10 +9,12 @@
 | `tests/sync.test.cjs` | Sync scenarios, offline (in-memory Google) or live (real Google Tasks) |
 | `tests/ui.test.cjs` | The page in sample mode under jsdom: rendering, local edits, conflict dialog, settings |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
+| `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user |
+| `docs/GUIDE.md` | The illustrated user guide |
 | `docs/SETUP.md` | User setup for `gws` and the Cloud project |
 
-The app has no build step and no runtime dependencies. `jsdom` is a development dependency for the
-UI test only.
+The app has no build step and no runtime dependencies. `jsdom` (UI test) and `playwright`
+(screenshots) are development dependencies only.
 
 ## Tests
 
@@ -47,6 +49,24 @@ any other list. Never weaken that guard: the live tests run against a real accou
 
 In the app, **Settings → Hide the "Tasker Testing" lists** removes every list whose name starts with
 "Tasker Testing" from filters, the list picker, "All lists" views and the menu bar.
+
+## Screenshots and the mock user
+
+Opened outside the Claude desktop app (a browser, jsdom), Tasker runs in **sample mode**: an
+in-memory Google with a made-up user, **`alex.rivera@example.com`**, and four lists (Current, Home
+Projects, Work, Errands) of fictional tasks. Due dates are relative to today, so the data always
+looks current. The sample data is `sample()` in `app/index.html`; the UI test uses the same data.
+
+```sh
+npx playwright install chromium   # once
+npm run screenshots               # writes docs/images/*.png
+```
+
+`scripts/screenshots.mjs` opens the page in headless Chromium at 1100×720 (2× for Retina),
+applies a typical filter set, hides the preview-only banner and Settings button, draws macOS window
+controls, then steps through the views: main window (light and dark), new task, filter editor,
+Load, a sync conflict and Settings. Rerun it after UI changes and commit the images. Never take
+README screenshots from a real account.
 
 ## Publishing the app as an artifact
 

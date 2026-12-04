@@ -14,19 +14,23 @@ tool on your Mac, so your Google sign-in never leaves your machine.
 Edits are **local first**: nothing is written to Google until you press **Sync**, and Tasker checks
 what changed in Google before it writes anything.
 
+![Tasker's main window](docs/images/main.png)
+
+A tour with more screenshots: **[docs/GUIDE.md](docs/GUIDE.md)**.
+
 ## Features
 
 - **Menu bar:** the ten nearest tasks with a due date (overdue first), a count of what is due, and
   quick actions for a new task, refresh and sync.
 - **Filters:** a row of filters across the top of the window. Each picks its lists, whether tasks
   need a due date, and a layout (rows by day or a simple list). Edit them with the filter editor.
-  A filter shows how many of its tasks are due today or overdue and turns dark orange when any are
-  overdue; hover over it for a summary of its lists and counts.
+  A filter shows how many of its tasks are due today or overdue, in a dark orange badge when any
+  are overdue; hover over it for a summary of its lists and counts.
 - **Task details** open beside the list. Drag the divider to resize (double-click resets it to
   50:50); Tasker remembers the position. Shortcuts set the due date to today, tomorrow, in 3 days,
   in a week or in a month.
 - **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
-  overdue tasks as their own column. Hover over a day to list its tasks; click one to open it.
+  overdue tasks as their own column and weekends shaded. Hover over a day to list its tasks; click one to open it.
 - **Rich descriptions:** bold, italic, underline, bullets and links. Google Tasks stores plain text,
   so formatting is saved as light Markdown (`**bold**`, `*italic*`, `<u>underline</u>`,
   `[text](https://…)`), which Tasker shows formatted.
@@ -68,7 +72,7 @@ edited it can be re-created by keeping your version.
 5. Launch Tasker, click **Allow access**, and approve the two requests: full access (to run `gws`)
    and the menu-bar item.
 
-Opened in a browser instead of the app, Tasker shows sample tasks only.
+Opened in a browser instead of the app, Tasker shows a made-up sample account only.
 
 ## Where Tasker keeps things
 

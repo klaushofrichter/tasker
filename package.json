@@ -14,9 +14,11 @@
   "scripts": {
     "test": "node tests/sync.test.cjs && node tests/ui.test.cjs",
     "test:live": "TASKER_LIVE=1 node tests/sync.test.cjs",
-    "release": "bash scripts/build-release.sh"
+    "release": "bash scripts/build-release.sh",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
-    "jsdom": "^31.0.1"
+    "jsdom": "^31.0.1",
+    "playwright": "^1.65.1"
   }
 }
