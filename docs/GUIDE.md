@@ -15,7 +15,8 @@ The first time Tasker opens, it asks where your tasks should live:
 - **Only on this Mac:** no account and no setup.
 - **Try it with sample tasks:** made-up tasks in four lists (Current, Home Projects, Work,
   Errands) with matching filters. Change, add and tick off anything. They are kept apart from your
-  own data, in `~/.config/tasker/sample/`, and Google sync stays off while you try them.
+  own data, in `~/.config/tasker/sample/`, and Google sync and signing in stay off while you try
+  them. Each try starts from fresh sample tasks.
 
 A banner shows while you try sample tasks. **Start using Tasker** (in the banner or the File menu)
 deletes them, then either brings your own tasks, filters and settings back or, if you haven't used
@@ -153,4 +154,5 @@ tasks are due today or overdue.
 Tasker's menu-bar item lists the ten nearest tasks with a due date, overdue first. Choose one to
 open it in the main window. It also has **New task…**, **Open Tasker**, **Refresh** and, when there
 are unsynced changes, **Sync**. Settings decides whether the list covers all tasks with a date or a
-particular filter.
+particular filter. The number beside the icon, like the Dock badge, counts tasks due today or
+overdue in all lists.
