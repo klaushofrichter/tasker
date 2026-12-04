@@ -1,5 +1,8 @@
-/* Tasker sync engine: local-first edits, conflict detection and push.
-   Pure logic; all Google access goes through the `api` object passed in:
+/* Tasker sync engine: local-first edits, conflict detection and push, the local backend
+   (localStore), copyAll for turning Google sync on, and KNOWN, the Google Tasks API's fields.
+   Pure logic; all task access goes through the `api` object passed in, a backend: Google Tasks
+   (through gws, in the app) or localStore. A backend also answers lists() and list(listId,
+   completed); see "backends" below.
    api.get(listId, id) -> task | null (null when deleted / not found)
    api.insert(listId, body) -> task
    api.patch(listId, id, body) -> task      (no nulls: gws rejects them)

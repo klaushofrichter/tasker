@@ -12,8 +12,8 @@ sample tasks; they come from the browser preview and are regenerated with `npm r
   overdue; it is dark orange when any are overdue and hidden when there are none. Hover over a
   filter for a summary of its lists and counts. ⌘1 to ⌘9 switch filters.
 - **Rows by day:** overdue days first (in orange), then Today, Tomorrow and the following days.
-- **Tick the circle** to mark a task done. Like every edit, it stays on your Mac until you sync;
-  the orange dot marks unsynced changes.
+- **Tick the circle** to mark a task done. With Google sync on, like every edit, it stays on your
+  Mac until you sync (the orange dot marks unsynced changes); with sync off it is saved at once.
 - **Task details** open on the right. Drag the divider to resize; double-click it to go back to
   50:50. The **Due** shortcuts move the due date to today, tomorrow, in 3 days, in a week or in a
   month (counted from today).
@@ -39,7 +39,7 @@ stores plain text, so Tasker saves the formatting as light Markdown and shows it
 
 The sliders button (or **View → Edit Filters…**) opens the filter editor. For each filter choose:
 
-- **Lists:** one or more Google Tasks lists, or all of them.
+- **Lists:** one or more of your lists, or all of them.
 - **Due date:** all tasks, only tasks with a date, or only tasks without one.
 - **Layout:** rows by day, or a simple list.
 
@@ -69,8 +69,9 @@ queued.
 
 ![Settings](images/settings.png)
 
-**File → Tasker Settings…** holds appearance, what the menu bar shows, the days shown in Load,
-automatic refresh, the quit confirmation and hiding the development lists.
+**File → Tasker Settings…** holds Google sync on or off, appearance, what the menu bar shows, the
+days shown in Load, how often to check Google Tasks for changes (never, or every 5, 15 or 30
+minutes; the check only marks **Sync**), the quit confirmation and hiding the development lists.
 
 ## Google sync on or off
 
@@ -80,11 +81,15 @@ away with its copy and checks Google in the background; a dot on **Sync** means 
 and its tooltip says why. With it off, tasks live only on this Mac
 (`~/.config/tasker/tasks.json`), changes are saved immediately, and no Google sign-in is needed.
 
-- **Turning sync on** signs in and syncs before you continue. Tasks from this Mac are added to
-  Google Tasks without doubling any that are already there. If Google can't be reached, Tasker
-  stays on this Mac.
+- **Turning sync on** uses your `gws` sign-in ([setup](SETUP.md)) and syncs before you continue.
+  Tasks from this Mac, completed ones included, are added to Google Tasks without doubling any
+  that are already there (same title and due date in a list of the same name). If Google can't be
+  reached, Tasker stays on this Mac.
 - **Turning sync off** syncs your pending changes first, then keeps an exact copy of your Google
-  tasks on this Mac.
+  tasks on this Mac, every field included. If Google can't be reached at that moment, the last copy
+  Tasker read is used (open tasks only), and Tasker says so.
+- Filters keep their lists across a switch (matched by name). With no lists at all, sync off starts
+  with "My Tasks".
 
 The title bar shows the Google account, or "Tasks on this Mac". **About Tasker** (File or Help
 menu) and the Settings footer show the version.
@@ -92,20 +97,37 @@ menu) and the Settings footer show the version.
 ## Export and restore
 
 **File → Export…** writes a complete backup to `Tasker yyyy-mm-dd-hh-mm.json` in Downloads: every
-Google Tasks list and task (completed included), plus filters, settings and unsynced changes.
+list and task with all their fields (completed included), from Google Tasks or, with sync off, from
+this Mac, plus filters, settings and unsynced changes. If Google can't be reached, only Tasker's
+local data is exported.
 
-**File → Restore…** lists your recent exports (plain or gzip-compressed `.json.gz`) and previews
-the one you pick. You choose what to restore:
+**File → Restore…** lists your five most recent exports in Downloads (plain or gzip-compressed
+`.json.gz`), or use **Choose file…**, and previews the one you pick. You choose what to restore:
 
-- **Filters, settings and unsynced changes:** replace the ones on this Mac.
-- **Tasks missing from Google:** open tasks that Google no longer has come back as new tasks, ready
-  to Sync. Missing lists are recreated in Google when you confirm.
+- **Filters, settings and unsynced changes:** replace the ones on this Mac. The Google sync setting
+  itself stays as it is.
+- **Missing tasks:** open tasks that Tasker no longer has come back as new tasks: ready to Sync
+  with Google sync on, saved at once with it off. Lists they need are created when you confirm.
 
-Restore never changes or deletes a task that exists in Google, and restoring twice adds nothing
-new. The current state is backed up to `~/.config/tasker/backups/` first.
+Restore never changes or deletes an existing task, and restoring twice adds nothing new. The
+current state is backed up to `~/.config/tasker/backups/` first.
+
+## Menus and keys
+
+| Menu | Items |
+| --- | --- |
+| File | About Tasker · New Task ⌘N · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Export… · Restore… |
+| Edit | The usual editing commands |
+| View | Your first nine filters (⌘1 to ⌘9) · Load… ⌘L · Edit Filters… |
+| Help | About Tasker · Tasker on GitHub · Setting up Google sync |
+
+In the description editor, ⌘B, ⌘I, ⌘U and ⌘K add bold, italic, underline and a link. Esc closes
+dialogs and the detail pane; the arrow keys move the focused divider. The Dock icon shows how many
+tasks are due today or overdue.
 
 ## The menu bar
 
 Tasker's menu-bar item lists the ten nearest tasks with a due date, overdue first. Choose one to
-open it in the main window. Settings decides whether the list covers all tasks with a date or a
+open it in the main window. It also has **New task…**, **Open Tasker**, **Refresh** and, when there
+are unsynced changes, **Sync**. Settings decides whether the list covers all tasks with a date or a
 particular filter.

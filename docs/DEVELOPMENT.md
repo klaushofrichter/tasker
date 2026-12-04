@@ -4,10 +4,10 @@
 
 | Path | What it is |
 | --- | --- |
-| `app/index.html` | The whole app: markup, styles, UI, `gws` bridge, desktop integration |
-| `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document) and `copyAll` for switching backends. No UI, no I/O of its own: the backend and the file access come in as objects. |
+| `app/index.html` | The whole app: markup, styles, UI, `gws` bridge, backend switching (Google sync on/off), background check, export/restore, desktop integration |
+| `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document; `replace` makes it an exact copy, used when turning Google sync off), `copyAll` (used when turning Google sync on) and `KNOWN`, every field of the Google Tasks API. No UI, no I/O of its own: the backend and the file access come in as objects. |
 | `tests/sync.test.cjs` | Sync scenarios, offline (in-memory Google) or live (real Google Tasks) |
-| `tests/ui.test.cjs` | The page in sample mode under jsdom: rendering, local edits, conflict dialog, settings |
+| `tests/ui.test.cjs` | The page in sample mode under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, due shortcuts, export/restore (with gzip), the background check and Sync dot, the unknown-field warning, About, and turning Google sync off and on |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
 | `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user |
 | `docs/GUIDE.md` | The illustrated user guide |
@@ -29,9 +29,10 @@ completed tasks are hidden from list results, deleted tasks return 404, and requ
 `null` values are rejected, as `gws` does. That last point is why clearing a due date or un-completing
 a task is written as a full update rather than a patch (see `writeUpdate` in `engine.js`).
 
-The backend tests run the engine against the local store (kept in memory) and switch local →
-Google → local with `copyAll`, comparing every field and the order of the tasks after each copy
-and checking that a repeated copy adds nothing.
+The backend tests run the engine against the local store (kept in memory) and copy local → Google
+→ local with `copyAll`, comparing title, notes, due date, status and the order of the tasks after
+each copy, and checking that a repeated copy adds nothing. Turning sync off in the app uses
+`localStore.replace` instead; the UI test covers that, against the sample data.
 
 ### Live tests and the test lists
 
@@ -47,13 +48,14 @@ and checking that a repeated copy adds nothing.
 - **`Tasker Testing 2`**, created by the run for the move-between-lists scenarios and deleted at the
   end. If a run is interrupted and leaves it behind, the next run refuses to start until you delete
   it.
-- **`Tasker Testing New`**, created by Sync itself in the "new list" scenario (a list and its tasks
-  made locally, pushed, then compared with what Google returns) and deleted right after. The
+- **`Tasker Testing New`**, created in the "new list" scenario (by Sync: a list and its tasks made
+  locally, pushed, then compared with what Google returns) and in the "switch local → Google →
+  local" scenario (by `copyAll`), and deleted right after each. The
   test's `insertList` refuses any other name, and a run that finds this list already there refuses
   to start.
 
-Every API call in the tests goes through a guard that throws before `gws` runs if the call targets
-any other list. Never weaken that guard: the live tests run against a real account.
+Every call in the tests that reads or writes tasks, or creates a list, goes through a guard that
+throws before `gws` runs if it targets any other list. (Reading the list names is not guarded.) Never weaken that guard: the live tests run against a real account.
 
 In the app, **Settings → Hide the "Tasker Testing" lists** removes every list whose name starts with
 "Tasker Testing" from filters, the list picker, "All lists" views and the menu bar.
@@ -99,13 +101,20 @@ nothing to bump.
 2. Run the **Release** workflow: Actions → Release → *Run workflow*, or
    `gh workflow run release.yml -R klaushofrichter/tasker`.
 3. It runs the tests and the audit, computes the version, builds the zip with the version stamped
-   into `index.html` (shown in Tasker's Settings) and creates the GitHub release with generated
+   into `index.html` (shown in Tasker's Settings and About) and creates the GitHub release with generated
    notes.
 
 `npm run release` builds the same zip locally into `dist/`, with the version `dev`.
 
 ## Data files
 
-Unsynced changes, filters and settings live in `~/.config/tasker/` (see the README). The record
-format is documented at the top of `app/engine.js`. In the browser preview the same data goes to
-`localStorage`.
+Everything lives in `~/.config/tasker/` (see the README):
+
+| File | Format defined in |
+| --- | --- |
+| `state.json` (unsynced changes) | The record format at the top of `app/engine.js` |
+| `tasks.json` (tasks with sync off) | `localStore` in `app/engine.js`: `{ app: 'tasker-local', format: 1, lists, tasks }`, tasks as Google Tasks returns them plus `listId` |
+| `google-cache.json` (last copy read from Google) | `saveCache` in `app/index.html`: `{ at, account, lists, tasks }` |
+| `filters.json`, `settings.json` | `DEFAULT_FILTERS` and `SETTINGS_DEFAULT` in `app/index.html` |
+
+In the browser preview the same data goes to `localStorage`.

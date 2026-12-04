@@ -1,7 +1,11 @@
 # Setting up `gws` and Google Cloud for Tasker
 
 Tasker talks to Google Tasks through [`gws`](https://github.com/googleworkspace/cli), the Google
-Workspace command-line tool. This guide sets up:
+Workspace command-line tool. You need this only with **Settings → Sync with Google Tasks** on (the
+default). Without it, turn sync off, or choose **Continue on this Mac** when Tasker can't reach
+Google at the first start; you can come back to this guide and turn sync on any time.
+
+This guide sets up:
 
 1. `gws` itself,
 2. a small Google Cloud project that lets `gws` sign in to your Google account, and
@@ -96,8 +100,12 @@ fine if that is the account with your tasks and it has the Tasks scope.
 
 ## Removing it
 
+With Google sync off, `~/.config/tasker/tasks.json` holds the only copy of your tasks: export them
+first (**File → Export…**). Then:
+
 ```sh
-rm -rf ~/.config/gws-tasker ~/.config/tasker
+rm -rf ~/.config/gws-tasker    # Tasker's gws sign-in
+rm -rf ~/.config/tasker        # Tasker's settings, filters, copies and backups
 ```
 
 Then delete the Cloud project in the Console, or revoke Tasker's access at

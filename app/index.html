@@ -270,7 +270,7 @@ main.nodetail #detail{display:none}
 <div id="rsheet" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
   <div class="sh" style="width:min(560px,100%)">
     <h4 id="rsTitle">Restore from an export</h4>
-    <p class="lsum">Restores Tasker's local data and puts back tasks that are missing from Google Tasks. Tasks that exist in Google are never changed or deleted.</p>
+    <p class="lsum">Restores Tasker's local data and puts back tasks that are missing. Existing tasks are never changed or deleted.</p>
     <div class="rlist" id="rsRecent"></div>
     <input type="file" id="rsFile" accept=".json,.gz,application/json,application/gzip" hidden>
     <button type="button" class="btn" id="rsChoose">Choose file…</button>
@@ -621,6 +621,7 @@ function rowHtml(t, ck) {
 
 function render() {
   $('#acct').textContent = isLocal() ? 'Tasks on this Mac' : S.account || '';
+  $('#refresh').title = isLocal() ? 'Reload tasks from this Mac (⌘R)' : 'Refresh from Google (⌘R)';
   const F = curF(); S.filter = F.id;
   $('#filters').innerHTML = FILTERS.map(f => {
     const c = filterCounts(f);
@@ -814,7 +815,7 @@ function openSheet(t) {
   const f = curF();
   $('#fList').value = t?.listId || (f.lists.length === 1 ? f.lists[0] : (lists.find(l => lname(l) === 'Current') || lists[0])?.id) || '';
   $('#fNotes').innerHTML = t?.notes ? mdToHtml(t.notes) : '';
-  $('#fMsg').textContent = 'Saved on this Mac. Sync writes it to Google.';
+  $('#fMsg').textContent = isLocal() ? 'Saved on this Mac.' : 'Saved on this Mac. Sync writes it to Google.';
   $('#lk').classList.remove('open');
   $('#sheet').classList.add('open');
   setTimeout(() => $('#fTitle').focus(), 30);
@@ -949,7 +950,7 @@ async function switchBackend(to) {
   const nLocal = to === 'google' ? (await Promise.all((await local.lists()).map(l => local.list(l.id, true)))).flat().length : 0;
   const ok = await ask(to === 'google' ? 'Turn on Google sync?' : 'Turn off Google sync?',
     to === 'google'
-      ? `Tasker signs in to Google Tasks through gws and syncs now.${nLocal ? ` The ${plural(nLocal, 'task')} on this Mac ${nLocal === 1 ? 'is' : 'are'} added to Google Tasks; tasks already there are not added twice.` : ''} If it can't reach Google, Tasker keeps working on this Mac.`
+      ? `Tasker connects to Google Tasks with your gws sign-in and syncs now.${nLocal ? ` The ${plural(nLocal, 'task')} on this Mac ${nLocal === 1 ? 'is' : 'are'} added to Google Tasks; tasks already there are not added twice.` : ''} If it can't reach Google, Tasker keeps working on this Mac.`
       : 'Tasker keeps a copy of your Google tasks on this Mac and stops using Google. Google Tasks keeps its tasks, but changes made here reach it only when you turn sync on again.',
     [{ label: 'Cancel', value: false }, { label: to === 'google' ? 'Turn on and sync' : 'Turn off sync', value: true, pri: true }]);
   if (!ok) return false;
@@ -1175,7 +1176,8 @@ async function restoreTasks(plan) {
   return plan.tasks.length;
 }
 async function applyImport(d) {
-  FILTERS = d.filters; SET = { ...SETTINGS_DEFAULT, ...d.settings }; S.records = d.state.records; S.conflicts = [];
+  // the Google sync setting stays as it is: turning it on or off goes through Settings (copy and confirmation)
+  FILTERS = d.filters; SET = { ...SETTINGS_DEFAULT, ...d.settings, backend: SET.backend }; S.records = d.state.records; S.conflicts = [];
   await Promise.all([saveFilters(), saveSettings(), writeJSON('state.json', { records: S.records })]);
   applyLook(); if (desktop?.Menu) appMenu(); resolveFilters(); recompute(); render(); updateTray();
 }
@@ -1197,7 +1199,7 @@ $('#rsGo').onclick = async () => {
     if (doLocal) await applyImport(RS);
     const added = doTasks ? await restoreTasks(RS.plan) : 0;
     $('#rsheet').classList.remove('open');
-    S.info = [doLocal && 'Local data restored.', added && `${plural(added, 'task')} put back; press Sync to write ${added === 1 ? 'it' : 'them'} to Google.`].filter(Boolean).join(' ')
+    S.info = [doLocal && 'Local data restored.', added && (isLocal() ? `${plural(added, 'task')} put back.` : `${plural(added, 'task')} put back; press Sync to write ${added === 1 ? 'it' : 'them'} to Google.`)].filter(Boolean).join(' ')
       + (DIR ? ' The previous data was backed up to ~/.config/tasker/backups.' : '');
     render(); refresh('manual');
   } catch (e) { $('#rsMsg').textContent = 'Restore failed: ' + e.message; $('#rsGo').disabled = false; }

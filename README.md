@@ -25,25 +25,27 @@ background. When a sync is needed, because you changed something or Google Tasks
 **Sync** button gets a dot and its tooltip says why. Your Google sign-in stays with `gws` on your
 Mac.
 
-**Turning sync on** signs in through `gws` and syncs before you continue. Tasks on this Mac are
-added to Google Tasks; tasks already there are not added twice. If Tasker can't reach Google, or
+**Turning sync on** uses your `gws` sign-in ([setup](docs/SETUP.md)) and syncs before you continue.
+Tasks on this Mac, completed ones included, are added to Google Tasks; tasks already there (same
+title and due date in a list of the same name) are not added twice. If Tasker can't reach Google, or
 you cancel, it keeps working on this Mac. **Turning sync off** first syncs any changes you haven't
-synced yet, then keeps an exact copy of your Google tasks on this Mac. Google Tasks keeps its
-copy, and nothing is deleted on either side.
+synced yet, then keeps an exact copy of your Google tasks on this Mac (if Google can't be reached
+at that moment, the last copy Tasker read is used, open tasks only). Google Tasks keeps its copy,
+and nothing is deleted on either side. Filters keep their lists, matched by name.
 
 ![Tasker's main window](docs/images/main.png)
 
-A tour with more screenshots: **[docs/GUIDE.md](docs/GUIDE.md)**.
+A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUIDE.md)**.
 
 ## Features
 
 - **Menu bar:** the ten nearest tasks with a due date (overdue first), a count of what is due, and
-  quick actions for a new task, refresh and sync.
+  quick actions to add a task, open Tasker, refresh, and sync (when there are unsynced changes).
 - **Filters:** a row of filters across the top of the window. Each picks its lists, whether tasks
   need a due date, and a layout (rows by day or a simple list). Edit them with the filter editor.
   A filter shows how many of its tasks are due today or overdue, in a dark orange badge when any
   are overdue; hover over it for a summary of its lists and counts.
-- **Task details** open beside the list. Drag the divider to resize (double-click resets it to
+- **Task details** open beside the list, with **Open in Google** for tasks synced with Google. Drag the divider to resize (double-click resets it to
   50:50); Tasker remembers the position. Shortcuts set the due date to today, tomorrow, in 3 days,
   in a week or in a month.
 - **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
@@ -86,7 +88,7 @@ The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots s
 | Action | What it does |
 | --- | --- |
 | Save, tick done, + New task | Stored on your Mac in `~/.config/tasker/state.json`. Google is not touched. |
-| Background check | At launch, and then as often as set in Settings (and when the window comes back after a minute or more), Tasker reads Google Tasks and compares it with its copy. It only marks the **Sync** button; it changes nothing. |
+| Background check | At launch (when Tasker has a copy from before), then as often as set in **Settings → Check Google Tasks for changes** and when the window comes back after a minute or more (unless that setting is Never), Tasker reads Google Tasks and compares it with its copy. It only marks the **Sync** button; it changes nothing. |
 | **Refresh** (⌘R) | Imports Google's data. New tasks appear. If a task you changed locally also changed in Google, the conflict dialog opens. Never writes to Google. |
 | **Sync** (⌘S) | Refreshes first. If there are conflicts, you resolve them; then your changes are written to Google. |
 
@@ -147,7 +149,8 @@ reached, the export holds Tasker's local data only, and Tasker says so.
 **File → Restore…** reads an export, either as saved or compressed with gzip (for example
 `Tasker 2026-12-04-09-30.json.gz`), shows what it contains, and offers two parts, each optional:
 
-- **Filters, settings and unsynced changes** replace the ones on this Mac.
+- **Filters, settings and unsynced changes** replace the ones on this Mac. The Google sync setting
+  itself stays as it is.
 - **Missing tasks** come back: open tasks from the export that Tasker no longer has. Any lists
   they need are created right away. With Google sync on, the tasks stay on your Mac until you press
   **Sync**, like any other change; with sync off they are saved at once.
@@ -172,7 +175,7 @@ tasks are kept in the file for reference but not restored.
 ## Development
 
 Tests, the safety rules for the live test lists, publishing and releases:
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+[docs/DEVELOPMENT.md](https://github.com/klaushofrichter/tasker/blob/main/docs/DEVELOPMENT.md).
 
 ## License
 

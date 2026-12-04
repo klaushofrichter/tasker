@@ -116,6 +116,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check(T.FILTERS.length === 3 && T.SET.loadDays === 21 && [...d.querySelectorAll('.chip')].some(c => /Imported/.test(c.textContent)), 'restore replaces filters and settings');
   await T.applyImport(T.readExport(JSON.stringify(snap)).data); await sleep(50);
   check(T.FILTERS.length === 2, 'round trip back to the export');
+  { const other = JSON.parse(JSON.stringify(T.exportData())); other.settings.backend = T.SET.backend === 'local' ? 'google' : 'local';
+    const was = T.SET.backend; await T.applyImport(T.readExport(JSON.stringify(other)).data); await sleep(30);
+    check(T.SET.backend === was, 'restore keeps the Google sync setting'); }
   // complete export: Google lists and tasks, completed ones included
   const SS = T.S, openCount = () => SS.sampleStore.filter(t => t.status !== 'completed').length;
   SS.sampleStore.push({ id: 'done1', title: 'Old finished task', status: 'completed', listId: 'a' });
