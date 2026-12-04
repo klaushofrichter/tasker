@@ -77,7 +77,16 @@ Opened in a browser instead of the app, Tasker shows sample tasks only.
 | `~/.config/tasker/state.json` | Unsynced local changes |
 | `~/.config/tasker/filters.json` | Your filters |
 | `~/.config/tasker/settings.json` | Settings |
+| `~/.config/tasker/backups/` | Automatic backup made before each restore |
 | `~/.config/gws-tasker/` | The `gws` profile Tasker uses (sign-in and OAuth client), separate from your default `gws` login |
+
+### Export and restore
+
+**File → Export Local Data…** saves your filters, settings and unsynced changes as
+`Tasker yyyy-mm-dd-hh-mm.json` in Downloads. **File → Restore Local Data…** reads such a file back,
+shows what it contains, and replaces Tasker's local data after you confirm, backing up the current
+data first. Neither touches Google Tasks; restored unsynced changes are checked against Google on the
+next refresh like any others.
 
 ## Limitations
 

@@ -99,6 +99,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#loadBtn').click(); await sleep(30);
   check(d.querySelectorAll('#ldChart .lcol').length === 31, 'days setting is capped at 30');
   $('#ldClose').click();
+  // export / restore of local data
+  const snap = T.exportData();
+  check(snap.app === 'tasker' && snap.format === 1 && snap.filters.length === 2 && 'records' in snap.state, 'export contains filters, settings and changes');
+  check(!!T.readExport('nope').error && !!T.readExport('{"app":"other"}').error && !!T.readExport(JSON.stringify({ ...snap, format: 99 })).error, 'restore rejects non-Tasker, broken and newer files');
+  const edited = JSON.parse(JSON.stringify(snap));
+  edited.filters.push({ id: 'imp', name: 'Imported', lists: [], dates: 'any', group: 'days' }); edited.settings.loadDays = 21;
+  await T.openRestore(); T.previewRestore(JSON.stringify(edited), 'Tasker test.json'); await sleep(20);
+  check($('#rsheet').classList.contains('open') && !$('#rsGo').disabled && /3 filters/.test($('#rsPrev').textContent), 'restore previews the file');
+  $('#rsGo').click(); await sleep(100);
+  check(T.FILTERS.length === 3 && T.SET.loadDays === 21 && [...d.querySelectorAll('.chip')].some(c => /Imported/.test(c.textContent)), 'restore replaces filters and settings');
+  await T.applyImport(T.readExport(JSON.stringify(snap)).data); await sleep(50);
+  check(T.FILTERS.length === 2, 'round trip back to the export');
   // in the app the Settings button is hidden; the [hidden] rule must beat .ib{display:grid}
   $('#settingsBtn').hidden = true;
   check(w.getComputedStyle($('#settingsBtn')).display === 'none', 'hidden toolbar button really is hidden');

@@ -123,9 +123,16 @@ main.nodetail #detail{display:none}
 .btn:disabled{opacity:.5;cursor:default}
 .x{float:right}
 /* sheet */
-#sheet,#fsheet,#csheet,#ssheet,#asheet,#lsheet{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
-#sheet.open,#fsheet.open,#csheet.open,#ssheet.open,#asheet.open,#lsheet.open{display:flex}
+#sheet,#fsheet,#csheet,#ssheet,#asheet,#lsheet,#rsheet{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
+#sheet.open,#fsheet.open,#csheet.open,#ssheet.open,#asheet.open,#lsheet.open,#rsheet.open{display:flex}
 #asheet{z-index:11}#csheet{z-index:10}
+.rlist{display:flex;flex-direction:column;gap:4px;margin:0 0 12px}
+.rlist button{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;text-align:left;cursor:pointer;font:inherit;font-size:14px;color:var(--ink)}
+.rlist button:hover,.rlist button[aria-current=true]{border-color:var(--acc);background:var(--sel)}
+.rlist small{color:var(--mute);white-space:nowrap}
+.rprev{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0 0;font-size:14px}
+.rprev.bad{border-color:#c2410c;color:var(--acc-ink)}
+.rprev ul{margin:6px 0 0;padding-left:18px}
 .dues{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 16px}
 .dues .lab{font-size:12px;color:var(--mute);font-weight:550;align-self:center;margin-right:2px}
 .dues button{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:4px 11px;font-size:13px;cursor:pointer;min-height:30px;white-space:nowrap}
@@ -249,6 +256,18 @@ main.nodetail #detail{display:none}
     <div class="lc" id="ldChart" role="list"></div>
     <div class="lx" id="ldAxis" aria-hidden="true"></div>
     <div class="lday" id="ldDay" aria-live="polite"></div>
+  </div>
+</div>
+<div id="rsheet" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
+  <div class="sh" style="width:min(560px,100%)">
+    <h4 id="rsTitle">Restore local data</h4>
+    <p class="lsum">Replaces Tasker's filters, settings and unsynced changes on this Mac with those in an export file. Google Tasks is not changed.</p>
+    <div class="rlist" id="rsRecent"></div>
+    <input type="file" id="rsFile" accept=".json,application/json" hidden>
+    <button type="button" class="btn" id="rsChoose">Choose file…</button>
+    <div id="rsPrev"></div>
+    <div class="foot"><small id="rsMsg">Your current data is backed up first, to ~/.config/tasker/backups.</small>
+      <span style="display:flex;gap:8px"><button type="button" class="btn" id="rsCancel">Cancel</button><button type="button" class="btn pri" id="rsGo" disabled>Replace local data</button></span></div>
   </div>
 </div>
 <div id="asheet" role="alertdialog" aria-modal="true" aria-labelledby="askT">
@@ -858,6 +877,86 @@ function updateGear() {
 }
 window.addEventListener('resize', () => { clearTimeout(updateGear.t); updateGear.t = setTimeout(updateGear, 120); });
 
+/* ---------- export / restore of local data ---------- */
+const EXPORT_FORMAT = 1;
+const stamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}-${pad(d.getMinutes())}`;
+function exportData() {
+  return { app: 'tasker', format: EXPORT_FORMAT, version: document.querySelector('meta[name=tasker-version]')?.content || 'dev',
+    exportedAt: new Date().toISOString(), account: S.account || null, settings: SET, filters: FILTERS, state: { records: S.records } };
+}
+/* Checks an export file and returns { data } or { error }. */
+function readExport(text) {
+  let d; try { d = JSON.parse(text); } catch { return { error: 'This is not a JSON file.' }; }
+  if (!d || d.app !== 'tasker' || typeof d.format !== 'number') return { error: 'This is not a Tasker export.' };
+  if (d.format > EXPORT_FORMAT) return { error: 'This export comes from a newer Tasker. Update Tasker first.' };
+  if (!Array.isArray(d.filters) || !d.filters.length || d.filters.some(f => !f || typeof f.id !== 'string' || !Array.isArray(f.lists))) return { error: 'The filters in this file are damaged.' };
+  if (typeof d.settings !== 'object' || !d.settings || typeof d.state?.records !== 'object' || !d.state.records) return { error: 'The settings or changes in this file are damaged.' };
+  return { data: d };
+}
+async function uniquePath(dir, base) {
+  for (let i = 1; i < 100; i++) { const p = `${dir}/${base}${i > 1 ? ` (${i})` : ''}.json`; if (!(await desktop.fs.exists(p))) return p; }
+  throw new Error('Too many exports with the same name.');
+}
+async function exportToFile(dir) {
+  if (!desktop?.fs) { S.info = 'Export works in the installed app.'; return render(); }
+  try {
+    dir ||= (await desktop.os.homedir()) + '/Downloads';
+    const path = await uniquePath(dir, `Tasker ${stamp()}`);
+    await desktop.fs.writeFile(path, JSON.stringify(exportData(), null, 2), 'utf8');
+    if (!dir.includes('/.config/tasker/')) { S.info = `Exported to ${path.replace(/^.*\/Downloads\//, 'Downloads/')}.`; render(); desktop.shell.showItemInFolder(path).catch(() => {}); }
+    return path;
+  } catch (e) { S.error = 'Export failed: ' + e.message; render(); }
+}
+let RS = null;
+async function openRestore() {
+  RS = null; $('#rsPrev').innerHTML = ''; $('#rsGo').disabled = true; $('#rsFile').value = '';
+  $('#rsRecent').innerHTML = '';
+  if (desktop?.fs) {
+    try {
+      const dir = (await desktop.os.homedir()) + '/Downloads';
+      const files = (await desktop.fs.readdir(dir)).filter(f => f.isFile && /^Tasker \d{4}-\d\d-\d\d-\d\d-\d\d( \(\d+\))?\.json$/.test(f.name)).map(f => f.name).sort().reverse().slice(0, 5);
+      $('#rsRecent').innerHTML = files.length ? `<small style="color:var(--mute)">Recent exports in Downloads</small>` + files.map(n => `<button type="button" data-path="${esc(dir + '/' + n)}"><span>${esc(n)}</span></button>`).join('') : '';
+    } catch {}
+  }
+  $('#rsheet').classList.add('open');
+}
+function previewRestore(text, name) {
+  const r = readExport(text);
+  if (r.error) { RS = null; $('#rsGo').disabled = true; $('#rsPrev').innerHTML = `<div class="rprev bad"><b>${esc(name)}</b><br>${esc(r.error)}</div>`; return; }
+  RS = r.data;
+  const n = Object.keys(RS.state.records).length, cur = nPending();
+  $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><ul>
+    <li>Exported ${esc(new Date(RS.exportedAt).toLocaleString())}${RS.account ? ' from ' + esc(RS.account) : ''}</li>
+    <li>${plural(RS.filters.length, 'filter')}: ${esc(RS.filters.map(f => f.name).join(', '))}</li>
+    <li>${plural(n, 'unsynced change')}</li></ul>
+    ${cur ? `<p style="margin:8px 0 0;color:var(--acc-ink)">This replaces your ${plural(cur, 'unsynced change')} here.</p>` : ''}</div>`;
+  $('#rsGo').disabled = false;
+}
+async function applyImport(d) {
+  FILTERS = d.filters; SET = { ...SETTINGS_DEFAULT, ...d.settings }; S.records = d.state.records; S.conflicts = [];
+  await Promise.all([saveFilters(), saveSettings(), writeJSON('state.json', { records: S.records })]);
+  applyLook(); if (desktop?.Menu) appMenu(); resolveFilters(); recompute(); render(); updateTray();
+}
+$('#rsRecent').addEventListener('click', async e => {
+  const b = e.target.closest('[data-path]'); if (!b) return;
+  document.querySelectorAll('#rsRecent button').forEach(x => x.setAttribute('aria-current', x === b));
+  try { previewRestore(await desktop.fs.readFile(b.dataset.path, 'utf8'), b.textContent); } catch (err) { previewRestore('', b.textContent); }
+});
+$('#rsChoose').onclick = () => $('#rsFile').click();
+$('#rsFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) previewRestore(await f.text(), f.name); });
+$('#rsCancel').onclick = () => $('#rsheet').classList.remove('open');
+$('#rsGo').onclick = async () => {
+  if (!RS) return;
+  $('#rsGo').disabled = true;
+  try {
+    if (DIR) { await desktop.fs.mkdir(DIR + '/backups', { recursive: true }); await exportToFile(DIR + '/backups'); }
+    await applyImport(RS);
+    $('#rsheet').classList.remove('open');
+    S.info = 'Local data restored.' + (DIR ? ' The previous data was backed up to ~/.config/tasker/backups.' : '');
+    render(); refresh('manual');
+  } catch (e) { $('#rsMsg').textContent = 'Restore failed: ' + e.message; $('#rsGo').disabled = false; }
+};
+
 /* ---------- events ---------- */
 $('#editF').onclick = () => openFE();
 $('#settingsBtn').onclick = () => openSettings();
@@ -889,7 +988,7 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dRevert')) revert(t);
   else if (t && e.target.closest('[data-due]')) { const sc = DUE_SHORTCUTS.find(x => x[0] === e.target.closest('[data-due]').dataset.due); if (sc) setDue(t, sc[2]()); }
 });
-const SHEETS = ['#asheet', '#csheet', '#ssheet', '#lsheet', '#fsheet', '#sheet'];
+const SHEETS = ['#asheet', '#csheet', '#rsheet', '#ssheet', '#lsheet', '#fsheet', '#sheet'];
 for (const id of SHEETS) if (id !== '#asheet' && id !== '#csheet') $(id).addEventListener('mousedown', e => { if (e.target === $(id)) $(id).classList.remove('open'); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -969,7 +1068,10 @@ function appMenu() {
       { label: 'Refresh from Google', accelerator: 'CmdOrCtrl+R', click: () => refresh('manual') },
       { label: 'Sync Changes', accelerator: 'CmdOrCtrl+S', click: () => sync() },
       { type: 'separator' },
-      { label: 'Tasker Settings…', click: () => openSettings() } ] },
+      { label: 'Tasker Settings…', click: () => openSettings() },
+      { type: 'separator' },
+      { label: 'Export Local Data…', click: () => exportToFile() },
+      { label: 'Restore Local Data…', click: () => openRestore() } ] },
     { role: 'editMenu' },
     { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
   ]).catch(() => {});
@@ -1011,7 +1113,7 @@ async function sample() {
     ['Read "The Overstory"', null, 'a', ''],
     ['Ideas for the cabin weekend', null, 'b', 'Hiking, **board games**, sauna.'],
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l }));
-  window.__taskerSample = { S, E, refresh, sync };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, refresh, sync, exportData, readExport, applyImport, openRestore, previewRestore, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   await loadLocal();
   await refresh('auto');
 }
