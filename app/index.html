@@ -52,9 +52,9 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .fl button:hover{background:var(--hover)}
 .fl button[aria-current=true]{background:var(--sel);font-weight:600}
 .fl .newf{color:var(--acc-ink);margin-top:6px}
-.opts{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-height:190px;overflow-y:auto}
+.opts{display:flex;flex-wrap:wrap;gap:0 18px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-height:190px;overflow-y:auto}
 .opts label{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px;cursor:pointer}
-.opts label.all{border-bottom:1px solid var(--line);padding-bottom:7px;margin-bottom:3px;font-weight:600}
+.opts label.all{flex-basis:100%;border-bottom:1px solid var(--line);padding-bottom:7px;margin-bottom:3px;font-weight:600}
 .opts input{width:16px;height:16px;accent-color:var(--acc);margin:0}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
@@ -186,6 +186,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 @media(prefers-reduced-motion:reduce){.sh{animation:none}.spin svg{animation:none}}
 .sh h4{margin:0 0 12px;font-size:17px}
 .fld{display:block;margin-bottom:12px}
+.fld .hint{display:block;margin-top:4px;font-size:12px;color:var(--mute)}
 .fld>span{display:block;font-size:12px;color:var(--mute);margin-bottom:4px;font-weight:550}
 .in{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .in:focus,.ed:focus{outline:2px solid var(--acc);outline-offset:-1px}
@@ -229,6 +230,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
       <div>
         <div class="fld"><span>Lists</span><div class="opts" id="feLists"></div></div>
         <label class="fld"><span>Name</span><input class="in" id="feName" autocomplete="off" required></label>
+        <label class="fld"><span>Words in the title or description</span><input class="in" id="feWords" autocomplete="off" spellcheck="false" placeholder="Any task. Or, for example: Car, very urgent"><small class="hint">Separate words or phrases with commas; a task needs any one of them, as a whole word. Empty: every task.</small></label>
         <div class="fld"><span>Due date</span><div class="seg" id="feDates">
           <label><input type="radio" name="feDates" value="any"> All tasks</label>
           <label><input type="radio" name="feDates" value="dated"> With a date</label>
@@ -389,7 +391,19 @@ async function loadLocal() {
 const shownLists = () => S.lists.filter(l => !(SET.hideTesting && isTestName(lname(l))));
 const listName = id => lname(S.lists.find(l => l.id === id));
 const isTesting = id => isTestName(listName(id));
-const matchF = (f, t) => !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t));
+/* A filter's words: comma-separated words or phrases, any of which must appear as a whole word
+   (any case) in the title or description. Empty matches every task. */
+const WORDS = new Map();
+function wordsRe(words) {
+  if (!WORDS.has(words)) {
+    const parts = words.split(',').map(w => w.trim()).filter(Boolean)
+      .map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+    WORDS.set(words, parts.length ? new RegExp(`(?<![\\p{L}\\p{N}_])(?:${parts.join('|')})(?![\\p{L}\\p{N}_])`, 'iu') : null);
+  }
+  return WORDS.get(words);
+}
+const matchWords = (f, t) => { const re = f.words ? wordsRe(f.words) : null; return !re || re.test(`${t.title || ''}\n${t.notes || ''}`); };
+const matchF = (f, t) => matchWords(f, t) && !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t));
 const curF = () => FILTERS.find(f => f.id === S.filter) || FILTERS[0];
 const ALL = { lists: [], dates: 'any' };   // every list (still minus hidden test lists)
 const openDated = f => S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && matchF(f || ALL, t));
@@ -721,8 +735,8 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function filterTip(f, c) {
   const lists = f.lists.length ? f.lists.map(id => listName(id) || '(missing list)').join(', ') : (SET.hideTesting ? 'All lists except the Tasker Testing lists' : 'All lists');
   const dates = { any: 'With or without a due date', dated: 'Only tasks with a due date', none: 'Only tasks without a due date' }[f.dates] || '';
-  return [f.name, `Lists: ${lists}`, dates, f.group === 'flat' ? 'Shown as a simple list' : 'Shown in rows by day',
-    `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`].join('\n');
+  return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates, f.group === 'flat' ? 'Shown as a simple list' : 'Shown in rows by day',
+    `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`].filter(Boolean).join('\n');
 }
 
 /* Due-date shortcuts in the detail pane, all counted from today. */
@@ -928,6 +942,7 @@ function feRender() {
     lists.map(l => `<label><input type="checkbox" data-lid="${esc(l.id)}" ${f.lists.includes(l.id) ? 'checked' : ''}> ${esc(lname(l))}${isTestName(lname(l)) ? ' <small style="color:var(--mute)">(development)</small>' : ''}</label>`).join('') +
     (lists.length ? '' : '<small style="color:var(--mute)">Lists appear once tasks have loaded.</small>');
   $('#feName').value = f.name;
+  $('#feWords').value = f.words || '';
   for (const g of ['Dates', 'Group']) for (const r of document.querySelectorAll(`[name=fe${g}]`)) r.checked = r.value === f[g.toLowerCase()];
   $('#feDel').disabled = FD.length < 2;
   $('#feMsg').textContent = DIR || S.appLook ? 'Saved on this Mac in ~/.config/tasker/filters.json' : 'Saved in this browser.';
@@ -943,6 +958,7 @@ $('#feLists').addEventListener('change', e => {
   feRender();
 });
 $('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; });
+$('#feWords').addEventListener('input', e => { feCur().words = e.target.value; });
 $('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; });
 $('#feGroup').addEventListener('change', e => { feCur().group = e.target.value; });
 const feMove = d => { const i = FD.findIndex(f => f.id === FSel), j = i + d; if (j < 0 || j >= FD.length) return; [FD[i], FD[j]] = [FD[j], FD[i]]; feRender(); };
@@ -952,7 +968,7 @@ $('#feDel').onclick = () => { if (FD.length < 2) return; const i = FD.findIndex(
 $('#feCancel').onclick = () => $('#fsheet').classList.remove('open');
 $('#fform').addEventListener('submit', async e => {
   e.preventDefault();
-  for (const f of FD) f.name = f.name.trim() || 'Untitled';
+  for (const f of FD) { f.name = f.name.trim() || 'Untitled'; f.words = (f.words || '').split(',').map(w => w.trim()).filter(Boolean).join(', '); if (!f.words) delete f.words; }
   FILTERS = FD; S.filter = FSel;
   try { await saveFilters(); $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); if (desktop?.Menu) appMenu(); }
   catch (err) { $('#feMsg').textContent = 'Not saved: ' + err.message; }

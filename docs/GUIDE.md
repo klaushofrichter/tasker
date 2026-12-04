@@ -59,6 +59,9 @@ stores plain text, so Tasker saves the formatting as light Markdown and shows it
 The sliders button (or **View → Edit Filters…**) opens the filter editor. For each filter choose:
 
 - **Lists:** one or more of your lists, or all of them.
+- **Words in the title or description:** words or phrases separated by commas, for example
+  `Car, very urgent`. A task must contain any one of them, as a whole word and in any case
+  ("car" finds "Car wash" but not "cars"). Leave it empty to include every task.
 - **Due date:** all tasks, only tasks with a date, or only tasks without one.
 - **Layout:** rows by day, or a simple list.
 

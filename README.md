@@ -60,8 +60,9 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
 
 - **Menu bar:** the ten nearest tasks with a due date (overdue first), a count of what is due, and
   quick actions to add a task, open Tasker, refresh, and sync (when there are unsynced changes).
-- **Filters:** a row of filters across the top of the window. Each picks its lists, whether tasks
-  need a due date, and a layout (rows by day or a simple list). Edit them with the filter editor.
+- **Filters:** a row of filters across the top of the window. Each picks its lists, optional
+  words to look for in the title or description (`Car, very urgent` finds tasks with either),
+  whether tasks need a due date, and a layout (rows by day or a simple list). Edit them with the filter editor.
   A filter shows how many of its tasks are due today or overdue, in a dark orange badge when any
   are overdue; hover over it for a summary of its lists and counts.
 - **Task details** open beside the list, with **Open in Google** for tasks synced with Google. Drag the divider to resize (double-click resets it to

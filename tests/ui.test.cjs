@@ -228,6 +228,27 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check(/Added 1 task from this Mac/.test(SS.info || ''), 'reports what was added: ' + SS.info);
     check(T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:') || !SS.lists.some(l => l.title === x.slice(6)))), 'filters still point at their lists');
   }
+  // filter editor: lists side by side, and words in the title or description
+  {
+    const before = JSON.stringify(T.FILTERS), wasFilter = T.S.filter;
+    $('#editF').click(); await sleep(20);
+    check(w.getComputedStyle($('#feLists')).flexWrap === 'wrap' && w.getComputedStyle($('#feLists')).flexDirection !== 'column', 'filter editor: lists side by side');
+    $('#feNew').click(); await sleep(10);
+    $('#feName').value = 'Car or boiler'; $('#feName').dispatchEvent(new w.Event('input'));
+    $('#feWords').value = ' Car,, very urgent , BOILER '; $('#feWords').dispatchEvent(new w.Event('input'));
+    $('#fform').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(50);
+    const f = T.FILTERS.find(x => x.name === 'Car or boiler');
+    const titles = [...d.querySelectorAll('.row .t')].map(x => x.textContent).sort();
+    check(f?.words === 'Car, very urgent, BOILER' && T.S.filter === f.id, 'words saved tidy: ' + f?.words);
+    check(titles.length === 2 && titles.some(t => /car registration/.test(t)) && titles.some(t => /boiler/.test(t)), 'words match the title, any of them, whole words: ' + titles.join(' | '));
+    T.S.tasks.find(t => /Oil change/.test(t.title)).notes = 'Book it, VERY   urgent.'; w.eval('render()');
+    check([...d.querySelectorAll('.row .t')].some(x => /Oil change/.test(x.textContent)), 'words match the description, phrases across spaces');
+    check(/Words: Car, very urgent, BOILER/.test(d.querySelector(`#filters [data-f="${f.id}"]`).title), 'the filter tooltip lists its words');
+    $('#editF').click(); await sleep(10); $('#feWords').value = ''; $('#feWords').dispatchEvent(new w.Event('input'));
+    $('#fform').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(50);
+    check(!('words' in T.FILTERS.find(x => x.id === f.id)) && d.querySelectorAll('.row').length > 2, 'empty words match every task');
+    await T.applyImport({ ...T.exportData(), filters: JSON.parse(before) }); T.S.filter = wasFilter; w.eval('render()');
+  }
   // sample tasks: their own data, Google sync locked, and back to the real data afterwards
   {
     const SS = T.S, backend = T.SET.backend, filters = JSON.stringify(T.FILTERS), recs = JSON.stringify(SS.records);
