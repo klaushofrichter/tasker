@@ -60,12 +60,15 @@ await scene(7, async () => {
     Object.assign(T.S.sampleStore.find(x => x.id === t.id), { notes: 'Sam booked the hotel. Use the **company card**.' });
   });
   await wait(400);
-  await S(() => stage.click('#syncBtn')); await wait(1300);
+  await S(() => stage.click('#syncBtn')); await wait(900);
+  /* closer, so the dialog's text is readable */
+  await S(() => { stage.hidePtr(); stage.caption(''); const w = document.querySelector('#win'); w.style.transition = 'transform .8s ease'; w.style.transformOrigin = '50% 42%'; w.style.transform = 'scale(1.4)'; });
+  await wait(1100);
   await S(() => stage.click(document.querySelector('#app').contentDocument.querySelector('#cfList input[value="mine"]')));
   await wait(1200);
 });
 await scene(8, async () => {
-  await S(() => { stage.hidePtr(); stage.window(false); });
+  await S(() => { stage.hidePtr(); stage.window(false); document.querySelector('#win').style.transform = ''; });
   await cap("Google's quirks, handled", 'Measured against the real service, and tested');
   await build('s-quirks', 3, 9000);
 }, 4);

@@ -4,7 +4,7 @@
   #cap{position:absolute;left:0;right:0;top:38px;text-align:center;transition:opacity .45s ease,transform .45s ease}
   #cap.out{opacity:0;transform:translateY(-10px)}
   #cap h1{margin:0;font-size:54px;font-weight:750;letter-spacing:-.02em}
-  #cap p{margin:8px 0 0;font-size:26px;color:#5b5560}
+  #cap p{margin:8px 0 0;font-size:32px;color:#5b5560}
   #win{position:absolute;left:210px;top:190px;width:1500px;height:862px;border-radius:14px;overflow:hidden;background:#fff;
     box-shadow:0 0 0 1px rgba(0,0,0,.12),0 30px 80px rgba(60,30,60,.28);transition:filter .8s ease,transform .8s ease,opacity .8s ease}
   #win.blur{filter:blur(14px) saturate(.8);transform:scale(.97);opacity:.7}
