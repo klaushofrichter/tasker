@@ -7,7 +7,8 @@
 //     stage  the stage page, a path from the repo root
 //     vo     the narration folder, a path from the repo root: 01.flac … <count>.flac
 //   rec.page, rec.base (the server's URL), rec.S(fn, ...args) runs fn in the stage
-//   await rec.scene(i, async () => { … })   a scene lasts as long as its line and its actions
+//   await rec.scene(i, async () => { … }, hold)   a scene lasts as long as its line and its actions,
+//                                                 plus `hold` seconds to read a busy slide
 //   await rec.finish()                       encodes; prints each scene's start
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
@@ -64,10 +65,11 @@ export async function startRecording({ name, stage, vo, count, thumbAt = 2.5 }) 
       t0 = shots[0]?.t ?? Date.now() / 1000;
     },
     /* A scene: its actions run while its line plays; it ends when both are done, plus a breath. */
-    async scene(i, actions) {
+    /* hold: extra seconds after the line, to read a busy slide. */
+    async scene(i, actions, hold = 0) {
       const start = Date.now() / 1000; starts[i] = start - t0;
       await actions();
-      const left = start + dur(lines[i]) + 0.45 - Date.now() / 1000;
+      const left = start + dur(lines[i]) + 0.45 + hold - Date.now() / 1000;
       if (left > 0) await wait(left * 1000);
     },
     async finish(tail = 1200) {

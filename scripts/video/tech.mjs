@@ -37,11 +37,11 @@ await scene(3, async () => {
   await S(() => stage.slide('s-apis', 3)); await wait(3000);
   await S(() => stage.slide('s-apis', 4)); await wait(4500);
   await S(() => stage.slide('s-apis', 5));
-});
+}, 2.5);
 await scene(4, async () => {
   await cap('Two ids, one task', 'Joined without a lookup');
   await build('s-ids', 3, 9000);
-});
+}, 3);
 await scene(5, async () => {
   await cap('Refresh: read both, then compare', 'Your own changes stay as they are');
   await build('s-refresh', 4, 6000);
@@ -49,7 +49,7 @@ await scene(5, async () => {
 await scene(6, async () => {
   await cap('Sync: each change to the API that handles it', 'Your edits wait on your computer until you sync');
   await build('s-sync', 3, 7000);
-});
+}, 2.5);
 await scene(7, async () => {
   await S(() => { stage.slide(null); stage.window(true); });
   await cap('Changed in both places? You decide.', 'Before anything is written to Google');
@@ -68,17 +68,17 @@ await scene(8, async () => {
   await S(() => { stage.hidePtr(); stage.window(false); });
   await cap("Google's quirks, handled", 'Measured against the real service, and tested');
   await build('s-quirks', 3, 9000);
-});
+}, 4);
 await scene(9, async () => {
   await cap('What you need', 'gws, and a small Google Cloud project of your own');
   await build('s-setup', 4, 13000);
-});
+}, 4);
 await scene(10, async () => {
   await cap('Sign in', "Tasker uses its own gws profile, apart from your everyday login");
   await build('s-signin', 3, 6000);
-});
+}, 2.5);
 await scene(11, async () => {
   await cap('Tested against both APIs', 'The details are in the docs');
   await build('s-tests', 3, 7000);
-});
+}, 3.5);
 await rec.finish(1500);

@@ -96,6 +96,6 @@ await scene(8, async () => {
 });
 // 10. End card
 await scene(9, async () => {
-  await S(() => { stage.pic(''); stage.caption(''); stage.card('<h1>Task<span class="acc">er</span></h1><p>Free and open source · built as a Claude artifact</p><div class="url">github.com/klaushofrichter/tasker</div>'); });
+  await S(() => { stage.pic(''); stage.caption(''); stage.card('<h1>Task<span class="acc">er</span></h1><p>Free and open source · built as a Claude artifact</p><div class="end"><div class="url">github.com/klaushofrichter/tasker</div><img class="qr" src="qr-github.svg" alt=""></div>'); });
 });
 await rec.finish();

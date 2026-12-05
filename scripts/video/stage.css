@@ -16,6 +16,9 @@
   #card h1 .acc{color:#e8590c}
   #card h2{margin:10px 0 0;font-size:44px;font-weight:600;letter-spacing:-.01em}
   #card p{margin:22px 0 0;font-size:30px;color:#5b5560}
+  #card .end{display:flex;align-items:center;gap:44px;margin-top:34px}
+  #card .end .url{margin-top:0}
+  #card .qr,.qr{width:250px;height:250px;border-radius:18px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 18px 44px rgba(60,30,60,.2)}
   #card .url{margin-top:30px;font-size:32px;font-weight:600;color:#1d1d1f;background:rgba(255,255,255,.7);padding:12px 26px;border-radius:14px}
   #pic{position:absolute;left:50%;top:600px;transform:translate(-50%,-50%) scale(.96);opacity:0;transition:opacity .6s ease,transform .6s ease;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(60,30,60,.3)}
   #pic.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
