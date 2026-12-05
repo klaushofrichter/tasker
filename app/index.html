@@ -1665,9 +1665,8 @@ async function updateTray() {
 }
 function menuTemplate() {
   return [
+    // About is in Help only: on the Mac, Claude's own first menu has an About of its own.
     { label: 'File', submenu: [
-      { label: 'About Tasker', click: () => openAbout() },
-      { type: 'separator' },
       { label: 'New Task', accelerator: 'CmdOrCtrl+N', click: () => openSheet() },
       { label: isLocal() ? 'Reload' : 'Refresh from Google', accelerator: 'CmdOrCtrl+R', click: () => refresh('manual') },
       { label: 'Sync with Google', accelerator: 'CmdOrCtrl+S', enabled: !isLocal(), click: () => sync() },
@@ -1692,8 +1691,8 @@ function appMenu() {
   if (isMac()) desktop.Menu.setApplicationMenu(menuTemplate()).catch(() => {});
 }
 function menuPopup() {
-  const [file, , view, help] = menuTemplate();
-  return [...file.submenu, { type: 'separator' }, view, help];
+  const [file, , view, help] = menuTemplate(), [about, ...links] = help.submenu;
+  return [about, { type: 'separator' }, ...file.submenu, { type: 'separator' }, view, { ...help, submenu: links }];
 }
 
 const REAL_FILES = ['settings.json', 'state.json', 'filters.json', 'google-cache.json', 'tasks.json'];

@@ -112,7 +112,7 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
 - **Settings** (File → Tasker Settings…): Google sync on or off, appearance (System, Light or
   Dark), what the menu bar shows, the days shown in Load, how often to check Google Tasks for
   changes, a confirmation when quitting with unsynced changes, and hiding the development lists.
-  The footer shows the version, as does **About Tasker** (File or Help menu).
+  The footer shows the version, as does **About Tasker** (Help menu, or the top of the **≡** menu on Windows and Linux).
 - **Export and restore** of everything: tasks, lists, filters and settings (see below).
 
 ## Screenshots

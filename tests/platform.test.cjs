@@ -54,6 +54,7 @@ function fakeDesktop({ home, files = [], exec = {}, real = {} }) {
     const labels = items.map(i => i.label).filter(Boolean);
     check(['About Tasker', 'New Task', 'Tasker Settings…', 'Export…', 'Restore…', 'View', 'Help'].every(l => labels.some(x => x === l || x?.startsWith(l))), 'Windows: the menu button has File, View and Help items');
     check(!items.some(i => i.role), 'Windows: the menu has no Edit roles (a popup refuses Paste)');
+    check(items.filter(i => i.label === 'About Tasker').length === 1 && items[0].label === 'About Tasker' && !items.find(i => i.label === 'Help').submenu.some(i => i.label === 'About Tasker'), 'Windows: About once, at the top of the menu');
     const tm = T.trayModel();
     check(tm.iconIsTemplate === false && tm.icon.startsWith('data:image/png'), 'Windows: a colored tray icon');
     $('#settingsBtn').click(); await sleep(20);

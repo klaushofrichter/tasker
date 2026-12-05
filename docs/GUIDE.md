@@ -148,7 +148,7 @@ and its tooltip says why. With it off, tasks live only on this Mac
 - Filters keep their lists across a switch (matched by name). With no lists at all, sync off starts
   with "My Tasks".
 
-The title bar shows the Google account, "Tasks on this Mac" or "Sample tasks". **About Tasker** (File or Help
+The title bar shows the Google account, "Tasks on this Mac" or "Sample tasks". **About Tasker** (Help
 menu) and the Settings footer show the version; About also links to Tasker on GitHub, this guide
 and the release notes for the version you have.
 
@@ -175,10 +175,13 @@ their own folder).
 
 | Menu | Items |
 | --- | --- |
-| File | About Tasker · New Task ⌘N · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Sign in to Google… · Try Sample Tasks… (**Start Using Tasker…** while you try them) · Export… · Restore… |
+| File | New Task ⌘N · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Sign in to Google… · Try Sample Tasks… (**Start Using Tasker…** while you try them) · Export… · Restore… |
 | Edit | The usual editing commands |
 | View | Your first nine filters (⌘1 to ⌘9) · Load… ⌘L · Edit Filters… |
 | Help | About Tasker · Tasker on GitHub · Setting up Google sync |
+
+The first menu, **Tasker**, is Claude's own (its About, Settings, Permissions and Quit), which an
+app can't change; Tasker's own About, with its version, is in **Help**.
 
 In the description editor, ⌘B, ⌘I and ⌘K add bold, italic and a link. Esc closes
 dialogs (not confirmation questions) and the detail pane; the arrow keys move the focused divider. The Dock icon shows how many
