@@ -32,10 +32,13 @@ hour.
 
 Besides the extra features, Tasker can be used in two ways:
 
-- **On its own**, without Google Tasks: your tasks are stored locally on your computer.
+- **On its own**, without Google Tasks: your tasks are stored locally on your computer, and only
+  that one Tasker can see them. There is no sync between computers.
 - **Synced with Google Tasks**: Tasker keeps your changes locally and sends them to Google in one
   batch when you sync, as faithfully as possible, so Gmail, Calendar and the Google Tasks apps
-  stay in step. Tasks you made from an email keep their link back to Gmail.
+  stay in step. Tasks you made from an email keep their link back to Gmail. Google Tasks is the
+  shared store, so this is also the way to use your tasks on several devices: Tasker on another
+  computer, signed in to the same Google account, sees the same tasks.
 
 ## Try it first
 
@@ -59,6 +62,7 @@ Tasker works with or without a Google account. Choose in **Settings → Sync wit
 | --- | --- | --- |
 | Where your tasks live | In Google Tasks, with a copy on this Mac | Only on this Mac, in `~/.config/tasker/tasks.json` |
 | Also available in | Gmail, Google Calendar, the Google Tasks apps on your phone, and anything else that uses Google Tasks | Tasker only |
+| Several computers and devices | Yes: Google Tasks is the shared store. Tasker on each computer, signed in to the same Google account, works on the same tasks; your phone and Gmail see them too | No: the tasks stay with this one Tasker. Moving them means copying `tasks.json` by hand, with no merging |
 | Needs | The [`gws`](https://github.com/googleworkspace/cli) command-line tool, signed in through your own Google Cloud project ([setup](docs/SETUP.md)) | Nothing |
 | Editing | Local first: changes stay on your Mac until you sync (the **Google** button), and Tasker checks what changed in Google before it writes anything | Changes are saved straight away |
 

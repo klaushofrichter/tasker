@@ -16,7 +16,9 @@ The first time Tasker opens, it asks where your tasks should live:
 
 - **Google Tasks:** synced with Google. Needs the one-time [setup](SETUP.md); if Tasker can't reach
   Google, it offers **Sign in to Google…** and **Continue on this Mac**.
-- **Only on this Mac:** no account and no setup.
+- **Only on this Mac:** no account and no setup, but your tasks stay with this one Tasker: no other
+  computer, phone or Google app sees them. To use your tasks on several devices, choose Google
+  Tasks: Google is the shared store that keeps them in step.
 - **Try it with sample tasks:** made-up tasks in four lists (Current, Home Projects, Work,
   Errands) with matching filters. Change, add and tick off anything. They are kept apart from your
   own data, in `~/.config/tasker/sample/`, and Google sync and signing in stay off while you try
@@ -187,6 +189,12 @@ Tasks, so Gmail, Google Calendar and the Google Tasks apps show them too. Tasker
 away with its copy and checks Google in the background; a number or dot on the **Google** button means a sync is needed,
 and its tooltip says why. With it off, tasks live only on this Mac
 (`~/.config/tasker/tasks.json`), changes are saved immediately, and no Google sign-in is needed.
+
+Only Google sync works across devices. With sync on, Google Tasks is the common store: run Tasker
+on another computer, signed in to the same Google account, and it shows the same tasks, alongside
+Gmail, Calendar and your phone. Each Tasker keeps its own unsynced changes until you sync, and a
+task changed in two places at once comes up as a conflict for you to decide. With sync off, the
+tasks belong to that one Tasker; there is no sync between computers.
 
 - **Signing in:** **File → Sign in to Google…**, or **Sign in to Google…** in Settings (**Sign in again…** once signed in), runs
   `gws auth login` for Tasker's `gws` profile and opens Google's sign-in page in your browser (a
