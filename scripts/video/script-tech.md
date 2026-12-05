@@ -48,3 +48,6 @@ scene in `scripts/video/vo-tech/` (FLAC), made with Higgsfield (`seed_audio`, pr
 (`tech.mjs` prints each scene's start when it records. The busy slides stay up a few seconds
 after their line, for reading.) Both videos end with a QR code for the repository,
 `scripts/video/qr-github.svg`, made by `node scripts/video/qr.mjs <url> <out.svg>`.
+The README's clickable thumbnails (`docs/images/video-*.png`, with a play button and "Watch on
+YouTube") are made from the two thumbnails by `node scripts/video/readme-thumbs.mjs`; it holds each
+video's length, to update when a video changes.

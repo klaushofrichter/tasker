@@ -12,9 +12,12 @@ A Mac app for your tasks, with its own window and a menu-bar list of what is due
 Windows and Linux (new, see [Windows and Linux](#windows-and-linux)). Tasker is a
 [Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app.
 
-**Videos:** [a 60-second tour](https://youtu.be/bEl_o2vVvQg) of the app, and
-[how Tasker works](https://youtu.be/pw5VYjFaBe0) (2½ minutes: the two Google APIs, refresh and
-sync, Google's quirks, and what you need to set it up). Both show made-up sample tasks.
+| [![The Tasker tour, 1:04: watch on YouTube](docs/images/video-tour.png)](https://youtu.be/bEl_o2vVvQg) | [![How Tasker works, 2:38: watch on YouTube](docs/images/video-how-it-works.png)](https://youtu.be/pw5VYjFaBe0) |
+| :---: | :---: |
+| **The tour** (1 minute): the app's main views | **How Tasker works** (2½ minutes): the two Google APIs, refresh and sync, Google's quirks, setup |
+
+The videos play on YouTube (Ctrl-click, or ⌘-click on a Mac, to open them in a new tab). Both show
+made-up sample tasks.
 
 ## Why Tasker
 
