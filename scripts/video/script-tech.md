@@ -1,6 +1,6 @@
 # How Tasker works: technical video, script
 
-About 2¼ minutes: the approach (two Google APIs, refresh and sync), Google's quirks, and the
+About 2⅔ minutes: the approach (two Google APIs, refresh and sync), Google's quirks, and the
 prerequisites. Made by `npm run video:tech`, which writes `dist/video/tasker-how-it-works.mp4`
 (1920×1080, 30 fps) and `dist/video/tasker-how-it-works-thumbnail.png`. Mostly diagrams
 (`scripts/video/tech.html`), plus one scene of the sample tasks. The narration is one file per
@@ -20,7 +20,7 @@ scene in `scripts/video/vo-tech/` (FLAC), made with Higgsfield (`seed_audio`, pr
 | 9 | Google has its quirks. A date changed through REST drops the time, and an existing task can't be made to repeat. Tasker sends each change to the API that handles it correctly. | Three cards: Google's behavior and what Tasker does |
 | 10 | To set it up, install gws, and create a small Google Cloud project. Enable the Google Tasks API and the Tasks MCP API, publish the consent screen, and create a desktop OAuth client. | Checklist: brew install googleworkspace-cli; the two APIs; consent screen; Desktop OAuth client |
 | 11 | Put the client file in Tasker's own gws profile, and sign in from Tasker. Your tokens stay on your computer. | The profile commands; File → Sign in to Google…; tokens local, secrets on stdin |
-| 12 | Every change is tested against a fake Google that speaks both APIs, and against real Google Tasks on a test list. The details are in the setup guide and the architecture doc on GitHub. | CI with the fake Google; live tests on "Tasker Testing"; docs/SETUP.md, docs/ARCHITECTURE.md, the repo |
+| 12 | Every change is tested against a fake Google that speaks both APIs, and against real Google Tasks on a test list. The details are in the setup guide and the architecture doc on GitHub. | CI with the fake Google; live tests on "Tasker Testing"; docs/SETUP.md, docs/ARCHITECTURE.md, the repo, with a QR code |
 
 ## For YouTube
 
@@ -41,8 +41,10 @@ scene in `scripts/video/vo-tech/` (FLAC), made with Higgsfield (`seed_audio`, pr
 >
 > The tasks in this video are sample data. Narration: AI voice.
 
-**Chapters:** 0:00 Intro · 0:10 No server · 0:20 REST API · 0:28 MCP server · 0:40 Ids ·
-0:55 Refresh · 1:03 Sync · 1:16 Conflicts · 1:23 Google's quirks · 1:36 Prerequisites ·
-1:53 Sign in · 2:01 Tests and docs
+**Chapters:** 0:00 Intro · 0:10 No server · 0:20 REST API · 0:28 MCP server · 0:43 Ids ·
+1:00 Refresh · 1:08 Sync · 1:24 Conflicts · 1:31 Google's quirks · 1:48 Prerequisites ·
+2:09 Sign in · 2:20 Tests and docs
 
-(`tech.mjs` prints each scene's start when it records.)
+(`tech.mjs` prints each scene's start when it records. The busy slides stay up a few seconds
+after their line, for reading.) Both videos end with a QR code for the repository,
+`scripts/video/qr-github.svg`, made by `node scripts/video/qr.mjs <url> <out.svg>`.

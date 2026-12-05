@@ -17,7 +17,7 @@ voice **Nadine**). Each scene lasts as long as its line and its actions, whichev
 | 7 | And a briefing from Claude tells you where to start. | "A briefing from Claude" · open Briefing |
 | 8 | Your changes stay on your computer until you sync. If a task changed in both places, you choose which version wins. | "Local first. Sync when you are ready." · a task edited here and in Google; Sync (the ring pulses); conflict dialog, Keep mine, Apply |
 | 9 | A menu-bar list, on Mac, Windows and Linux, and Google sync is optional. | "In your menu bar, on Mac, Windows and Linux" · the menu-bar picture |
-| 10 | Tasker. Free and open source, built as a Claude artifact. | End card: Tasker · github.com/klaushofrichter/tasker |
+| 10 | Tasker. Free and open source, built as a Claude artifact. | End card: Tasker · github.com/klaushofrichter/tasker, with a QR code |
 
 ## For YouTube
 
