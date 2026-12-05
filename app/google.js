@@ -57,7 +57,7 @@
 
   const QUOTA = /quota exceeded|rate limit|RESOURCE_EXHAUSTED|\b429\b/i;
   function googleBackend({ gws, mcp, tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone, wait = ms => new Promise(r => setTimeout(r, ms)) }) {
-    const state = { ok: null, error: null, at: 0 };
+    const state = { ok: null, error: null, at: 0, missing: new Map() };   // missing: listId -> { missing, total }
     /* The MCP server: every call goes through here, which keeps its state for Settings. Reads skip
        a server that couldn't be reached for a minute (retryMcp() ends that); writes always try. */
     const resting = () => state.ok === false && Date.now() - state.at < 60e3;
@@ -102,7 +102,8 @@
     const api = {
       kind: 'google',
       canAddRepeat: false,
-      mcpState: () => ({ ok: state.ok, error: state.error }),
+      /* mismatch: lists where the MCP server didn't list tasks that REST did (their extras are unknown). */
+      mcpState: () => ({ ok: state.ok, error: state.error, mismatch: [...state.missing].map(([listId, v]) => ({ listId, ...v })) }),
       retryMcp() { state.at = 0; },
       async lists() { return pages(await gws(['tasks', 'tasklists', 'list', '--page-all', '--params', P({ maxResults: 100 })])).flatMap(p => p.items || []); },
       /* REST's tasks with the MCP server's extras joined in. When the server can't be reached the
@@ -112,7 +113,14 @@
         let more;
         try { more = new Map((await mcpList(listId, { state: completed ? 'ALL' : 'UNCOMPLETED' })).map(m => [m.id, m])); }
         catch { return tasks.map(t => ({ ...t, extra: null })); }
-        return tasks.map(t => { const m = more.get(toMcp(t.id)); return m ? merge(t, m) : { ...t, extra: {} }; });
+        /* A task the MCP server didn't list: its extras are not known (null), as when the server is
+           down. One such task can be a task made between the two reads; more, or a whole list, means
+           the two interfaces disagree, as they did over the default list's id. Settings warns then. */
+        const out = tasks.map(t => { const m = more.get(toMcp(t.id)); return m ? merge(t, m) : { ...t, extra: null }; });
+        const missing = out.filter(t => t.extra === null).length;
+        if (missing >= 2 || (missing && missing === tasks.length)) state.missing.set(listId, { missing, total: tasks.length });
+        else state.missing.delete(listId);
+        return out;
       },
       /* Completed occurrences of repeating tasks, completed in the last `days` days, for the
          next occurrences Google shows but doesn't list (E.upcoming). */

@@ -221,6 +221,7 @@ the live tests, a function for the fake.
 | What happens | What Tasker does |
 | --- | --- |
 | MCP server unreachable (network, not enabled in the Cloud project, token refused) | Lists load from REST with `extra: null`. Last known extras are kept. Reads skip the server for a minute; a manual Refresh tries again at once. The editor greys out Time, Repeat and Deadline and says why. Settings shows the state. A due-date change falls back to REST. A change to a time, repeat or deadline fails to sync with a clear message and stays queued |
+| The MCP server doesn't list tasks that REST lists (2 or more in a list, or all of them) | Those tasks get `extra: null` (unknown, last known extras kept), and `mcpState().mismatch` names the list; Settings shows a warning. This is how the default-list id mismatch would have shown. A single missing task is usually one made between the two reads and isn't reported |
 | MCP write quota hit | Waits and retries up to four times, then the sync reports the error and keeps the change queued |
 | A rule Google can't store (outside the subset) | `R.norm` gives `null`; the editor only builds rules inside the subset |
 | Google refuses a change (see quirks) | The sync reports Google's message; the change stays queued and can be reverted |

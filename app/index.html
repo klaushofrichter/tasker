@@ -1501,7 +1501,9 @@ function settingsAccount() {
   $('#sMcp').textContent = isLocal() || S.trying || S.sample ? '' : m?.ok ? "Times, repeats and deadlines: through Google's Tasks MCP server, with the same sign-in."
     : m?.ok === false ? `Times, repeats and deadlines can't be shown or changed: Google's Tasks MCP server can't be reached (${m.error}). Everything else works. See the setup guide.`
     : "Times, repeats and deadlines come from Google's Tasks MCP server; Tasker checks it at the next refresh.";
-  $('#sMcp').classList.toggle('warn', m?.ok === false);
+  const mm = !isLocal() && !S.trying && !S.sample && m?.ok ? m.mismatch || [] : [];
+  if (mm.length) $('#sMcp').textContent = `Google's Tasks MCP server didn't list ${mm.map(x => `${x.missing} of ${x.total} tasks in "${listName(x.listId)}"`).join(', ')}, so their times, repeats and deadlines may be missing. Refresh to try again; if it stays, please report it.`;
+  $('#sMcp').classList.toggle('warn', m?.ok === false || mm.length > 0);
   $('#sSignIn').hidden = S.trying || S.sample;
   $('#sSignIn').textContent = S.account ? 'Sign in again…' : 'Sign in to Google…';
 }

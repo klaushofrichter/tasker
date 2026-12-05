@@ -72,7 +72,9 @@ async function mcp(name, args) {
   calls++; return rawMcp(name, args);
 }
 let mcpDown = false;   // a scenario can take the MCP server away
-const G = googleBackend({ gws, mcp: (n, a) => mcpDown ? Promise.reject(Object.assign(new Error('fetch failed'), { unavailable: true })) : mcp(n, a), tz: () => TZ });
+let mcpBlind = false;  // or have it list no tasks (as it did for the default list under a wrong id)
+const G = googleBackend({ gws, mcp: (n, a) => mcpDown ? Promise.reject(Object.assign(new Error('fetch failed'), { unavailable: true }))
+  : mcpBlind && n === 'list_tasks' ? Promise.resolve({ tasks: [] }) : mcp(n, a), tz: () => TZ });
 
 /* ---------- helpers ---------- */
 let pass = 0, fail = 0;
@@ -119,7 +121,7 @@ async function wipe() {
   throw new Error('the test lists could not be emptied: ' + rest.join('; '));
 }
 async function scenario(name, fn) {
-  try { mcpDown = false; G.retryMcp(); await wipe(); await fn(); pass++; console.log('  ✓', name); }
+  try { mcpDown = mcpBlind = false; G.retryMcp(); await wipe(); await fn(); pass++; console.log('  ✓', name); }
   catch (e) { fail++; console.log('  ✗', name, '\n      ', e.message); }
 }
 
@@ -294,6 +296,19 @@ async function scenario(name, fn) {
       mcpDown = false; G.retryMcp();
       const back = await byTitle('Offline extras 2');
       eq([F(back).time, F(back).repeat], ['10:00', 'FREQ=DAILY'], 'time and repeat untouched');
+    });
+
+    await scenario('the MCP server lists none of a list\'s tasks: extras unknown, and a warning', async () => {
+      await make({ title: 'Blind 1', due: D(1), time: '10:00' });
+      await make({ title: 'Blind 2', due: D(2), repeat: 'FREQ=DAILY' });
+      eq(G.mcpState().mismatch, [], 'no warning while both agree');
+      mcpBlind = true;
+      const r = await remote();
+      ok(r.every(x => x.extra === null), 'extras unknown, not empty');
+      eq(G.mcpState().mismatch, [{ listId: LIST, missing: 2, total: 2 }], 'the list is named in the warning');
+      mcpBlind = false;
+      await remote();
+      eq(G.mcpState().mismatch, [], 'gone once they agree again');
     });
 
     await scenario('Google → this computer → Google: times, repeats and deadlines copied', async () => {
