@@ -44,9 +44,12 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 #syncBtn .sbadge:not(:empty){min-width:16px;height:16px;padding:0 4px;top:-4px;right:-6px}
 /* While syncing with Google: a pulsing ring around the button. The logo itself stays as Google draws it. */
 #syncBtn.busy{cursor:progress}
-#syncBtn.busy::after{content:'';position:absolute;inset:3px;border-radius:50%;border:2px solid #4285F4;pointer-events:none;animation:gring 1.2s ease-out infinite}
-@keyframes gring{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.25);opacity:0}}
-@media(prefers-reduced-motion:reduce){#syncBtn.busy::after{animation:none;transform:none;opacity:.8}}
+/* Syncing: a highlight circles the G (a ring with a bright arc, turning). */
+#syncBtn.busy::after{content:'';position:absolute;inset:2px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from 0deg,rgba(66,133,244,0) 0deg,rgba(66,133,244,.15) 120deg,#4285F4 300deg,#34A853 345deg,rgba(66,133,244,0) 360deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));
+  animation:sp 1s linear infinite}
+@media(prefers-reduced-motion:reduce){#syncBtn.busy::after{animation:none;background:#4285F4;opacity:.7}}
 #syncBtn:disabled{cursor:default}
 /* Briefing */
 .brief{max-height:calc(100vh - 210px);overflow-y:auto;margin:0 -4px;padding:0 4px}
@@ -792,7 +795,11 @@ async function refresh(mode = 'manual') {
 async function sync() {
   if (S.firstRun) return false;   // the welcome choice comes first
   if (S.syncing || S.loading) return;
-  if (!nPending()) { S.info = 'Nothing to sync.'; render(); return refresh('manual'); }
+  /* Nothing to send: only a refresh, but it shows on the Google button (Sync was pressed). */
+  if (!nPending()) {
+    S.info = 'Nothing to sync.'; S.syncRun = true; render();
+    try { return await refresh('manual'); } finally { S.syncRun = false; render(); }
+  }
   S.syncRun = true; render();
   let ok;
   try { ok = await refresh('sync'); } finally { S.syncRun = false; }

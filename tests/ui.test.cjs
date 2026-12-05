@@ -318,12 +318,16 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const SS = T.S;
     T.setRecords(T.E.create(SS.records, { title: 'Sync animation check', notes: '', due: null, status: 'needsAction', listId: SS.lists[0].id }).records);
     const run = T.sync();
-    check($('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'sync: the Google button pulses, Refresh stays still');
+    check($('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'sync: a highlight circles the Google button, Refresh stays still');
     await run; await sleep(150);
     check(!$('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'after the sync both are still');
     const r = T.refresh('manual');
     check($('#refresh').classList.contains('spin') && !$('#syncBtn').classList.contains('busy'), 'refresh: Refresh spins, the Google button stays still');
     await r; await sleep(50);
+    const n = T.sync();   // nothing to send: still the Google button, not Refresh
+    check($('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'sync with nothing to send: the Google button, not Refresh');
+    await n; await sleep(50);
+    check(!$('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'and both are still afterwards');
   }
   // times, repeats and deadlines: shown, edited, and synced (with Google's rules)
   {
