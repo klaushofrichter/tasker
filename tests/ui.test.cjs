@@ -315,6 +315,80 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const bad = SS.tasks.find(t => !t.links?.length); bad.links = [{ type: 'email', link: 'javascript:alert(1)' }]; w.eval('render()');
     check(!d.querySelector(`.row[data-key="${bad.key}"] .src`), 'only https links are shown'); delete bad.links;
   }
+  // times, repeats and deadlines: shown, edited, and synced (with Google's rules)
+  {
+    const SS = T.S, tk = T.todayKey(), byT = title => SS.tasks.find(t => t.title === title), rowOf = t => d.querySelector(`.row[data-key="${t.key}"]`);
+    const save = async () => { $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(60); };
+    const pick = (sel, v) => { $(sel).value = v; $(sel).dispatchEvent(new w.Event('change', { bubbles: true })); };
+    const added = !T.FILTERS.some(f => !f.lists.length && f.dates === 'any');
+    if (added) T.FILTERS.push({ id: 'allx', name: 'All', lists: [], dates: 'any', group: 'days' });
+    const all = T.FILTERS.find(f => !f.lists.length && f.dates === 'any');
+    SS.filter = all.id; w.eval('render()');
+    const patel = byT('Call Dr. Patel\'s office to confirm Tuesday'), priya = byT('One-on-one with Priya'), sec = byT('Security training due');
+    check(patel.time === '09:30' && /9:30/.test(rowOf(patel).querySelector('.tm')?.textContent), 'a task with a time shows it in the list');
+    check(!!rowOf(priya).querySelector('.rpi') && /Repeats: Weekly on/.test(rowOf(priya).querySelector('.rpi').title), 'a repeating task is marked, its rule in the tooltip');
+    check(!!rowOf(sec).querySelector('.dl') && sec.deadline === T.addDays(tk, 14), 'a deadline is shown');
+    const water = SS.upcoming.find(u => u.title === 'Water the plants');
+    check(water && water.due === T.addDays(tk, 2) && water.time === '08:00' && water.virtual, 'a completed repeating task shows its next time');
+    check(rowOf(water)?.classList.contains('virt') && !rowOf(water).querySelector('input.ck'), 'as a row of its own, not something to tick off');
+    check(!SS.tasks.some(t => t.title === 'Water the plants'), 'it is not a task to count (filters, the menu bar and Load count tasks)');
+    T.select(water.key); await sleep(20);
+    check(/next time this repeating task comes up/.test($('#detail').textContent) && !!$('#dLast'), 'its details say what it is');
+    T.select(patel.key); await sleep(20);
+    check(/9:30/.test($('#dDue').textContent), 'details: the time with the date');
+    T.select(priya.key); await sleep(20);
+    check(/Weekly on/.test($('#detail .meta').textContent), 'details: the repeat');
+    T.openDue(priya); check($('#dsClear').hidden, 'a repeating task keeps a date: no Clear in the date window'); $('#dsCancel').click();
+
+    // the editor: time, repeat, deadline
+    const slides = byT('Prepare slides for the team offsite');
+    T.openSheet(slides); await sleep(40);
+    check($('#fTime').value === '' && $('#fRepeat').value === '' && !$('#fTime').disabled && !$('#fDeadline').disabled, 'the editor has time, repeat and deadline');
+    const weekly = [...$('#fRepeat').options].find(o => o.dataset.kind === 'weekly');
+    check(/^Weekly on /.test(weekly.textContent), 'repeat choices come from the date: ' + weekly.textContent);
+    $('#fTime').value = '14:00'; pick('#fRepeat', weekly.value);
+    check($('#fDeadline').disabled && /replaces this task with a new repeating one/.test($('#xNote').textContent), 'making a Google task repeat says it will be replaced; no deadline with a repeat');
+    await save();
+    const ed = SS.records[slides.key];
+    check(ed?.changes.time === '14:00' && /^FREQ=WEEKLY;BYDAY=[A-Z]{2}$/.test(ed.changes.repeat), 'saved locally: ' + JSON.stringify(ed?.changes));
+    await T.sync(); await sleep(200);
+    const gs = SS.sampleStore.filter(t => t.title === 'Prepare slides for the team offsite');
+    check(gs.length === 1 && gs[0].id !== slides.id && gs[0].extra?.repeat === ed.changes.repeat && gs[0].extra?.time === '14:00', 'synced: replaced by a new repeating task with its time');
+
+    // a custom repeat on a new task
+    T.openSheet(); await sleep(40);
+    $('#fTitle').value = 'Water the ferns'; pick('#fDue', T.addDays(tk, 1));
+    pick('#fRepeat', 'custom');
+    check(!$('#rpBox').hidden, 'Custom… opens the repeat panel');
+    $('#rpN').value = '2'; pick('#rpUnit', 'WEEKLY');
+    for (const b of $('#rpDays').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.d === '0' || b.dataset.d === '4'));
+    pick('#rpEnd', 'count'); $('#rpCount').value = '5'; pick('#rpCount', '5');
+    check(/Every 2 weeks on Mon, Fri, 5 times/.test($('#xNote').textContent), 'the rule in words: ' + $('#xNote').textContent);
+    await save();
+    const fern = Object.values(SS.records).find(r => r.changes.title === 'Water the ferns');
+    check(fern?.changes.repeat === 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,FR;COUNT=5', 'saved: ' + fern?.changes.repeat);
+    // a repeat needs a date
+    T.openSheet(); await sleep(40);
+    $('#fTitle').value = 'Repeat without a date'; pick('#fDue', ''); pick('#fRepeat', 'FREQ=DAILY');
+    await save();
+    check($('#sheet').classList.contains('open') && /needs a due date/.test($('#xNote').textContent) && !Object.values(SS.records).some(r => r.changes.title === 'Repeat without a date'), 'a repeat without a date is not saved');
+    $('#cancel').click();
+    // stop repeating
+    const pr = byT('One-on-one with Priya');
+    T.openSheet(pr); await sleep(40);
+    check($('#fRepeat').selectedOptions[0].dataset.kind === 'weekly' && $('#fTime').value === '10:00', 'the editor shows the rule and time');
+    pick('#fRepeat', '');
+    check(/series ends with this occurrence/.test($('#xNote').textContent), 'stopping says what happens');
+    $('#cancel').click();
+    // without the MCP server, the fields are off and say why
+    SS.sample = false; SS.mcp = { ok: false, error: 'no network' };
+    T.openSheet(byT('Return library books')); await sleep(40);
+    check($('#xRow').classList.contains('off') && /MCP server.*no network/.test($('#xNote').textContent), 'MCP server unavailable: the fields are off, with the reason');
+    $('#cancel').click(); SS.sample = true; SS.mcp = null;
+    if (added) T.FILTERS.splice(T.FILTERS.findIndex(f => f.id === 'allx'), 1);
+    SS.filter = 'default'; w.eval('render()');
+    await T.sync(); await sleep(150);
+  }
   // filter editor: lists side by side, and words in the title or description
   {
     const before = JSON.stringify(T.FILTERS), wasFilter = T.S.filter;

@@ -236,7 +236,27 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .in{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .in:focus,.ed:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.datebox{display:flex;gap:6px;align-items:center}
+.three{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr);gap:10px}
+.rpx{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:-4px 0 12px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.rpl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.in.sm{width:auto;font-size:14px;padding:4px 8px}
+.rpdays button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:50%;width:30px;height:30px;font:inherit;font-size:12px;cursor:pointer}
+.rpdays button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.rpl label{display:flex;align-items:center;gap:5px}.rpl input[type=radio]{accent-color:var(--acc);margin:0}
+.xnote{margin:-4px 0 12px;font-size:12px;color:var(--mute)}.xnote:empty{display:none}.xnote.warn{color:var(--acc-ink)}
+#xRow.off{opacity:.5;pointer-events:none}
+.row .tm{font-variant-numeric:tabular-nums;color:var(--acc-ink);font-weight:600;font-size:12px;margin-right:7px}
+.row .rpi{color:var(--mute);margin-right:6px;display:inline-flex;vertical-align:-1px}
+.row .dl{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 6px;margin-left:8px;vertical-align:2px}
+.row .dl.hot{color:var(--acc-ink);border-color:var(--acc)}
+.row.virt{opacity:.62}.row.virt .t{font-style:italic}
+.ck.nx{border:1.5px dashed light-dark(#b9b7b2,#5d5d62);color:var(--mute);cursor:default}
+.pill svg{vertical-align:-1px}
+.vnote{color:var(--mute);font-size:14px;margin:0 0 16px}
+.datebox,.fld>.datebox{display:flex;gap:6px;align-items:center;margin:0;font-size:inherit;color:inherit;font-weight:inherit}
+.datebox .in{flex:1;min-width:0}.datebox .btn{white-space:nowrap}
+.datebox .clr{flex:none;width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--mute);cursor:pointer;font-size:16px;line-height:1}
+.datebox .clr:hover{color:var(--ink);border-color:var(--mute)}.datebox .clr:disabled{opacity:.4;cursor:default}
 .tb{display:flex;gap:2px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:3px;background:var(--bar)}
 .tb button{border:0;background:transparent;width:32px;height:30px;border-radius:6px;cursor:pointer;font-size:14px}
 .tb button:hover{background:var(--hover)}
@@ -307,6 +327,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
     <h4 id="sTitle">Tasker Settings</h4>
     <label class="chk"><input type="checkbox" id="sSync"><span>Sync with Google Tasks<small>Your tasks are also in Google Tasks, so you can see and change them in Gmail, Calendar, the Google Tasks apps and anything else that uses Google Tasks. Off: tasks are kept only on <span class="here">this Mac</span> (~/.config/tasker/tasks.json) and no Google sign-in is needed.</small></span></label>
     <div class="acctrow"><small id="sAcct"></small><button type="button" class="btn" id="sSignIn">Sign in to Google…</button></div>
+    <p class="xnote" id="sMcp"></p>
     <label class="fld"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label class="fld"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
     <label class="fld"><span>Days shown in Load (3 to 30)</span><input class="in" type="number" id="sDays" min="3" max="30" step="1" required></label>
@@ -380,6 +401,18 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
       <label class="fld"><span>Due</span><span class="datebox"><input class="in" type="date" id="fDue"><button type="button" class="btn" id="noDate">No date</button></span></label>
       <label class="fld"><span>List</span><select class="in" id="fList"></select></label>
     </div>
+    <div class="three" id="xRow">
+      <label class="fld"><span>Time</span><span class="datebox"><input class="in" type="time" id="fTime"><button type="button" class="clr" id="noTime" title="No time" aria-label="No time">×</button></span></label>
+      <label class="fld"><span>Repeat</span><select class="in" id="fRepeat"></select></label>
+      <label class="fld"><span>Deadline</span><span class="datebox"><input class="in" type="date" id="fDeadline"><button type="button" class="clr" id="noDeadline" title="No deadline" aria-label="No deadline">×</button></span></label>
+    </div>
+    <div class="rpx" id="rpBox" hidden>
+      <div class="rpl"><span>Every</span><input class="in sm" type="number" id="rpN" min="1" max="99" value="1" aria-label="Every how many"><select class="in sm" id="rpUnit" aria-label="Unit"><option value="DAILY">days</option><option value="WEEKLY">weeks</option><option value="MONTHLY">months</option><option value="YEARLY">years</option></select></div>
+      <div class="rpl rpdays" id="rpDays" role="group" aria-label="On these days"></div>
+      <div class="rpl" id="rpMonth" role="radiogroup" aria-label="Which day of the month"></div>
+      <div class="rpl"><span>Ends</span><select class="in sm" id="rpEnd" aria-label="Ends"><option value="never">never</option><option value="until">on</option><option value="count">after</option></select><input class="in sm" type="date" id="rpUntil" aria-label="End date"><input class="in sm" type="number" id="rpCount" min="1" max="999" value="10" aria-label="Number of times"><span id="rpTimes">times</span></div>
+    </div>
+    <p class="xnote" id="xNote" aria-live="polite"></p>
     <div class="fld"><span>Description</span>
       <div class="tb" role="toolbar" aria-label="Formatting">
         <button type="button" data-c="bold" title="Bold (⌘B)"><b>B</b></button>
@@ -395,6 +428,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
   </form>
 </div>
 <script src="engine.js"></script>
+<script src="google.js"></script>
 <script>
 {
 const E = window.TaskerEngine;
@@ -414,7 +448,8 @@ const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter
   needsAccess: false, appLook: false,
   gen: 0, googleAhead: false, checkedAt: 0, checkError: null,   // background check (gen counts finished reads)
   offerLocal: false, newFields: null, failedRecords: null,
-  trying: false, firstRun: false };   // trying: sample tasks in their own folder; firstRun: no Tasker files yet
+  trying: false, firstRun: false,   // trying: sample tasks in their own folder; firstRun: no Tasker files yet
+  doneRepeats: [], upcoming: [], mcp: null };   // completed occurrences of repeating tasks, next occurrences shown for them (E.upcoming), the MCP server's state
 const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google', briefing: true, briefModel: 'sonnet', briefEffort: 'medium' };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
@@ -485,7 +520,12 @@ function resolveFilters() {
   if (changed) saveFilters().catch(() => {});
 }
 const nPending = () => Object.keys(S.records).length;
-function recompute() { S.tasks = E.view(S.remote, S.records).filter(t => t.title || t.notes); }
+function recompute() {
+  S.tasks = E.view(S.remote, S.records).filter(t => t.title || t.notes);
+  /* The next occurrence of a repeating task whose current one is done: Google shows it, but lists it only from its date on. */
+  const ids = new Set(S.tasks.map(t => t.id));
+  S.upcoming = E.upcoming([...S.tasks, ...S.doneRepeats.filter(d => !ids.has(d.id))]);
+}
 
 /* ---------- gws bridge ---------- */
 /* Starts gws with Tasker's profile settings (env: ['NAME=value', …]). On macOS and Linux through
@@ -512,37 +552,75 @@ function run(args) {
     });
   });
 }
-const pages = out => out.split('\n').filter(l => l.trim().startsWith('{')).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
 const one = out => { const i = out.indexOf('{'); return i < 0 ? null : JSON.parse(out.slice(i)); };
-const P = o => JSON.stringify(o);
-const gapi = {
-  async get(listId, id) {
-    try { return one(await run(['tasks', 'tasks', 'get', '--params', P({ tasklist: listId, task: id })])); }
-    catch (e) { if (/404|not ?found/i.test(e.message)) return null; throw e; }
-  },
-  insert: async (listId, body) => one(await run(['tasks', 'tasks', 'insert', '--params', P({ tasklist: listId }), '--json', P(body)])),
-  patch: async (listId, id, body) => one(await run(['tasks', 'tasks', 'patch', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
-  update: async (listId, id, body) => one(await run(['tasks', 'tasks', 'update', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
-  del: async (listId, id) => { await run(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]); },
-  move: async (listId, id, dest) => one(await run(['tasks', 'tasks', 'move', '--params', P({ tasklist: listId, task: id, destinationTasklist: dest })])),
-  insertList: async title => one(await run(['tasks', 'tasklists', 'insert', '--json', P({ title })])),
-  async lists() { await initGws(); return pages(await run(['tasks', 'tasklists', 'list', '--page-all', '--params', P({ maxResults: 100 })])).flatMap(p => p.items || []); },
-  async list(listId, completed) {
-    const ps = pages(await run(['tasks', 'tasks', 'list', '--page-all', '--params', P({ tasklist: listId, maxResults: 100, showCompleted: !!completed, showHidden: !!completed })]));
-    return ps.flatMap(p => p.items || []);
-  },
-};
+
+/* ---------- Google's Tasks MCP server ----------
+   Times, repeats and deadlines aren't in Google's REST API; Google's Tasks MCP server has them
+   (see google.js and docs/ARCHITECTURE.md). Tasker calls it with curl, signed in as gws is: the
+   client and refresh token come from `gws auth export`, are swapped for an access token that is
+   kept in memory only, and every secret goes to curl on its standard input, never on a command
+   line. */
+const MCP_URL = 'https://tasksmcp.googleapis.com/mcp/v1';
+let TOKEN = null, MCP_N = 0;
+const unavailable = (msg, extra) => Object.assign(new Error(msg), { unavailable: true }, extra);
+const curlQ = v => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t') + '"';
+/* A POST with curl, its settings (and so the secrets) as a config file on standard input.
+   Resolves { status, body }. */
+async function curlPost(url, headers, body) {
+  const cfg = [`url = ${curlQ(url)}`, 'request = "POST"', 'silent', 'show-error', 'max-time = 60', ...headers.map(h => `header = ${curlQ(h)}`), `data-binary = ${curlQ(body)}`, `write-out = ${curlQ('\n%{http_code}')}`].join('\n') + '\n';
+  const curl = PLATFORM === 'win32' ? 'curl.exe' : '/usr/bin/curl';
+  let r;
+  try { r = await desktop.childProcess.exec(`${curl} -K -`, { input: cfg, timeout: 70000 }); }
+  catch (e) { throw unavailable('curl could not run: ' + e.message); }
+  const out = r.stdout || '', i = out.lastIndexOf('\n');
+  const status = +out.slice(i + 1).trim() || 0;
+  if (!status) throw unavailable((r.stderr || 'no answer').trim().split('\n').pop());
+  return { status, body: out.slice(0, i) };
+}
+async function mcpToken(fresh) {
+  if (!fresh && TOKEN && TOKEN.until > Date.now()) return TOKEN.value;
+  await initGws();
+  let c;
+  try { c = one(await run(['auth', 'export', '--unmasked'])); } catch (e) { throw unavailable('gws could not share its sign-in: ' + e.message); }
+  if (!c?.refresh_token || !c.client_id) throw unavailable('gws has no Google sign-in to share');
+  const r = await curlPost('https://oauth2.googleapis.com/token', ['Content-Type: application/x-www-form-urlencoded'],
+    new URLSearchParams({ client_id: c.client_id, client_secret: c.client_secret || '', refresh_token: c.refresh_token, grant_type: 'refresh_token' }).toString());
+  let j = null; try { j = JSON.parse(r.body); } catch {}
+  if (r.status !== 200 || !j?.access_token) throw unavailable('Google refused the sign-in: ' + (j?.error_description || j?.error || 'HTTP ' + r.status));
+  TOKEN = { value: j.access_token, until: Date.now() + ((j.expires_in || 3600) - 120) * 1000 };
+  return TOKEN.value;
+}
+/* One MCP tool call (JSON-RPC over HTTP). The server may answer as JSON or as an event stream. */
+async function mcpCall(name, args, again = false) {
+  const tok = await mcpToken(again);
+  const r = await curlPost(MCP_URL, ['Authorization: Bearer ' + tok, 'Content-Type: application/json', 'Accept: application/json, text/event-stream'],
+    JSON.stringify({ jsonrpc: '2.0', id: ++MCP_N, method: 'tools/call', params: { name, arguments: args } }));
+  if (r.status === 401 && !again) return mcpCall(name, args, true);
+  let j = null;
+  const text = r.body.trim();
+  try { j = JSON.parse(text.startsWith('{') ? text : text.split('\n').filter(l => l.startsWith('data:')).pop().slice(5)); } catch {}
+  if (r.status === 429 || /quota/i.test(j?.error?.message || '')) throw new Error('Quota exceeded: ' + (j?.error?.message || 'HTTP 429'));
+  if (!j?.result) throw unavailable(j?.error?.message || `The Tasks MCP server answered HTTP ${r.status}`);
+  if (j.result.isError) throw new Error(j.result.content?.[0]?.text || 'The Tasks MCP server refused the change');
+  return j.result.structuredContent || {};
+}
+const gapi = TaskerGoogle.googleBackend({ gws: async args => { await initGws(); return run(args); }, mcp: mcpCall });
 /* In the browser preview the "Google" side is an in-memory copy. */
 const sapi = {
   async get(listId, id) { return S.sampleStore.find(t => t.listId === listId && t.id === id) || null; },
   async insert(listId, body) { const t = { id: 's' + Date.now() + Math.random().toString(36).slice(2, 5), status: 'needsAction', ...body, listId, position: String(S.sampleStore.length).padStart(5, '0') }; S.sampleStore.push(t); return t; },
-  async patch(listId, id, body) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); Object.assign(t, body); return t; },
+  async patch(listId, id, body) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); const { extra, ...b } = body; Object.assign(t, b); if (extra) { t.extra = { ...t.extra, ...extra }; for (const k in t.extra) if (t.extra[k] == null) delete t.extra[k]; } return t; },
   async move(listId, id, dest) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); t.listId = dest; t.position = '0'; return t; },
   async update(listId, id, body) { const i = S.sampleStore.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw new Error('404 not found'); S.sampleStore[i] = { ...body, id, listId }; return S.sampleStore[i]; },
   async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
   async insertList(title) { const l = { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 5), title }; S.sampleLists.push(l); return l; },
   async lists() { return S.sampleLists.map(l => ({ ...l })); },
   async list(listId, completed) { return S.sampleStore.filter(t => t.listId === listId && (completed || t.status !== 'completed')).map(t => ({ ...t })); },
+  /* Like Google: an existing task can't be made to repeat; a completed one's next occurrence is a rule. */
+  canAddRepeat: false,
+  async recentRepeats(listIds) { return S.sampleStore.filter(t => listIds.includes(t.listId) && t.status === 'completed' && t.extra?.repeat).map(t => ({ ...t })); },
+  mcpState: () => ({ ok: true, error: null }),
+  retryMcp() {},
 };
 /* The local backend: tasks in ~/.config/tasker/tasks.json (in the browser preview, localStorage). */
 let LSTORE = null;
@@ -615,16 +693,21 @@ async function fetchFrom(b, completed) {
   return { lists, tasks };
 }
 async function fetchRemote({ completed = false } = {}) {
-  const r = await fetchFrom(api(), completed);
+  const b = api(), r = await fetchFrom(b, completed);
   S.lists = r.lists;
+  /* Times, repeats and deadlines the MCP server couldn't give this time (extra: null): the last known. */
+  const prev = new Map(S.remote.map(t => [t.id, t.extra]));
+  for (const t of r.tasks) if (t.extra === null && prev.get(t.id)) t.extra = prev.get(t.id);
+  if (b.recentRepeats) S.doneRepeats = await b.recentRepeats(r.lists.map(l => l.id)).catch(() => S.doneRepeats);
+  S.mcp = b.mcpState?.() || null;
   return r.tasks;
 }
 /* In Google mode the last data read from Google is kept on disk, so Tasker opens at once. */
-const saveCache = () => !isLocal() && writeJSON('google-cache.json', { at: Date.now(), account: S.account || null, lists: S.lists, tasks: S.remote }).catch(() => {});
+const saveCache = () => !isLocal() && writeJSON('google-cache.json', { at: Date.now(), account: S.account || null, lists: S.lists, tasks: S.remote, doneRepeats: S.doneRepeats }).catch(() => {});
 async function loadCache() {
   const c = await readJSON('google-cache.json', null);
   if (!c || !Array.isArray(c.tasks)) return false;
-  S.lists = c.lists || []; S.remote = c.tasks; S.account ||= c.account || ''; S.lastLoad = c.at || 0;
+  S.lists = c.lists || []; S.remote = c.tasks; S.doneRepeats = c.doneRepeats || []; S.account ||= c.account || ''; S.lastLoad = c.at || 0;
   resolveFilters(); recompute(); render(); updateTray();
   return true;
 }
@@ -658,6 +741,7 @@ async function refresh(mode = 'manual') {
   if (S.firstRun) return false;   // the welcome choice comes first
   if (S.loading || S.needsAccess) return false;
   S.loading = true; S.error = null; spin(true);
+  if (mode === 'manual') api().retryMcp?.();
   let ok = true;
   try {
     const remote = await fetchRemote();
@@ -709,7 +793,7 @@ function setRecords(recs) {
 /* With tasks stored on this Mac there is nobody else to sync with: changes are written straight away. */
 async function saveLocal() { if (isLocal() && nPending() && !S.syncing && !S.loading && S.records !== S.failedRecords) await push(); }
 function setDone(t, done) { setRecords(E.edit(S.records, t, { ...t, status: done ? 'completed' : 'needsAction' })); }
-function revert(t) { setRecords(E.revert(S.records, t.key)); if (!S.tasks.find(x => x.key === S.sel)) { S.sel = null; render(); } }
+function revert(t) { setRecords(E.revert(S.records, t.key)); if (!findTask(S.sel)) { S.sel = null; render(); } }
 
 /* ---------- Markdown <-> rich text ---------- */
 function toMd(node) {
@@ -786,8 +870,17 @@ function dayName(k) {
   if (diff > 1 && diff < 7) return keyDate(k).toLocaleDateString(undefined, { weekday: 'long' });
   return fmtShort(k);
 }
-const byDue = (a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || (a.isNew - b.isNew) || (a.position || '').localeCompare(b.position || '') || (a.title || '').localeCompare(b.title || '');
-const visible = () => { const f = curF(); return S.tasks.filter(t => matchF(f, t)).sort(byDue); };
+/* Within a day, tasks with a time come first, in time order. */
+const byDue = (a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || (a.time || '99').localeCompare(b.time || '99') || (a.isNew - b.isNew) || (a.position || '').localeCompare(b.position || '') || (a.title || '').localeCompare(b.title || '');
+/* The tasks a filter shows, with the next occurrences of repeating tasks (E.upcoming). */
+const visible = () => { const f = curF(); return [...S.tasks, ...S.upcoming].filter(t => matchF(f, t)).sort(byDue); };
+const findTask = key => S.tasks.find(x => x.key === key) || S.upcoming.find(x => x.key === key);
+const fmtTime = hm => { const [h, m] = hm.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+const repeatText = r => E.R.text(r, fmtShort);
+/* A repeat that has ended with this occurrence (how Google stops one) counts as none. */
+const repeats = t => !!t.repeat && (!dueOf(t) || !!E.R.next(t.repeat, dueOf(t)));
+const REPEAT_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
+const FLAG_ICON = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/></svg>';
 const conflictKeys = () => new Set(S.conflicts.map(c => c.key));
 
 /* Where Google says a task came from: an email (links, from Gmail) or an assignment in Docs or Chat
@@ -802,10 +895,13 @@ function sources(t) {
 const MAIL_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
 const LINK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
 function rowHtml(t, ck) {
-  const sub = plain(t.notes);
-  return `<div class="row${t.key === S.sel ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" tabindex="0">
-    <input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>
-    <div class="t">${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}</div>
+  const sub = plain(t.notes), tk = todayKey();
+  const tags = (t.time ? `<span class="tm">${esc(fmtTime(t.time))}</span>` : '')
+    + (t.repeat && repeats(t) ? `<span class="rpi" title="Repeats: ${esc(repeatText(t.repeat))}">${REPEAT_ICON}</span>` : '');
+  const dl = (t.deadline ? `<span class="dl${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline: ${esc(fmtLong(t.deadline))}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
+  return `<div class="row${t.key === S.sel ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
+    ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
+    <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}${dl}</div>
     <div class="l">${curF().lists.length !== 1 && S.lists.length > 1 ? esc(listName(t.listId)) : ''}</div>
     ${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
 }
@@ -889,7 +985,7 @@ const DUE_SHORTCUTS = [
   ['week', 'In a week', () => addDays(todayKey(), 7)],
   ['month', 'In a month', () => addMonths(todayKey(), 1)],
 ];
-function setDue(t, k) { setRecords(E.edit(S.records, t, { ...t, due: k })); }
+function setDue(t, k) { setRecords(E.edit(S.records, t, { ...t, due: k, ...(!k && { time: null }) })); }
 /* The due-date window: quick choices and this month and next, from today on (no past dates). */
 let DUE_FOR = null;
 const WEEK_START = (() => { try { const d = new Intl.Locale(navigator.language).getWeekInfo?.() || new Intl.Locale(navigator.language).weekInfo; return (d?.firstDay ?? 7) % 7; } catch { return 0; } })();   // 0 = Sunday
@@ -908,7 +1004,7 @@ function openDue(t) {
   const tk = todayKey(), cur = dueOf(t), now = keyDate(tk);
   $('#dsQuick').innerHTML = DUE_SHORTCUTS.map(([id, label, fn]) => { const k = fn(); return `<button type="button" data-due="${id}" title="${esc(fmtLong(k))}" aria-current="${cur === k}">${label}</button>`; }).join('');
   $('#dsCals').innerHTML = calHtml(now.getFullYear(), now.getMonth(), tk, cur) + calHtml(now.getFullYear(), now.getMonth() + 1, tk, cur);
-  $('#dsClear').hidden = !cur;
+  $('#dsClear').hidden = !cur || !!t.repeat;   // a repeating task always has a date (Google requires one)
   $('#dsheet').classList.add('open');
   ($('#dsCals [aria-current=true]:not(:disabled)') || $('#dsCals .today'))?.focus();   // a past date is shown but can't be picked
 }
@@ -998,10 +1094,10 @@ function openBrief() {
 function briefPrompt(g) {
   let n = 0; const refs = {};
   const item = t => { const ref = 't' + (++n); refs[ref] = t.key; const notes = t.notes ? plain(t.notes).slice(0, 160) : '';
-    return { ref, title: t.title || '(untitled)', list: listName(t.listId), due: dueOf(t) + ' (' + keyDate(dueOf(t)).toLocaleDateString('en-US', { weekday: 'long' }) + ')', ...(notes && { notes }) }; };
+    return { ref, title: t.title || '(untitled)', list: listName(t.listId), due: dueOf(t) + ' (' + keyDate(dueOf(t)).toLocaleDateString('en-US', { weekday: 'long' }) + ')', ...(t.time && { time: t.time }), ...(t.repeat && { repeats: E.R.text(t.repeat) }), ...(t.deadline && { deadline: t.deadline }), ...(notes && { notes }) }; };
   const data = { overdue: g.overdue.slice(0, 40).map(item), today: g.today.slice(0, 40).map(item), upcoming: g.upcoming.slice(0, 40).map(item) };
   const prompt = `You write a short daily briefing inside a to-do app. Today is ${keyDate(g.tk).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (${g.tk}).
-The person's open tasks are below as JSON in three groups: overdue, due today, and coming up in the next ${BRIEF_DAYS} days. Each task has a ref, title, list, due date and maybe the start of its description.
+The person's open tasks are below as JSON in three groups: overdue, due today, and coming up in the next ${BRIEF_DAYS} days. Each task has a ref, title, list, due date and maybe a time of day, how it repeats, a deadline and the start of its description.
 
 Return only a JSON object, no other text:
 {"summary": "...", "focus": [{"ref": "t1", "why": "..."}], "overdue": "...", "today": "...", "upcoming": "..."}
@@ -1071,15 +1167,27 @@ function previewSample(prompt) {
 }
 
 function renderDetail() {
-  const t = S.tasks.find(x => x.key === S.sel);
+  const t = findTask(S.sel);
   $('#main').classList.toggle('nodetail', !t);
   if (!t) { $('#detail').innerHTML = ''; return; }
   const k = dueOf(t), tk = todayKey();
-  $('#detail').innerHTML = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  const close = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  if (t.virtual) {
+    $('#detail').innerHTML = `${close}<h3>${esc(t.title || '(untitled)')}</h3>
+      <div class="meta"><span class="pill">${esc(dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k)))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</span><span class="pill">${REPEAT_ICON} ${esc(repeatText(t.repeat))}</span><span class="pill">${esc(listName(t.listId))}</span></div>
+      <p class="vnote">The next time this repeating task comes up. ${isLocal() ? '' : 'Google Tasks shows it already; once Google lists it as a task of its own, it can be changed and completed here too.'}</p>
+      <div class="dbar"><button class="btn" id="dLast">Show the last one</button></div>`;
+    return;
+  }
+  const dueText = k ? esc(dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k))) + (t.time ? ' · ' + esc(fmtTime(t.time)) : '') + (k < tk ? ' · overdue' : '') : 'No date';
+  const extraPills = (t.repeat ? `<span class="pill" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '')
+    + (t.deadline ? `<span class="pill${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline">${FLAG_ICON} Deadline ${esc(fmtShort(t.deadline))}</span>` : '');
+  const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
+  $('#detail').innerHTML = `${close}
     <h3>${esc(t.title || '(untitled)')}</h3>
-    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}" id="dDue" title="Change the due date" aria-haspopup="dialog">${k ? esc(dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k))) + (k < tk ? ' · overdue' : '') : 'No date'}</button><span class="pill">${esc(listName(t.listId))}</span>${t.status === 'completed' ? '<span class="pill">Done</span>' : ''}${t.pending ? `<span class="pill hot">${t.isNew ? 'New, not synced' : 'Not synced'}</span>` : ''}</div>
+    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}<span class="pill">${esc(listName(t.listId))}</span>${t.status === 'completed' ? '<span class="pill">Done</span>' : ''}${t.pending ? `<span class="pill hot">${t.isNew ? 'New, not synced' : 'Not synced'}</span>` : ''}</div>
     <div class="notes">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
-    ${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}
+    ${files}${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}
     <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.pending ? `<button class="btn" id="dRevert">${t.isNew ? 'Delete draft' : 'Revert'}</button>` : ''}${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}</div>`;
 }
 
@@ -1108,8 +1216,9 @@ function ask(title, text, buttons) {
 
 /* ---------- consolidation dialog ---------- */
 let CF = { keep: {}, andSync: false };
-const fv = (f, v) => f === 'due' ? (v ? fmtShort(v) : 'No date') : f === 'status' ? (v === 'completed' ? 'Done' : 'Open') : f === 'notes' ? (v ? plain(v).slice(0, 140) : '(empty)') : (v || '(empty)');
-const FN = { title: 'Title', notes: 'Description', due: 'Due', status: 'Status' };
+const fv = (f, v) => f === 'due' ? (v ? fmtShort(v) : 'No date') : f === 'deadline' ? (v ? fmtShort(v) : 'None') : f === 'time' ? (v ? fmtTime(v) : 'No time') : f === 'repeat' ? (v ? repeatText(v) : "Doesn't repeat")
+  : f === 'status' ? (v === 'completed' ? 'Done' : 'Open') : f === 'notes' ? (v ? plain(v).slice(0, 140) : '(empty)') : (v || '(empty)');
+const FN = { title: 'Title', notes: 'Description', due: 'Due', status: 'Status', time: 'Time', repeat: 'Repeat', deadline: 'Deadline' };
 function openConflicts(andSync) {
   CF = { keep: Object.fromEntries(S.conflicts.map(c => [c.key, true])), andSync };
   $('#cfApply').textContent = andSync ? 'Apply and sync' : 'Apply';
@@ -1158,12 +1267,110 @@ function openSheet(t) {
   $('#fList').value = t?.listId || (f.lists.length === 1 ? f.lists[0] : (lists.find(l => lname(l) === 'Current') || lists[0])?.id) || '';
   $('#fNotes').innerHTML = t?.notes ? mdToHtml(t.notes, true) : '';
   S.notesShown = $('#fNotes').innerHTML;
+  $('#fTime').value = t?.time || '';
+  $('#fDeadline').value = t?.deadline || '';
+  RP = { rule: t?.repeat || null };
+  fillRepeat(t?.repeat || '');
+  $('#rpBox').hidden = true;
+  extrasUi();
   $('#fMsg').textContent = isLocal() ? `Saved on ${here()}.` : `Saved on ${here()}. Sync writes it to Google.`;
   $('#lk').classList.remove('open');
   $('#sheet').classList.add('open');
   setTimeout(() => $('#fTitle').focus(), 30);
 }
 const closeSheet = () => $('#sheet').classList.remove('open');
+
+/* Time, repeat and deadline in the editor. With Google they need the Tasks MCP server. */
+const extrasOk = () => isLocal() || S.sample || S.mcp?.ok !== false;
+const DAYS2 = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+const dowOf = k => (keyDate(k).getDay() + 6) % 7;   // 0 = Monday
+const dayLong = i => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'long' });   // 2024-01-01 was a Monday
+let RP = { rule: null };
+/* Repeat choices for the date in the editor, as rules; the task's own rule if it's none of them. */
+function repeatChoices(k) {
+  const d = keyDate(k).getDate(), w = Math.ceil(d / 7), last = d + 7 > new Date(keyDate(k).getFullYear(), keyDate(k).getMonth() + 1, 0).getDate();
+  const nth = w <= 4 ? w : -1, ord = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', '-1': 'last' };
+  const out = [['', "Doesn't repeat", 'none'], ['FREQ=DAILY', 'Daily', 'daily'], ['FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'Every weekday (Monday to Friday)', 'weekdays'], [`FREQ=WEEKLY;BYDAY=${DAYS2[dowOf(k)]}`, `Weekly on ${dayLong(dowOf(k))}`, 'weekly'],
+    [`FREQ=MONTHLY;BYMONTHDAY=${d}`, `Monthly on day ${d}`, 'monthday'], [`FREQ=MONTHLY;BYDAY=${nth}${DAYS2[dowOf(k)]}`, `Monthly on the ${ord[nth]} ${dayLong(dowOf(k))}`, nth === -1 ? 'monthlast' : 'monthwd']];
+  if (last && nth !== -1) out.push([`FREQ=MONTHLY;BYDAY=-1${DAYS2[dowOf(k)]}`, `Monthly on the last ${dayLong(dowOf(k))}`, 'monthlast']);
+  out.push(['FREQ=YEARLY', `Yearly on ${keyDate(k).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}`, 'yearly']);
+  return out;
+}
+/* Fills the Repeat choices for the editor's date and selects `rule` (or, when the date changed,
+   the same kind of choice: "Weekly" stays weekly, on the new date's weekday). */
+function fillRepeat(rule, kind) {
+  const k = $('#fDue').value || todayKey(), list = repeatChoices(k), r = rule ? E.R.complete(rule, k) : '';
+  const match = !kind && list.find(([v]) => v && E.R.complete(v, k) === r);
+  if (r && !kind && !match) list.push([r, repeatText(r), 'own']);
+  list.push(['custom', 'Custom…', 'custom']);
+  $('#fRepeat').innerHTML = list.map(([v, l, kd]) => `<option value="${esc(v)}" data-kind="${kd}">${esc(l)}</option>`).join('');
+  $('#fRepeat').value = kind ? (list.find(x => x[2] === kind)?.[0] ?? '') : match ? match[0] : r;
+}
+/* The custom repeat panel, from a rule. */
+function openCustom(rule) {
+  const k = $('#fDue').value || todayKey(), r = E.R.parse(rule) || { freq: 'WEEKLY', interval: 1, days: [dowOf(k)] };
+  $('#rpN').value = r.interval; $('#rpUnit').value = r.freq;
+  $('#rpDays').innerHTML = DAYS2.map((d, i) => `<button type="button" data-d="${i}" aria-pressed="${(r.days?.length ? r.days : [dowOf(k)]).includes(i)}" title="${esc(dayLong(i))}">${esc(dayLong(i).slice(0, 2))}</button>`).join('');
+  const d = keyDate(k).getDate(), w = Math.ceil(d / 7), mw = r.monthWeekday, mode = mw ? (mw.week === -1 ? 'lastwd' : 'wd') : r.monthDay === -1 ? 'last' : 'day';
+  $('#rpMonth').innerHTML = [['day', `On day ${d}`], ...(w <= 4 ? [['wd', `On the ${['first', 'second', 'third', 'fourth'][w - 1]} ${dayLong(dowOf(k))}`]] : []), ['lastwd', `On the last ${dayLong(dowOf(k))}`], ['last', 'On the last day']]
+    .map(([v, l]) => `<label><input type="radio" name="rpm" value="${v}"${v === mode ? ' checked' : ''}> ${esc(l)}</label>`).join('');
+  if (!$('#rpMonth input:checked')) $('#rpMonth input').checked = true;
+  $('#rpEnd').value = r.count ? 'count' : r.until ? 'until' : 'never';
+  $('#rpUntil').value = r.until || ''; $('#rpCount').value = r.count || 10;
+  $('#rpBox').hidden = false;
+  customUi();
+}
+function customUi() {
+  const u = $('#rpUnit').value, n = +$('#rpN').value || 1, e = $('#rpEnd').value;
+  $('#rpUnit').querySelectorAll('option').forEach(o => o.textContent = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[o.value] + (n === 1 ? '' : 's'));
+  $('#rpDays').hidden = u !== 'WEEKLY'; $('#rpMonth').hidden = u !== 'MONTHLY';
+  $('#rpUntil').hidden = e !== 'until'; $('#rpCount').hidden = $('#rpTimes').hidden = e !== 'count';
+}
+/* The rule the custom panel describes. */
+function customRule() {
+  const k = $('#fDue').value || todayKey(), r = { freq: $('#rpUnit').value, interval: Math.max(1, Math.min(99, Math.round(+$('#rpN').value) || 1)) };
+  if (r.freq === 'WEEKLY') { r.days = [...$('#rpDays').querySelectorAll('[aria-pressed=true]')].map(b => +b.dataset.d); if (!r.days.length) r.days = [dowOf(k)]; }
+  if (r.freq === 'MONTHLY') {
+    const m = $('#rpMonth input:checked')?.value || 'day';
+    if (m === 'day') r.monthDay = keyDate(k).getDate(); else if (m === 'last') r.monthDay = -1;
+    else r.monthWeekday = { week: m === 'lastwd' ? -1 : Math.ceil(keyDate(k).getDate() / 7), day: dowOf(k) };
+  }
+  if ($('#rpEnd').value === 'count') r.count = Math.max(1, Math.round(+$('#rpCount').value) || 1);
+  if ($('#rpEnd').value === 'until' && $('#rpUntil').value) r.until = $('#rpUntil').value;
+  return E.R.format(r);
+}
+const chosenRepeat = () => { const v = $('#fRepeat').value; return v === 'custom' ? customRule() : v || null; };
+/* What can be set, and what the change will do in Google. */
+function extrasUi() {
+  const t = S.editing, due = $('#fDue').value, rule = chosenRepeat(), ok = extrasOk();
+  $('#xRow').classList.toggle('off', !ok);
+  for (const id of ['#fTime', '#noTime', '#fRepeat', '#fDeadline', '#noDeadline']) $(id).disabled = !ok;
+  if (ok) { $('#fTime').disabled = $('#noTime').disabled = !due; $('#fDeadline').disabled = $('#noDeadline').disabled = !!rule; }
+  let note = '', warn = false;
+  if (!ok) { note = `Times, repeats and deadlines need Google's Tasks MCP server, which can't be reached right now${S.mcp?.error ? ': ' + S.mcp.error : '.'}`; warn = true; }
+  else if (rule && !due) { note = 'A repeating task needs a due date: its first time.'; warn = true; }
+  else if (rule && t && !t.isNew && !t.repeat && !isLocal()) { note = "Google can't make an existing task repeat, so Sync replaces this task with a new repeating one." + (sources(t).length ? ' The new task loses the link to where this one came from.' : ''); warn = true; }
+  else if (!rule && t?.repeat && repeats(t)) note = isLocal() ? 'It no longer repeats.' : 'The series ends with this occurrence: it no longer repeats.';
+  else if (rule && t?.repeat && E.R.complete(rule, due) !== E.R.complete(t.repeat, due)) note = 'The new repeat applies to every coming occurrence.';
+  else if (rule) note = `${repeatText(E.R.complete(rule, due))}, starting ${fmtShort(due)}.`;
+  $('#fDeadline').title = rule ? "A repeating task can't have a deadline (Google Tasks doesn't allow one)." : 'A deadline, besides the date you plan to do it';
+  $('#xNote').textContent = note; $('#xNote').classList.toggle('warn', warn);
+}
+$('#fDue').addEventListener('change', () => {
+  const o = $('#fRepeat').selectedOptions[0], kind = o?.dataset.kind;
+  if (kind === 'custom') { const r = customRule(); fillRepeat(r); $('#fRepeat').value = 'custom'; openCustom(r); }
+  else if (kind === 'own') fillRepeat(o.value);
+  else fillRepeat('', kind);
+  if (!$('#fDue').value) $('#fTime').value = '';
+  extrasUi();
+});
+$('#fRepeat').addEventListener('change', () => { if ($('#fRepeat').value === 'custom') openCustom(RP.rule || null); else $('#rpBox').hidden = true; if (chosenRepeat()) $('#fDeadline').value = ''; extrasUi(); });
+$('#rpBox').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); extrasUi(); } });
+$('#rpBox').addEventListener('change', () => { customUi(); extrasUi(); });
+$('#rpBox').addEventListener('input', () => { customUi(); });
+$('#noTime').onclick = () => { $('#fTime').value = ''; };
+$('#noDeadline').onclick = () => { $('#fDeadline').value = ''; };
+$('#fDeadline').addEventListener('change', extrasUi);
 function showLink() {
   const sel = getSelection();
   savedRange = sel.rangeCount && $('#fNotes').contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
@@ -1185,6 +1392,16 @@ $('#form').addEventListener('submit', e => {
   const next = { title: $('#fTitle').value.trim(), due: $('#fDue').value || null, listId: $('#fList').value, notes: S.editing && $('#fNotes').innerHTML === S.notesShown ? (S.editing.notes || '') : cleanMd(toMd($('#fNotes'))) };
   if (!next.title) return;
   if (!next.listId) { $('#fMsg').textContent = 'No task list is loaded yet.'; return; }
+  if (extrasOk()) {
+    const rule = chosenRepeat();
+    if (rule && !next.due) { $('#fDue').focus(); return extrasUi(); }
+    /* As Google will store it (Weekly gets its weekday): what Tasker shows is what comes back. An
+       unchanged rule stays as it was, so an ended repeat isn't restarted by a save. */
+    const was = S.editing?.repeat;
+    next.repeat = rule && !(was && E.R.complete(was, next.due) === E.R.complete(rule, next.due)) ? E.R.complete(rule, next.due) : rule ? was : null;
+    next.time = next.due && $('#fTime').value ? $('#fTime').value : null;
+    next.deadline = next.repeat ? null : $('#fDeadline').value || null;
+  }
   let key;
   if (S.editing) { const t = S.tasks.find(x => x.key === S.editing.key) || S.editing; setRecords(E.edit(S.records, t, { ...t, ...next })); key = t.key; }
   else { const r = E.create(S.records, { ...next, status: 'needsAction' }); setRecords(r.records); key = r.key; }
@@ -1192,7 +1409,7 @@ $('#form').addEventListener('submit', e => {
   reveal(key);
 });
 $('#cancel').onclick = closeSheet;
-$('#noDate').onclick = () => { $('#fDue').value = ''; };
+$('#noDate').onclick = () => { $('#fDue').value = ''; $('#fTime').value = ''; extrasUi(); };
 document.querySelectorAll('.tb [data-c]').forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); document.execCommand(b.dataset.c); }));
 $('#lkBtn').addEventListener('mousedown', e => { e.preventDefault(); showLink(); });
 $('#lkOk').onclick = applyLink;
@@ -1268,6 +1485,12 @@ function openSettings() {
 }
 function settingsAccount() {
   $('#sAcct').textContent = S.trying ? 'Not while you try sample tasks.' : S.account ? `Signed in as ${S.account}` : 'Not signed in to Google.';
+  /* Times, repeats and deadlines come from Google's Tasks MCP server (google.js). */
+  const m = S.mcp;
+  $('#sMcp').textContent = isLocal() || S.trying || S.sample ? '' : m?.ok ? "Times, repeats and deadlines: through Google's Tasks MCP server, with the same sign-in."
+    : m?.ok === false ? `Times, repeats and deadlines can't be shown or changed: Google's Tasks MCP server can't be reached (${m.error}). Everything else works. See the setup guide.`
+    : "Times, repeats and deadlines come from Google's Tasks MCP server; Tasker checks it at the next refresh.";
+  $('#sMcp').classList.toggle('warn', m?.ok === false);
   $('#sSignIn').hidden = S.trying || S.sample;
   $('#sSignIn').textContent = S.account ? 'Sign in again…' : 'Sign in to Google…';
 }
@@ -1707,8 +1930,9 @@ $('#list').addEventListener('click', e => {
 });
 $('#list').addEventListener('keydown', e => { const r = e.target.closest('.row'); if (r && (e.key === 'Enter' || e.key === ' ') && !e.target.matches('input')) { e.preventDefault(); select(r.dataset.key); } });
 $('#detail').addEventListener('click', e => {
-  const t = S.tasks.find(x => x.key === S.sel);
+  const t = S.tasks.find(x => x.key === S.sel), v = S.upcoming.find(x => x.key === S.sel);
   if (e.target.closest('#close')) { S.sel = null; render(); }
+  else if (v && e.target.closest('#dLast')) { const last = S.tasks.find(x => x.id === v.of); if (last) reveal(last.key); else { S.info = `The last "${v.title}" was completed on ${fmtShort(dueOf(S.doneRepeats.find(d => d.id === v.of)) || v.due)}; completed tasks aren't shown.`; render(); } }
   else if (t && e.target.closest('#dDone')) setDone(t, t.status !== 'completed');
   else if (t && e.target.closest('#dEdit')) openSheet(t);
   else if (t && e.target.closest('#dRevert')) revert(t);
@@ -1795,7 +2019,7 @@ let trayOk = false;
 function trayModel() {
   const tk = todayKey(), tf = FILTERS.find(f => f.id === SET.trayFilter);
   const top = openDated(tf).sort(byDue).slice(0, 10);
-  const label = t => { const k = dueOf(t), n = (t.title || '(untitled)'); return `${k < tk ? 'Overdue' : dayName(k)}  ·  ${n.length > 48 ? n.slice(0, 47) + '…' : n}`; };
+  const label = t => { const k = dueOf(t), n = (t.title || '(untitled)'); return `${k < tk ? 'Overdue' : dayName(k)}${t.time ? ' ' + fmtTime(t.time) : ''}  ·  ${n.length > 48 ? n.slice(0, 47) + '…' : n}`; };
   const np = nPending();
   const menu = [
     ...(top.length ? top.map(t => ({ label: label(t), click: () => showTask(t.key) })) : [{ label: S.error ? 'Could not load tasks' : 'No dated tasks', enabled: false }]),
@@ -1918,6 +2142,17 @@ function sampleData() {
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
   /* Like a task added from Gmail: Google sets the link, Tasker only shows and keeps it. */
   tasks[0].links = [{ type: 'email', description: 'Northwind: Q4 invoice and timesheet', link: 'https://mail.google.com/mail/u/0/#inbox/sample' }];
+  /* Times, repeats and a deadline, as Google's Tasks MCP server gives them (task.extra). */
+  const ex = (title, extra) => { const t = tasks.find(x => x.title === title); t.extra = { ...extra, ...(extra.repeat && { repeat: E.R.complete(extra.repeat, t.due.slice(0, 10)) }) }; };
+  ex('Call Dr. Patel\'s office to confirm Tuesday', { time: '09:30' });
+  ex('One-on-one with Priya', { time: '10:00', repeat: 'FREQ=WEEKLY' });
+  ex('Submit expense report', { repeat: 'FREQ=MONTHLY' });
+  ex('Security training due', { deadline: addDays(tk, 14) });
+  ex('Quarterly budget check-in', { time: '15:00' });
+  tasks.push({ id: 's' + tasks.length, title: 'Weekly review: inbox, calendar, next week', notes: '', status: 'needsAction', due: addDays(tk, 1) + 'T00:00:00.000Z', listId: 'a', position: String(tasks.length).padStart(5, '0'), extra: { time: '16:00', repeat: E.R.complete('FREQ=WEEKLY', addDays(tk, 1)) } });
+  ex('Renew car registration', { deadline: addDays(tk, 9) });
+  /* Watered yesterday, every 3 days: completed, so the next time shows as a repeat to come. */
+  tasks.push({ id: 's' + tasks.length, title: 'Water the plants', notes: '', status: 'completed', due: addDays(tk, -1) + 'T00:00:00.000Z', listId: 'b', position: String(tasks.length).padStart(5, '0'), extra: { repeat: 'FREQ=DAILY;INTERVAL=3', time: '08:00' } });
   return { lists, tasks };
 }
 const SAMPLE_FILTERS = () => [
@@ -1939,7 +2174,7 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, openBrief, fmtShort, todayKey, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, gwsSpawn, parseSet, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, openBrief, fmtShort, todayKey, addDays, openSheet, openDue, select, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, gwsSpawn, parseSet, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

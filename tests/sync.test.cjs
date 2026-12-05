@@ -6,6 +6,8 @@
 const { execFile } = require('child_process');
 const os = require('os');
 const E = require('../app/engine.js');
+/* These scenarios use Google's REST fields only; time, repeat and deadline (task.extra) are covered by tests/google.test.cjs. */
+const fieldsOf = t => { const f = E.fieldsOf(t); for (const k of E.XF) if (f[k] == null) delete f[k]; return f; };
 
 const LIVE = process.env.TASKER_LIVE === '1';
 const TEST_LIST = 'Tasker Testing';
@@ -87,7 +89,7 @@ const api = {
 /* The local backend, with its JSON document kept in memory (the app keeps it in ~/.config/tasker/tasks.json). */
 const memIO = () => { let json = null; return { async read() { return json && JSON.parse(json); }, async write(d) { json = JSON.stringify(d); }, get json() { return json; } }; };
 const byPos = (a, b) => String(a.position).localeCompare(String(b.position));
-const ordered = async (store, listId) => (await store.list(listId, true)).sort(byPos).map(E.fieldsOf);
+const ordered = async (store, listId) => (await store.list(listId, true)).sort(byPos).map(fieldsOf);
 async function dropList3() { if (LIST3) { const id = LIST3; LIST3 = null; await B.deleteList(id); } }
 async function remoteOf(listId, opts = {}) { guard(listId); return (await B.list(listId, !!opts.completed)).map(t => ({ ...t, listId })); }
 const remote = opts => remoteOf(LIST, opts);
@@ -155,11 +157,11 @@ async function scenario(name, fn) {
       const gl = (await B.lists()).filter(l => l.title === TEST_LIST3);
       eq(gl.length, 1, 'lists named ' + TEST_LIST3 + ' in Google');
       eq(gl[0].id, LIST3, 'list id');
-      const back = (await remoteOf(LIST3, { completed: true })).map(E.fieldsOf);
+      const back = (await remoteOf(LIST3, { completed: true })).map(fieldsOf);
       const byTitle = a => [...a].sort((x, y) => x.title.localeCompare(y.title));
       eq(byTitle(back), byTitle(want), 'tasks in Google');
-      const before = byTitle(local.map(t => E.fieldsOf(t)));
-      const after = byTitle(E.view((await remoteOf(LIST3, { completed: true })), {}).map(t => E.fieldsOf(t)));
+      const before = byTitle(local.map(t => fieldsOf(t)));
+      const after = byTitle(E.view((await remoteOf(LIST3, { completed: true })), {}).map(t => fieldsOf(t)));
       eq(after, before, 'view after sync equals view before sync');
     } finally { await dropList3(); }
   });
@@ -181,7 +183,7 @@ async function scenario(name, fn) {
     await E.push(recs, again);
     const t = await again.get(home.id, shelf.id);
     ok(t.status === 'completed' && t.completed && !t.due, 'done and no due date');
-    recs = E.edit({}, { ...shelf, base: E.fieldsOf(t) }, { ...E.fieldsOf(t), listId: home.id, status: 'needsAction' });
+    recs = E.edit({}, { ...shelf, base: fieldsOf(t) }, { ...fieldsOf(t), listId: home.id, status: 'needsAction' });
     await E.push(recs, again);
     ok((await again.get(home.id, shelf.id)).status === 'needsAction' && !(await again.get(home.id, shelf.id)).completed, 'un-done');
     eq(await again.get(home.id, 'nope'), null, 'unknown task');
@@ -276,13 +278,13 @@ async function scenario(name, fn) {
     const r = await E.push(records, api);
     eq(Object.keys(r.records).length, 0, 'records left');
     const rs = await remote(); eq(rs.length, 1, 'remote count');
-    eq(E.fieldsOf(rs[0]), { title: 'Created locally', notes: '**bold** note', due: today, status: 'needsAction' }, 'fields');
+    eq(fieldsOf(rs[0]), { title: 'Created locally', notes: '**bold** note', due: today, status: 'needsAction' }, 'fields');
   });
 
   await scenario('create with no date and no notes', async () => {
     const { records } = E.create({}, { title: 'Undated', notes: '', due: null, listId: LIST });
     await E.push(records, api);
-    eq(E.fieldsOf((await remote())[0]), { title: 'Undated', notes: '', due: null, status: 'needsAction' }, 'fields');
+    eq(fieldsOf((await remote())[0]), { title: 'Undated', notes: '', due: null, status: 'needsAction' }, 'fields');
   });
 
   await scenario('edit title, Google unchanged: no conflict, push updates', async () => {
@@ -326,14 +328,14 @@ async function scenario(name, fn) {
     const t = await seed('Has date', { due: today + 'T00:00:00.000Z' });
     const v = E.view(await remote(), {});
     await E.push(E.edit({}, vt(v, t.id), { ...vt(v, t.id), due: null }), api);
-    eq(E.fieldsOf(await task(t.id)).due, null, 'due cleared');
+    eq(fieldsOf(await task(t.id)).due, null, 'due cleared');
   });
 
   await scenario('clear the notes', async () => {
     const t = await seed('Has notes', { notes: 'remove me' });
     const v = E.view(await remote(), {});
     await E.push(E.edit({}, vt(v, t.id), { ...vt(v, t.id), notes: '' }), api);
-    eq(E.fieldsOf(await task(t.id)).notes, '', 'notes cleared');
+    eq(fieldsOf(await task(t.id)).notes, '', 'notes cleared');
   });
 
   await scenario('both sides edit the title: conflict, keep mine', async () => {
@@ -367,7 +369,7 @@ async function scenario(name, fn) {
     const d = await E.detect(await remote(), recs, api);
     eq(d.conflicts.length, 1, 'conflict reported');
     await E.push(E.resolve(d.records, d.conflicts, { [d.conflicts[0].key]: true }), api);
-    const f = E.fieldsOf(await task(t.id));
+    const f = fieldsOf(await task(t.id));
     eq([f.notes, f.due], ['my notes', tomorrow], 'merged fields');
   });
 
@@ -407,7 +409,7 @@ async function scenario(name, fn) {
     const d = await E.detect(rs, recs, api);
     eq(d.conflicts.map(c => [c.kind, c.remote.status]), [['changed', 'completed']], 'conflict');
     await E.push(E.resolve(d.records, d.conflicts, { [d.conflicts[0].key]: true }), api);
-    const f = E.fieldsOf(await task(t.id));
+    const f = fieldsOf(await task(t.id));
     eq([f.title, f.status], ['Edited here', 'completed'], 'my title kept, Google completion kept');
   });
 
@@ -453,7 +455,7 @@ async function scenario(name, fn) {
     const notes = 'Line 1 with "quotes" and \'apostrophes\'\n- bullet *italic* <u>under</u>\n[link](https://example.com?a=1&b=2)';
     const { records } = E.create({}, { title: 'Ümlaut ✓ 日本 — "Q"', notes, due: today, listId: LIST });
     await E.push(records, api);
-    const f = E.fieldsOf((await remote())[0]);
+    const f = fieldsOf((await remote())[0]);
     eq([f.title, f.notes], ['Ümlaut ✓ 日本 — "Q"', notes], 'fields');
   });
 
@@ -495,7 +497,7 @@ async function scenario(name, fn) {
     eq((await remote()).length, 1, 'Google untouched before push');
     await E.push(recs, api);
     eq((await remote()).length, 0, 'gone from the first list');
-    eq((await remoteOf(LIST2)).map(x => [x.title, x.notes, E.fieldsOf(x).due]), [['Moving task', 'travels along', today]], 'in the second list');
+    eq((await remoteOf(LIST2)).map(x => [x.title, x.notes, fieldsOf(x).due]), [['Moving task', 'travels along', today]], 'in the second list');
   });
 
   await scenario('a move keeps the task itself: same id, and a mail link stays', async () => {

@@ -69,6 +69,40 @@ stores plain text, so Tasker saves the formatting the way people write it in pla
 Gmail and the Google Tasks apps, and shows it formatted. A description written in Google is saved
 exactly as it was unless you change it in Tasker.
 
+### Time, repeat and deadline
+
+Below the date, the editor has three more fields:
+
+- **Time.** A time of day for the due date. It needs a date: choosing **No date** clears the time
+  too. In the list, the time shows before the title, and tasks with a time come first in their day,
+  in time order.
+- **Repeat.** The choices follow the due date: *Daily*, *Every weekday*, *Weekly on Tuesday*,
+  *Monthly on day 8*, *Monthly on the second Tuesday*, *Yearly on December 8*. **Custom…** opens a
+  panel for any interval (every 3 days, every 2 weeks on Mon and Fri), for the monthly day or
+  weekday, and for an end (never, on a date, or after a number of times). A line under the fields
+  says the rule in words. A repeating task always has a date (its first time), and a repeat icon in
+  the list. Hover over the icon to see the rule.
+- **Deadline.** A date by which it must be done, separate from the day you plan to do it. It shows
+  as a flag after the title, in orange once it has passed. A repeating task can't have a deadline
+  (Google Tasks doesn't allow one).
+
+What these do in Google Tasks:
+
+- **Completing a repeating task** keeps the series going. The next time comes up as a faded row with
+  a repeat icon instead of a checkbox, as it does in Google Tasks. Once Google lists it as a task of
+  its own, Tasker shows that task at the next refresh, and it can be changed and ticked off like any
+  task.
+- **Changing the repeat or time** of a repeating task changes it for every coming occurrence. The
+  date and title change only this one.
+- **Doesn't repeat**, chosen for a repeating task, ends the series with this occurrence.
+- **Making an existing task repeat** isn't possible in Google Tasks itself, so Sync replaces the
+  task with a new repeating one. If the task came from an email, the new one loses that link, and
+  the editor tells you before you save.
+- With Google sync off, Tasker makes the next occurrence itself when you complete one.
+
+These fields come from Google's Tasks MCP server (see [SETUP.md](SETUP.md)). If it can't be
+reached, they are greyed out with the reason, and everything else keeps working.
+
 ## Filters
 
 ![Filter editor](images/filters.png)

@@ -34,7 +34,9 @@ that holds your tasks**, then:
 
 1. **Create a project**, for example "Tasker".
 2. **Enable the Google Tasks API:** APIs & Services → Library → *Google Tasks API* → Enable.
-   (Not "Tasks MCP API": that one is a different service and `gws` does not use it.)
+   Enable the **Tasks MCP API** in the same place as well. Tasker uses it for times of day,
+   repeats and deadlines, which the Tasks API doesn't carry. It uses the same sign-in and scope.
+   Without it, Tasker works but can't show or change those three.
 3. **Set up the consent screen:** Google Auth Platform (APIs & Services → OAuth consent screen).
    - App name: Tasker. Support and developer contact: your own email address.
    - **Audience: External.**
@@ -103,6 +105,7 @@ fine if that is the account with your tasks and it has the Tasks scope.
 | Tasker stops working after a week | The consent screen is still in *Testing*. Publish it (step 2.4) and sign in again. |
 | "The gws command was not found" | Install it (step 1). Tasker looks in `/opt/homebrew/bin`, `/usr/local/bin` and your login shell's `PATH`. |
 | `Request body failed schema validation` | You are using an old Tasker build. Update to the latest release. |
+| Settings says Google's Tasks MCP server can't be reached; Time, Repeat and Deadline are greyed out | Enable the *Tasks MCP API* in the Cloud project (step 2.2), check the network, then Refresh (⌘R). Everything else keeps working. |
 
 ## Removing it
 

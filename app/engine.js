@@ -1,33 +1,199 @@
 /* Tasker sync engine: local-first edits, conflict detection and push, the local backend
-   (localStore), copyAll for turning Google sync on, and KNOWN, the Google Tasks API's fields.
+   (localStore), copyAll for turning Google sync on, repeat rules (R), and KNOWN, the Google Tasks
+   API's fields. See docs/ARCHITECTURE.md for how the pieces fit.
    Pure logic; all task access goes through the `api` object passed in, a backend: Google Tasks
-   (through gws, in the app) or localStore. A backend also answers lists() and list(listId,
-   completed); see "backends" below.
+   (google.js: gws for the REST API, plus Google's Tasks MCP server for times, repeats and
+   deadlines) or localStore. A backend also answers lists() and list(listId, completed); see
+   "backends" below.
    api.get(listId, id) -> task | null (null when deleted / not found)
    api.insert(listId, body) -> task
-   api.patch(listId, id, body) -> task      (no nulls: gws rejects them)
-   api.update(listId, id, body) -> task     (full replace; used to clear fields)
+   api.patch(listId, id, body) -> task      (no nulls in the REST fields: gws rejects them)
+   api.update(listId, id, body) -> task     (full replace of the REST fields; used to clear them)
    api.del(listId, id) -> void
    api.move(listId, id, toListId) -> task   (optional: the task itself moves; without it, insert + del)
    api.insertList(title) -> list            (a new list: on push, by copyAll and by restore)
+   api.canAddRepeat                         (false for Google: an existing task can't be made to
+                                             repeat, so push replaces it with a new repeating task)
+   A task is Google's task object; what Google's REST API doesn't carry (the time of day, the
+   repeat rule, the deadline) is in task.extra = { time: 'HH:MM', repeat: 'FREQ=…', deadline:
+   'YYYY-MM-DD', date: 'YYYY-MM-DD' (only when REST has no due date), … }. Bodies carry changes to
+   them the same way, a null removing one.
    A record holds one task's unsynced change:
-   { key, kind: 'update'|'create', listId, id, base: fields|null, changes: {title?, notes?, due?, status?, listId?}, at }
+   { key, kind: 'update'|'create', listId, id, base: fields|null, changes: {title?, notes?, due?, status?, time?, repeat?, deadline?, listId?}, at }
    `base` is the Google state the change was made against.
    A new list made here is a record too, { key: 'list:<tmp>', kind: 'list', listId: 'newlist:<tmp>', changes: {title} };
    tasks put in it carry that listId until push creates the list and swaps in Google's id. */
 (function (root) {
-  const F = ['title', 'notes', 'due', 'status'];
+  const XF = ['time', 'repeat', 'deadline'];          // the fields kept in task.extra
+  const F = ['title', 'notes', 'due', 'status', ...XF];
   const keyOf = (listId, id) => listId + '|' + id;
   const fieldsOf = t => ({
     title: t.title || '',
     notes: t.notes || '',
-    due: t.due ? String(t.due).slice(0, 10) : null,
+    due: t.due ? String(t.due).slice(0, 10) : t.extra?.date || null,
     status: t.status === 'completed' ? 'completed' : 'needsAction',
+    time: t.extra?.time || null,
+    repeat: t.extra?.repeat || null,
+    deadline: t.extra?.deadline || null,
   });
   const pickF = o => { const r = {}; for (const f of F) if (f in o) r[f] = o[f]; return r; };
   const byPosition = (a, b) => String(a.position ?? '').localeCompare(String(b.position ?? ''));
   const diff = (a, b) => { const out = {}; for (const f of F) if (f in b && (a[f] ?? null) !== (b[f] ?? null)) out[f] = b[f]; return out; };
   const tmpId = () => 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  /* ---------- repeat rules ----------
+     Tasker's encoding of a repeat is a subset of the iCalendar RRULE (RFC 5545), in one canonical
+     order so that equal rules are equal strings:
+       FREQ=DAILY|WEEKLY|MONTHLY|YEARLY [;INTERVAL=n (n > 1)] [;BYDAY=MO,FR (weekly) | ;BYDAY=3TU or
+       -1FR (monthly: the nth or last weekday) | ;BYMONTHDAY=15 or -1 (monthly: a day, or the last)]
+       [;COUNT=n | ;UNTIL=YYYYMMDD]
+     Google's MCP server has the same rules as JSON ({ weeklySchedule: { daysOfWeek: ['MONDAY'] },
+     interval, countLimit, endDate }); R.fromGoogle and R.toGoogle convert. The first occurrence is
+     the task's due date. */
+  const DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  const GDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+  const FREQS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'];
+  const kd = k => { const [y, m, d] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const dk = d => d.toISOString().slice(0, 10);
+  const plusDays = (k, n) => { const d = kd(k); d.setUTCDate(d.getUTCDate() + n); return dk(d); };
+  const dow = k => (kd(k).getUTCDay() + 6) % 7;                    // 0 = Monday
+  const monthDays = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();   // m: 0-11
+  const ymd = (y, m, d) => dk(new Date(Date.UTC(y, m, d)));
+  /* The day of month y/m (m may run past 11) for a monthly rule; null when the month has none. */
+  function monthDay(r, y, m) {
+    const Y = y + Math.floor(m / 12), M = ((m % 12) + 12) % 12, n = monthDays(Y, M);
+    if (r.monthDay != null) return ymd(Y, M, r.monthDay === -1 ? n : Math.min(r.monthDay, n));
+    const { week, day } = r.monthWeekday;
+    if (week === -1) { const last = ymd(Y, M, n); return plusDays(last, -((dow(last) - day + 7) % 7)); }
+    const first = ymd(Y, M, 1), d1 = 1 + (day - dow(first) + 7) % 7 + (week - 1) * 7;
+    return d1 <= n ? ymd(Y, M, d1) : null;
+  }
+  const R = {
+    /* 'FREQ=…' -> { freq, interval, days: [0-6], monthDay, monthWeekday: {week, day}, count, until: 'YYYY-MM-DD' }, or null. */
+    parse(s) {
+      if (!s) return null;
+      const kv = Object.fromEntries(String(s).split(';').map(p => p.split('=')).filter(p => p.length === 2).map(([k, v]) => [k.trim().toUpperCase(), v.trim().toUpperCase()]));
+      if (!FREQS.includes(kv.FREQ)) return null;
+      const r = { freq: kv.FREQ, interval: Math.max(1, parseInt(kv.INTERVAL, 10) || 1) };
+      if (kv.BYDAY) {
+        if (r.freq === 'WEEKLY') r.days = [...new Set(kv.BYDAY.split(',').map(d => DAYS.indexOf(d)).filter(i => i >= 0))].sort();
+        else if (r.freq === 'MONTHLY') { const m = kv.BYDAY.match(/^(-1|[1-4])(MO|TU|WE|TH|FR|SA|SU)$/); if (m) r.monthWeekday = { week: +m[1], day: DAYS.indexOf(m[2]) }; }
+      }
+      if (r.freq === 'MONTHLY' && kv.BYMONTHDAY && !r.monthWeekday) { const d = parseInt(kv.BYMONTHDAY, 10); if (d === -1 || (d >= 1 && d <= 31)) r.monthDay = d; }
+      if (kv.COUNT && parseInt(kv.COUNT, 10) > 0) r.count = parseInt(kv.COUNT, 10);
+      else if (/^\d{8}$/.test(kv.UNTIL || '')) r.until = `${kv.UNTIL.slice(0, 4)}-${kv.UNTIL.slice(4, 6)}-${kv.UNTIL.slice(6, 8)}`;
+      return r;
+    },
+    /* The canonical string of a parsed rule. */
+    format(r) {
+      if (!r || !FREQS.includes(r.freq)) return null;
+      const p = ['FREQ=' + r.freq];
+      if (r.interval > 1) p.push('INTERVAL=' + r.interval);
+      if (r.freq === 'WEEKLY' && r.days?.length) p.push('BYDAY=' + [...new Set(r.days)].sort().map(i => DAYS[i]).join(','));
+      if (r.freq === 'MONTHLY' && r.monthWeekday) p.push('BYDAY=' + r.monthWeekday.week + DAYS[r.monthWeekday.day]);
+      else if (r.freq === 'MONTHLY' && r.monthDay != null) p.push('BYMONTHDAY=' + r.monthDay);
+      if (r.count) p.push('COUNT=' + r.count);
+      else if (r.until) p.push('UNTIL=' + r.until.replace(/-/g, ''));
+      return p.join(';');
+    },
+    norm: s => R.format(R.parse(s)),
+    /* Google's recurrenceRule (MCP server) -> string, and back. */
+    fromGoogle(g) {
+      if (!g) return null;
+      const r = { interval: g.interval || 1 };
+      if (g.dailySchedule) r.freq = 'DAILY';
+      else if (g.weeklySchedule) { r.freq = 'WEEKLY'; r.days = (g.weeklySchedule.daysOfWeek || []).map(d => GDAYS.indexOf(d)).filter(i => i >= 0); }
+      else if (g.monthlySchedule) {
+        r.freq = 'MONTHLY';
+        const m = g.monthlySchedule;
+        if (m.monthlyDayOfWeek) r.monthWeekday = { week: m.monthlyDayOfWeek.weekNumber, day: GDAYS.indexOf(m.monthlyDayOfWeek.dayOfWeek) };
+        else if (m.dayOfMonth != null) r.monthDay = m.dayOfMonth;
+      } else if (g.yearlySchedule) r.freq = 'YEARLY';
+      else return null;
+      if (g.countLimit) r.count = g.countLimit; else if (g.endDate) r.until = g.endDate;
+      return R.format(r);
+    },
+    /* due: the first occurrence, which fills in what a rule leaves open (the weekday of a weekly
+       rule, the day of a monthly one). */
+    toGoogle(s, due) {
+      const r = R.parse(s); if (!r) return null;
+      const g = { interval: r.interval };
+      if (r.freq === 'DAILY') g.dailySchedule = {};
+      if (r.freq === 'WEEKLY') g.weeklySchedule = { daysOfWeek: (r.days?.length ? r.days : [dow(due)]).map(i => GDAYS[i]) };
+      if (r.freq === 'MONTHLY') g.monthlySchedule = r.monthWeekday ? { monthlyDayOfWeek: { weekNumber: r.monthWeekday.week, dayOfWeek: GDAYS[r.monthWeekday.day] } } : { dayOfMonth: r.monthDay ?? +due.slice(8, 10) };
+      if (r.freq === 'YEARLY') g.yearlySchedule = {};
+      if (r.count) g.countLimit = r.count; else if (r.until) g.endDate = r.until;
+      return g;
+    },
+    /* The rule with what it leaves open filled in from the first date: Weekly gets that weekday,
+       Monthly that day of the month. Google stores them that way. */
+    complete(s, due) { return due ? R.fromGoogle(R.toGoogle(s, due)) : R.norm(s); },
+    /* The rule without its end, so the occurrences of one series match however they were saved. */
+    base(s) { const r = R.parse(s); return r && R.format({ ...r, count: undefined, until: undefined }); },
+    /* The rule ending with the occurrence on `last` (what stopping a repeat means in Google). */
+    endAt(s, last) { const r = R.parse(s); return r && R.format({ ...r, count: undefined, until: last }); },
+    /* The occurrence after `from` (YYYY-MM-DD), or null when the rule ends before. COUNT is not
+       counted here: the local store counts it down on each new occurrence. */
+    next(s, from) {
+      const r = R.parse(s); if (!r || !from) return null;
+      let n = null;
+      if (r.freq === 'DAILY') n = plusDays(from, r.interval);
+      else if (r.freq === 'WEEKLY') {
+        const days = r.days?.length ? r.days : [dow(from)], wd = dow(from);
+        const later = days.find(d => d > wd);
+        n = later != null ? plusDays(from, later - wd) : plusDays(from, 7 * r.interval - wd + days[0]);
+      } else if (r.freq === 'MONTHLY') {
+        const d = kd(from), y = d.getUTCFullYear(), m = d.getUTCMonth();
+        const same = monthDay(r.monthDay == null && !r.monthWeekday ? { ...r, monthDay: d.getUTCDate() } : r, y, m);
+        if (same && same > from) n = same;   // `from` was an extra first occurrence before the rule's day
+        else for (let k = 1; k <= 48 && !n; k++) n = monthDay(r.monthDay == null && !r.monthWeekday ? { ...r, monthDay: d.getUTCDate() } : r, y, m + k * r.interval);
+      } else if (r.freq === 'YEARLY') {
+        const d = kd(from), y = d.getUTCFullYear() + r.interval, m = d.getUTCMonth();
+        n = ymd(y, m, Math.min(d.getUTCDate(), monthDays(y, m)));
+      }
+      return n && r.until && n > r.until ? null : n;
+    },
+    /* Plain words: "Every 2 weeks on Mon, Fri", "Monthly on the last Friday". fmt(date) formats an end date. */
+    text(s, fmt = d => d) {
+      const r = R.parse(s); if (!r) return '';
+      const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], DL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      const ord = n => n === -1 ? 'last' : n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n] || 'th');
+      const unit = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[r.freq];
+      let t = r.interval > 1 ? `Every ${r.interval} ${unit}s` : { DAILY: 'Daily', WEEKLY: 'Weekly', MONTHLY: 'Monthly', YEARLY: 'Yearly' }[r.freq];
+      if (r.freq === 'WEEKLY' && r.days?.length) t = r.interval === 1 && r.days.join() === '0,1,2,3,4' ? 'Every weekday' : `${t} on ${r.days.map(i => DN[i]).join(', ')}`;
+      if (r.freq === 'MONTHLY' && r.monthWeekday) t += ` on the ${ord(r.monthWeekday.week)} ${DL[r.monthWeekday.day]}`;
+      else if (r.freq === 'MONTHLY' && r.monthDay != null) t += r.monthDay === -1 ? ' on the last day' : ` on day ${r.monthDay}`;
+      if (r.count) t += `, ${r.count} times`; else if (r.until) t += `, until ${fmt(r.until)}`;
+      return t;
+    },
+  };
+
+  /* Next occurrences that exist only as a rule: Google shows the next one of a repeating task
+     once the current one is done, but its API lists it only from its date on. `tasks`: tasks
+     with listId, completed ones of repeating series included; Google's tasks or displayed ones
+     (from view, with their unsynced changes). Returns one stand-in per series
+     whose occurrences are all completed: { virtual: true, key, listId, title, notes, due, time,
+     repeat, of: id of the latest occurrence }. */
+  function upcoming(tasks) {
+    const groups = new Map();
+    for (const t of tasks) {
+      const f = 'time' in t ? t : fieldsOf(t); if (!f.repeat || !f.due) continue;
+      const k = t.listId + '\u0000' + f.title + '\u0000' + R.base(f.repeat);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ t, f });
+    }
+    const out = [];
+    for (const g of groups.values()) {
+      if (g.some(x => x.f.status !== 'completed')) continue;
+      const last = g.reduce((a, b) => (b.f.due > a.f.due ? b : a));
+      const r = R.parse(last.f.repeat);
+      if (r.count && g.length >= r.count) continue;
+      const due = R.next(last.f.repeat, last.f.due);
+      if (!due) continue;
+      out.push({ virtual: true, key: 'next:' + last.t.listId + '|' + last.t.id, id: null, listId: last.t.listId, title: last.f.title, notes: last.f.notes, due, time: last.f.time, repeat: last.f.repeat, deadline: null, status: 'needsAction', of: last.t.id, pending: false, isNew: false });
+    }
+    return out;
+  }
 
   /* Record a local edit of a displayed task. `next` = full fields + listId. */
   function edit(records, task, next) {
@@ -71,12 +237,12 @@
     for (const r of remote) {
       const key = keyOf(r.listId, r.id), rec = records[key], base = fieldsOf(r);
       seen.add(key);
-      const cur = rec ? { ...rec.base, ...pickF(rec.changes) } : base;
-      out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, ...cur, base, position: r.position, webViewLink: r.webViewLink, links: r.links, assignmentInfo: r.assignmentInfo, pending: !!rec, isNew: false });
+      const cur = rec ? { ...base, ...rec.base, ...pickF(rec.changes) } : base;   // a field older records lack: Google's
+      out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, ...cur, base, position: r.position, webViewLink: r.webViewLink, links: r.links, assignmentInfo: r.assignmentInfo, extra: r.extra, pending: !!rec, isNew: false });
     }
     for (const rec of Object.values(records)) {
       if (seen.has(rec.key) || rec.kind === 'list') continue;
-      const cur = { ...(rec.base || fieldsOf({})), ...pickF(rec.changes) };
+      const cur = { ...fieldsOf({}), ...rec.base, ...pickF(rec.changes) };
       out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, ...cur, base: rec.base, pending: true, isNew: rec.kind === 'create' });
     }
     return out;
@@ -93,6 +259,7 @@
       if (!r) { r = await api.get(rec.listId, rec.id); if (r && r.deleted) r = null; }
       if (!r) { conflicts.push({ key: rec.key, kind: 'deleted', rec, remote: null }); continue; }
       const now = fieldsOf(r);
+      if (r.extra === null) for (const k of XF) now[k] = rec.base?.[k] ?? null;   // not known now (the MCP server was out of reach): unchanged
       if (!Object.keys(diff(rec.base, now)).length) continue;            // Google unchanged since our edit
       const mine = pickF(rec.changes);
       if (!Object.keys(diff(now, mine)).length && !rec.changes.listId) { delete recs[rec.key]; continue; } // same change on both sides
@@ -127,6 +294,9 @@
     if ('notes' in f) { if (f.notes || !isNew) b.notes = f.notes || ''; }
     if ('due' in f && f.due) b.due = f.due + 'T00:00:00.000Z';
     if ('status' in f) { if (f.status === 'completed') b.status = 'completed'; else if (!isNew) b.status = 'needsAction'; }
+    const x = {};
+    for (const k of XF) if (k in f && (f[k] || !isNew)) x[k] = f[k] || null;
+    if (Object.keys(x).length) b.extra = x;
     return b;
   }
   /* Changes that remove a value (no due date, not completed) cannot be sent as a
@@ -135,10 +305,13 @@
   async function writeUpdate(api, rec) {
     const ch = pickF(rec.changes);
     if (!clears(ch)) return api.patch(rec.listId, rec.id, bodyOf(ch, false));
+    /* The extra fields first, while the task still has its date (a time needs one). */
+    const { extra, ...plain } = bodyOf(ch, false);
+    if (extra) await api.patch(rec.listId, rec.id, { extra });
     const cur = await api.get(rec.listId, rec.id);
     if (!cur || cur.deleted) throw new Error('The task no longer exists in Google');
-    const full = { ...cur, ...bodyOf(ch, false) };
-    if ('due' in ch && !ch.due) delete full.due;
+    const full = { ...cur, ...plain };
+    if ('due' in ch && !ch.due) { delete full.due; if (full.extra) { const { date, ...e } = full.extra; full.extra = e; } }
     if (ch.status === 'needsAction') delete full.completed;
     return api.update(rec.listId, rec.id, full);
   }
@@ -161,7 +334,13 @@
       try {
         if (isNewList(rec.listId) || isNewList(rec.changes.listId)) throw new Error('Its new list could not be created in Google');
         const target = rec.changes.listId || rec.listId;
-        if (rec.kind !== 'create' && target !== rec.listId && api.move) {
+        /* Google can't make an existing task repeat: it is replaced by a new repeating task. */
+        const addsRepeat = rec.kind !== 'create' && rec.changes.repeat && !rec.base?.repeat && api.canAddRepeat === false;
+        if (addsRepeat) {
+          const t = await api.insert(target, bodyOf({ ...fieldsOf({}), ...rec.base, ...pickF(rec.changes) }, true));
+          await api.del(rec.listId, rec.id);
+          results.push({ key: rec.key, ok: true, id: t && t.id, replaced: true });
+        } else if (rec.kind !== 'create' && target !== rec.listId && api.move) {
           /* A real move keeps the task itself (its id, and what only Google can set, such as the
              link to the email it was made from); then the other changes are written there. */
           await api.move(rec.listId, rec.id, target);
@@ -206,7 +385,23 @@
     const nid = p => p + Date.now().toString(36) + (++n).toString(36) + Math.random().toString(36).slice(2, 6);
     const find = (listId, id) => data.tasks.find(t => t.listId === listId && t.id === id);
     const out = t => { const { listId, ...r } = t; return JSON.parse(JSON.stringify(r)); };
-    const norm = t => { if (t.status !== 'completed') { t.status = 'needsAction'; delete t.completed; } else t.completed ||= now(); return t; };
+    const norm = t => {
+      if (t.status !== 'completed') { t.status = 'needsAction'; delete t.completed; } else t.completed ||= now();
+      if (t.extra) { for (const k of Object.keys(t.extra)) if (t.extra[k] == null) delete t.extra[k]; if (!Object.keys(t.extra).length) delete t.extra; }
+      return t;
+    };
+    /* Extra fields merge: a null removes one. */
+    const assign = (t, body) => { const { extra, ...rest } = body; Object.assign(t, rest); if (extra) t.extra = { ...t.extra, ...extra }; };
+    /* Completing a repeating task makes its next occurrence (Google shows it at once too; see
+       upcoming). A COUNT is counted down: the next one carries the occurrences left. */
+    const repeatOn = (t, was) => {
+      const rule = t.extra?.repeat, due = t.due && String(t.due).slice(0, 10);
+      if (was === 'completed' || t.status !== 'completed' || !rule || !due) return;
+      const r = R.parse(rule), nd = R.next(rule, due);
+      if (!nd || (r.count && r.count <= 1)) return;
+      const repeat = r.count ? R.format({ ...r, count: r.count - 1 }) : rule;
+      data.tasks.push(norm({ title: t.title, ...(t.notes && { notes: t.notes }), due: nd + 'T00:00:00.000Z', extra: { ...t.extra, repeat }, status: 'needsAction', id: nid('T'), listId: t.listId, updated: now(), position: top(t.listId) }));
+    };
     const missing = () => new Error('404 not found');
     const pos = i => String(i).padStart(20, '0');
     /* A position above every task in the list (new tasks go on top, as in Google). Positions from
@@ -230,17 +425,20 @@
       async insertList(title) { await load(); const l = { id: nid('L'), title, updated: now() }; data.lists.push(l); await save(); return { ...l }; },
       async deleteList(id) { await load(); data.lists = data.lists.filter(l => l.id !== id); data.tasks = data.tasks.filter(t => t.listId !== id); await save(); },
       async list(listId, completed) { await load(); return data.tasks.filter(t => t.listId === listId && (completed || t.status !== 'completed')).sort(byPosition).map(out); },
+      /* Completed occurrences of repeating tasks (for upcoming). */
+      async recentRepeats(listIds) { await load(); return data.tasks.filter(t => listIds.includes(t.listId) && t.status === 'completed' && t.extra?.repeat).map(t => ({ ...out(t), listId: t.listId })); },
       async get(listId, id) { await load(); const t = find(listId, id); return t ? out(t) : null; },
       async insert(listId, body) {
         await load(); if (!data.lists.some(l => l.id === listId)) throw missing();
-        const t = norm({ title: '', ...body, id: nid('T'), listId, updated: now(), position: top(listId) });
+        const t = norm({ title: '', ...JSON.parse(JSON.stringify(body)), id: nid('T'), listId, updated: now(), position: top(listId) });
         data.tasks.push(t); await save(); return out(t);
       },
-      async patch(listId, id, body) { await load(); const t = find(listId, id); if (!t) throw missing(); Object.assign(t, body, { updated: now() }); norm(t); await save(); return out(t); },
+      async patch(listId, id, body) { await load(); const t = find(listId, id); if (!t) throw missing(); const was = t.status; assign(t, { ...body, updated: now() }); norm(t); repeatOn(t, was); await save(); return out(t); },
       async update(listId, id, body) {
         await load(); const t = find(listId, id); if (!t) throw missing();
+        const was = t.status;
         for (const k of Object.keys(t)) if (!['id', 'listId', 'position'].includes(k)) delete t[k];
-        Object.assign(t, body, { id, updated: now() }); norm(t); await save(); return out(t);
+        assign(t, { ...body, id, updated: now() }); norm(t); repeatOn(t, was); await save(); return out(t);
       },
       /* Moves the task itself to the top of another list, every field kept. */
       async move(listId, id, dest) {
@@ -287,15 +485,16 @@
 
   /* Every field the Google Tasks API (v1, discovery revision 20261201) returns for a task or a list.
      Tasker edits title, notes, due and status (completed follows status) and moves tasks between
-     lists; the rest is read-only in the API or bookkeeping, and Tasker leaves it as it is in Google. */
+     lists; the rest is read-only in the API or bookkeeping, and Tasker leaves it as it is in Google.
+     (Time, repeat and deadline come from the MCP server, into task.extra; see google.js.) */
   const KNOWN = {
     task: ['kind', 'id', 'etag', 'title', 'updated', 'selfLink', 'parent', 'position', 'notes', 'status', 'due', 'completed', 'deleted', 'hidden', 'links', 'webViewLink', 'assignmentInfo'],
     list: ['kind', 'id', 'etag', 'title', 'updated', 'selfLink'],
   };
   /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
-  const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && !known.includes(k)).sort();
+  const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && k !== 'extra' && !known.includes(k)).sort();
 
-  const api = { KNOWN, unknownFields, F, keyOf, fieldsOf, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, localStore, copyAll };
+  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, localStore, copyAll, R, upcoming };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

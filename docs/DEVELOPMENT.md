@@ -6,7 +6,11 @@
 | --- | --- |
 | `app/index.html` | The whole app: markup, styles, UI, `gws` bridge, backend switching (Google sync on/off), background check, export/restore, desktop integration |
 | `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document; `replace` makes it an exact copy, used when turning Google sync off), `copyAll` (used when turning Google sync on) and `KNOWN`, every field of the Google Tasks API. No UI, no I/O of its own: the backend and the file access come in as objects. |
+| `app/google.js` | The Google backend: the REST API through `gws` joined with Google's Tasks MCP server for times, repeats and deadlines. See [ARCHITECTURE.md](ARCHITECTURE.md). |
+| `tests/repeat.test.cjs` | Repeat rules: the encoding, Google's form, next dates, plain words, next occurrences |
 | `tests/sync.test.cjs` | Sync scenarios, offline (in-memory Google) or live (real Google Tasks) |
+| `tests/google.test.cjs` | `google.js` with the engine: times, repeats, deadlines; offline against `tests/fake-google.cjs`, or live |
+| `tests/fake-google.cjs` | An in-memory Google Tasks behind both the `gws` command lines and the MCP tools, with Google's quirks |
 | `tests/ui.test.cjs` | The page in the browser preview (mock Google) under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, the due-date window, export/restore (with gzip), the background check and Sync dot, a failed sync keeping its error, the unknown-field warning, About, turning Google sync off and on, the sample tasks and Start using Tasker, the welcome screen, and sign-in in the preview |
 | `tests/platform.test.cjs` | Windows and Linux: the preview with `?platform=win32` / `linux` (menu button, Ctrl, wording, tray icon, Ctrl+N), and finding and starting `gws` against a fake desktop API |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
@@ -15,6 +19,7 @@
 | `scripts/overview.html` | The README's overview picture (real screenshots, cropped) |
 | `docs/GUIDE.md` | The illustrated user guide |
 | `docs/SETUP.md` | User setup for `gws` and the Cloud project |
+| `docs/ARCHITECTURE.md` | How Tasker talks to Google (REST and the MCP server), the repeat encoding, Google's quirks, the fake and the live tests |
 
 The app has no build step and no runtime dependencies. `jsdom` (UI test) and `playwright`
 (screenshots) are development dependencies only.
@@ -25,8 +30,8 @@ Node 26 (`.nvmrc`, `engines` in `package.json`):
 
 ```sh
 npm ci
-npm test            # offline sync scenarios, UI test, platform test; this is what CI runs
-npm run test:live   # the same sync scenarios against the real Google Tasks API
+npm test            # repeat rules, offline sync and Google scenarios, UI test, platform test; this is what CI runs
+npm run test:live   # the sync and Google scenarios against the real Google Tasks (REST and MCP server)
 ```
 
 The offline backend in `tests/sync.test.cjs` imitates Google Tasks behind `gws` where it matters:
@@ -41,6 +46,11 @@ The backend tests run the engine against the local store (kept in memory) and co
 → local with `copyAll`, comparing title, notes, due date, status and the order of the tasks after
 each copy, and checking that a repeated copy adds nothing. Turning sync off in the app uses
 `localStore.replace` instead; the UI test covers that, against the sample data.
+
+Times, repeats and deadlines go through Google's Tasks MCP server as well as REST.
+`tests/google.test.cjs` covers them against `tests/fake-google.cjs`, one fake Google behind both
+interfaces. [ARCHITECTURE.md](ARCHITECTURE.md) describes the fake, the behavior of Google it copies,
+and the guard the live run uses.
 
 ### Live tests and the test lists
 
@@ -94,8 +104,8 @@ README screenshots from a real account.
 The app runs as a Claude artifact with the `desktop` capability. With the claude-artifacts tools in
 Claude Code:
 
-1. Publish both files, served at their plain names: `app/index.html` as `index.html` and
-   `app/engine.js` as `engine.js`.
+1. Publish the three files, served at their plain names: `app/index.html` as `index.html`,
+   `app/engine.js` as `engine.js` and `app/google.js` as `google.js`.
 2. On first publish, declare the capabilities `{ "desktop": {} }`. The permissions the page uses
    (`full-access`, `menu-bar`) are listed in its `claude-artifacts-manifest` tag.
 3. Republish with the artifact's slug and current version for updates. Installed apps pick up the

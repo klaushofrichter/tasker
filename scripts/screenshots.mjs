@@ -63,7 +63,7 @@ try {
     const page = await open(browser, scheme);
 
     // Main window: Current filter by day, one task open, one unsynced change.
-    await row(page, 'Call Dr. Patel').locator('.ck').click();
+    await row(page, 'Review the Tasker release notes').locator('.ck').click();
     await row(page, 'Send quarterly invoice').click();
     await shot(page, `main${sfx}.png`);
     // Menu-bar menu (light only). macOS draws the real one, so this is a picture of it, made from the same items,

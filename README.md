@@ -106,6 +106,10 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
   unless you choose another model or effort in Settings, where you can also turn it off. Each
   briefing sends those tasks' titles, lists, dates and the start of their descriptions to Claude
   and uses some of your Claude usage; nothing else in Tasker uses Claude.
+- **Times, repeats and deadlines:** a time of day, a repeat (daily, weekdays, weekly on chosen
+  days, monthly by day or weekday, yearly, any interval, with an end date or count) and a
+  deadline, as in Google Tasks. When you complete a repeating task, its next time shows as Google
+  Tasks shows it.
 - **Dates** show the year when it isn't this year.
 - **Rich descriptions:** bold, italic, bullets and links. Google Tasks stores plain text, so
   Tasker saves them as plain-text conventions that read naturally in Gmail and the Google Tasks
@@ -176,7 +180,10 @@ copy, it reads Google Tasks right away; if that fails, it offers **Sign in to Go
 
 ### What Tasker does with Google's data
 
-Tasker edits a task's **title, notes, due date and done status**, and moves tasks between lists.
+Tasker edits a task's **title, notes, due date, time, repeat, deadline and done status**, and moves
+tasks between lists. Google's Tasks API has no time, repeat or deadline, so Tasker reads and writes
+those through Google's Tasks MCP server, with the same sign-in. How the two fit together is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Google Tasks has more fields: subtasks (`parent`), order (`position`), links and assignments from
 Gmail, Chat or Docs (`links`, `assignmentInfo`, `webViewLink`), and `hidden`/`deleted` flags. These
 are read-only in the API or bookkeeping, and Tasker leaves them as they are in Google. Exports and
@@ -221,9 +228,10 @@ The same artifact installs as a Windows or Linux app; nothing to build separatel
    your tasks only on this Mac, skip it: the first start offers both.
 2. Download the latest release zip from the [releases page](https://github.com/klaushofrichter/tasker/releases)
    (or clone this repo).
-3. Publish `app/index.html` and `app/engine.js` as an artifact of your own, with the `desktop`
-   capability. The simplest way is to ask Claude Code in the unzipped folder: *"Publish app/index.html
-   and app/engine.js as an artifact titled Tasker and declare the desktop capability."*
+3. Publish `app/index.html`, `app/engine.js` and `app/google.js` as an artifact of your own, with
+   the `desktop` capability. The simplest way is to ask Claude Code in the unzipped folder:
+   *"Publish app/index.html, app/engine.js and app/google.js as an artifact titled Tasker and
+   declare the desktop capability."*
 4. Open the artifact in the Claude desktop app and choose **Install as app**.
 5. Launch Tasker, click **Allow access**, and approve the two requests: full access (for Tasker's
    files and to run `gws`) and the menu-bar item. Then choose where your tasks live, or try the
@@ -267,7 +275,12 @@ tasks are kept in the file for reference but not restored.
 
 ## Limitations
 
-- Google Tasks keeps a date but no time for due dates, so Tasker has no time field.
+- Times, repeats and deadlines need Google's Tasks MCP server (enabled in your Cloud project, see
+  [docs/SETUP.md](docs/SETUP.md)). Without it they can't be shown or changed; everything else works.
+- Google Tasks can't make an existing task repeat, so Tasker replaces it with a new repeating task
+  (an email link on the old task is lost). A repeating task can't have a deadline.
+- The next occurrence of a completed repeating task is shown, but can be edited only once Google's
+  APIs list it as a task (Google's own apps show it earlier).
 - Completed tasks disappear from Tasker's lists after the next sync or refresh, as in Google Tasks.
 - Subtasks are shown as ordinary tasks. Turning sync on adds tasks from this Mac to Google as
   ordinary tasks.
