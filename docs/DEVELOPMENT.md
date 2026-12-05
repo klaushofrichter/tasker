@@ -10,7 +10,8 @@
 | `tests/ui.test.cjs` | The page in the browser preview (mock Google) under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, the due-date window, export/restore (with gzip), the background check and Sync dot, a failed sync keeping its error, the unknown-field warning, About, turning Google sync off and on, the sample tasks and Start using Tasker, the welcome screen, and sign-in in the preview |
 | `tests/platform.test.cjs` | Windows and Linux: the preview with `?platform=win32` / `linux` (menu button, Ctrl, wording, tray icon, Ctrl+N), and finding and starting `gws` against a fake desktop API |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
-| `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user |
+| `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user, and renders the overview picture |
+| `scripts/overview.html` | The README's overview picture (real screenshots, cropped) |
 | `docs/GUIDE.md` | The illustrated user guide |
 | `docs/SETUP.md` | User setup for `gws` and the Cloud project |
 
@@ -84,7 +85,7 @@ npm run screenshots               # writes docs/images/*.png
 `scripts/screenshots.mjs` opens the page in headless Chromium at 1100×720 (2× for Retina),
 with `?look=app` (the preview without its banner and Settings button, with the app's footer
 wording), applies a typical filter set, draws macOS window controls, then steps through the views in light and dark (`*-dark.png`): main window, new task, filter editor,
-Load, a sync conflict, Settings and the due-date window, plus a drawing of the menu-bar menu made from `trayModel()` (the items, icon and count the app gives macOS, which a browser can't show); `?look=app&welcome` gives the first-start welcome screen. Rerun it after UI changes and commit the images. Never take
+Load, a sync conflict, Settings and the due-date window, plus a drawing of the menu-bar menu made from `trayModel()` (the items, icon and count the app gives macOS, which a browser can't show); `?look=app&welcome` gives the first-start welcome screen. Last, it renders `scripts/overview.html`, the README's overview picture built from those screenshots, to `docs/images/overview.png`. Rerun it after UI changes and commit the images. Never take
 README screenshots from a real account.
 
 ## Publishing the app as an artifact

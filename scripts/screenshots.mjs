@@ -126,4 +126,11 @@ try {
   await welcome.waitForSelector('.welcome');
   await welcome.addStyleTag({ content: WINDOW_CONTROLS });
   await shot(welcome, 'welcome.png');
+
+  // The README's overview picture, made from the screenshots above (scripts/overview.html).
+  const ov = await browser.newPage({ viewport: { width: 1400, height: 800 }, deviceScaleFactor: 2, colorScheme: 'light' });
+  await ov.goto('file://' + path.join(root, 'scripts/overview.html'));
+  await ov.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]));
+  await ov.screenshot({ path: path.join(out, 'overview.png'), fullPage: true });
+  console.log('docs/images/overview.png');
 } finally { await browser.close(); }
