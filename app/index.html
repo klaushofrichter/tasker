@@ -40,7 +40,33 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .sync{display:none;align-items:center;gap:6px}
 .sync.on{display:flex}
 #syncBtn{position:relative}
-#syncBtn .sbadge{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#c2410c;box-shadow:0 0 0 2px var(--bg)}
+#syncBtn .sbadge{position:absolute;top:-1px;right:-3px;min-width:10px;height:10px;border-radius:8px;background:#c2410c;box-shadow:0 0 0 2px var(--bg);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
+#syncBtn .sbadge:not(:empty){min-width:16px;height:16px;padding:0 4px;top:-4px;right:-6px}
+#syncBtn.busy .g{animation:gpulse 1s ease-in-out infinite alternate}
+#syncBtn:disabled{cursor:default}
+@keyframes gpulse{to{opacity:.35}}
+/* Briefing */
+.brief{max-height:calc(100vh - 210px);overflow-y:auto;margin:0 -4px;padding:0 4px}
+.bsum{font-size:16px;line-height:1.5;margin:4px 0 14px}
+.bsum.wait,.bnote.wait{color:var(--mute)}
+.bfocus{background:var(--hover);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.bfocus h5,.bsec h5{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+.bfocus ol{margin:0;padding-left:20px}
+.bfocus li{padding:3px 0;font-size:14px}
+.bfocus li span{color:var(--mute)}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:start}
+.bsec{border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.bsec.late h5{color:var(--acc-ink)}
+.bsec h5 b{font-weight:700;color:var(--ink);margin-left:4px}
+.bsec h5 small{text-transform:none;letter-spacing:0;font-weight:400;font-size:12px;margin-left:6px}
+.bnote{margin:0 0 8px;font-size:13px;line-height:1.45}
+.brief ul{margin:0;padding:0;list-style:none}
+.brief ul li{padding:5px 0;border-top:1px solid var(--line);font-size:13.5px;min-width:0}
+.brief ul li span{display:block;color:var(--mute);font-size:12px}
+.brief button.tk{border:0;background:none;padding:0;text-align:left;cursor:pointer;color:var(--ink);font:inherit;overflow-wrap:anywhere}
+.brief button.tk:hover{color:var(--acc-ink);text-decoration:underline}
+.brief .none{color:var(--mute);font-size:13px;margin:0}
+.bfoot{color:var(--mute);font-size:12px;margin:10px 0 0}
 #busy{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
 #busy.on{display:flex}
 #busy .bcard{background:var(--card);color:var(--ink);border-radius:14px;padding:22px 28px;font-size:15px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-width:420px}
@@ -183,6 +209,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .lcol:hover,.lcol:focus-visible,.lcol.on{background:var(--hover);outline:none}
 .lcol.we{background:var(--we-bg)}
 .lcol.we:hover,.lcol.we.on{background:var(--we-bg-on)}
+.lcol.locked{box-shadow:inset 0 0 0 2px var(--ink)}   /* the day picked by a click, which the list below keeps showing */
 .lv{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:3px;min-height:16px}
 .lb{width:100%;max-width:34px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--acc) 70%,var(--bg));min-height:2px}
 .lcol.today .lb{background:var(--acc)}
@@ -228,11 +255,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 <div class="tbar"><h1>Tasker</h1><span class="acct" id="acct"></span></div>
 <header>
   <nav class="filters" id="filters" aria-label="Filters"></nav>
+  <button class="ib" id="briefBtn" title="Briefing: Claude sums up what is overdue, due today and coming up" aria-label="Briefing" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></button>
   <button class="ib" id="editF" title="Edit filters" aria-label="Edit filters"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
-  <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button><button class="btn" id="syncBtn">Sync</button></span>
+  <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button></span>
   <button class="ib" id="loadBtn" title="Load: open tasks per day" aria-label="Load"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-4M11 16V7M15 16v-6M19 16v-9"/></svg></button>
-  <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="ib" id="refresh" title="Refresh: get the latest from Google Tasks (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+  <button class="ib gbtn" id="syncBtn" aria-label="Sync with Google"><svg class="g" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span class="sbadge" hidden></span></button>
+  <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="ib add" id="addBtn" title="New task (⌘N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New task</span></button>
 </header>
 <main id="main" class="nodetail">
@@ -282,11 +311,22 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
     <label class="fld"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
     <label class="fld"><span>Days shown in Load (3 to 30)</span><input class="in" type="number" id="sDays" min="3" max="30" step="1" required></label>
     <label class="fld"><span>Check Google Tasks for changes</span><select class="in" id="sAuto"><option value="0">Never</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option></select></label>
+    <label class="chk"><input type="checkbox" id="sBrief"><span>Briefing<small id="sBriefNote">A Briefing button: Claude sums up your overdue tasks, today's and what's coming up. Each briefing sends those tasks' titles and the start of their descriptions to Claude and uses some of your Claude usage.</small></span></label>
+    <div class="two" id="sBriefOpts"><label class="fld"><span>Briefing model</span><select class="in" id="sBriefModel"><option value="haiku">Haiku (fastest)</option><option value="sonnet">Sonnet</option><option value="opus">Opus (most capable)</option></select></label>
+      <label class="fld"><span>Effort</span><select class="in" id="sBriefEffort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div>
     <label class="chk"><input type="checkbox" id="sConfirmQuit"><span>Ask before quitting with unsynced changes</span></label>
     <label class="chk"><input type="checkbox" id="sHideTest"><span>Hide the “Tasker Testing” lists<small>Removes the development lists (any list named “Tasker Testing…”) from filters, the list picker, “All lists” views and the menu bar.</small></span></label>
     <div class="foot"><small id="sMsg"></small>
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="sCancel">Cancel</button><button class="btn pri">Save</button></span></div>
   </form>
+</div>
+<div id="bsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="bTitle">
+  <div class="sh" style="width:min(860px,100%)">
+    <div class="lhead"><h4 id="bTitle">Briefing <span class="lcount" id="bWhen"></span></h4>
+      <span style="display:flex;gap:8px;align-items:center"><select class="in" id="bScope" aria-label="Which tasks"></select><button type="button" class="btn" id="bAgain">Write again</button><button type="button" class="btn" id="bClose">Close</button></span></div>
+    <div class="brief" id="bBody" aria-live="polite"></div>
+    <p class="bfoot" id="bFoot"></p>
+  </div>
 </div>
 <div id="lsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="ldTitle">
   <div class="sh" style="width:min(760px,100%)">
@@ -375,7 +415,7 @@ const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter
   gen: 0, googleAhead: false, checkedAt: 0, checkError: null,   // background check (gen counts finished reads)
   offerLocal: false, newFields: null, failedRecords: null,
   trying: false, firstRun: false };   // trying: sample tasks in their own folder; firstRun: no Tasker files yet
-const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google' };
+const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google', briefing: true, briefModel: 'sonnet', briefEffort: 'medium' };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
   { id: 'default', name: 'Default', lists: ['title:Current'], dates: 'any', group: 'days' },
@@ -604,6 +644,7 @@ async function checkGoogle() {
 }
 function syncTip(np) {
   if (S.syncing) return 'Syncing with Google Tasks…';
+  if (isLocal()) return `Google sync is off: ${plural(np, 'change')} saved on ${here()}.`;
   const why = [np && plural(np, 'change') + ' made here', S.googleAhead && 'Google Tasks has changes'].filter(Boolean);
   const what = np ? `Sync gets the latest from Google, then sends your ${plural(np, 'change')} to Google (${keyName('S')}).` : `Sync gets the latest from Google; you have no changes to send (${keyName('S')}).`;
   if (why.length) return `Sync needed: ${why.join(', ')}.\n${what}`;
@@ -732,8 +773,10 @@ function plain(md) {
 }
 
 /* ---------- rendering ---------- */
-const fmtLong = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-const fmtShort = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+/* Dates name the year only when it isn't this year. */
+const yearOpt = k => keyDate(k).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' };
+const fmtLong = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...yearOpt(k) });
+const fmtShort = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...yearOpt(k) });
 function dayName(k) {
   const t = todayKey();
   if (k === t) return 'Today';
@@ -780,13 +823,17 @@ function render() {
   /* Google mode: Sync is always there; a dot marks that a sync is needed (local changes, or Google
      changed since the last sync, as found by the background check). */
   const need = !isLocal() && (np > 0 || S.googleAhead);
-  $('#sync').classList.toggle('on', !isLocal() || np > 0 || S.syncing);
+  /* The Google button syncs: a number counts the changes made here, a dot alone means Google changed. */
+  const gb = $('#syncBtn'), badge = gb.querySelector('.sbadge');
+  gb.hidden = isLocal() && !np && !S.syncing;
+  $('#sync').classList.toggle('on', np > 0);
   $('#discard').hidden = !np;
-  $('#syncBtn').innerHTML = esc(S.syncing ? 'Syncing…' : np ? `Sync ${plural(np, 'change')}` : 'Sync') + (need && !S.syncing ? '<span class="sbadge" aria-hidden="true"></span>' : '');
-  $('#syncBtn').classList.toggle('pri', need);
-  $('#syncBtn').title = syncTip(np);
-  $('#syncBtn').setAttribute('aria-label', need ? 'Sync needed' : 'Sync');
-  $('#syncBtn').disabled = $('#discard').disabled = S.syncing || S.loading;
+  badge.hidden = !need || S.syncing; badge.textContent = np ? String(np) : '';
+  gb.classList.toggle('busy', !!S.syncing);
+  gb.title = syncTip(np);
+  gb.setAttribute('aria-label', S.syncing ? 'Syncing with Google' : np ? `Sync ${plural(np, 'change')} with Google` : need ? 'Sync needed' : 'Sync with Google');
+  gb.disabled = $('#discard').disabled = S.syncing || S.loading;
+  $('#briefBtn').hidden = !briefOn();
   const items = visible(), tk = todayKey(), ck = conflictKeys();
   let html = '';
   if (S.sample && !S.appLook) html += `<div class="note"><span><b>Sample tasks.</b> Install Tasker as an app from the Claude desktop app to see and edit your Google Tasks.</span><span id="inst"></span></div>`;
@@ -902,7 +949,7 @@ function renderLoad() {
   const shown = cols.reduce((a, c) => a + c.tasks.length, 0), outside = after + undated;
   $('#ldCount').textContent = `${shown} shown` + (outside ? ` · ${outside} outside` : '');
   $('#ldCount').title = outside ? [after && `${plural(after, 'task')} due after ${fmtShort(last)}`, undated && `${plural(undated, 'task')} without a date`].filter(Boolean).join(', ') : 'Every open task in scope is on the chart';
-  $('#ldSum').textContent = `${plural(inRange, 'open task')} due in the next ${n} days` + (late ? `, plus ${late} overdue` : '') + '. Hover over a day to see its tasks. Weekends are shaded blue.';
+  $('#ldSum').textContent = `${plural(inRange, 'open task')} due in the next ${n} days` + (late ? `, plus ${late} overdue` : '') + '. Hover over a day to see its tasks; click it to keep it (click again to let go). Weekends are shaded blue.';
   $('#ldChart').innerHTML = cols.map(c => {
     const we = c.k !== 'late' && [0, 6].includes(keyDate(c.k).getDay());
     return `<button type="button" role="listitem" class="lcol${c.k === tk ? ' today' : ''}${c.k === 'late' ? ' late' : ''}${we ? ' we' : ''}${c.tasks.length ? '' : ' zero'}${LD.day === c.k ? ' on' : ''}" data-k="${c.k}" aria-label="${esc(c.title)}: ${plural(c.tasks.length, 'task')}"><span class="lv">${c.tasks.length || ''}</span><span class="lb" style="height:${(c.tasks.length / max) * 100}%"></span></button>`;
@@ -912,12 +959,12 @@ function renderLoad() {
 }
 function showLoadDay(k) {
   const c = (LD.data ||= loadData()).cols.find(x => x.k === k); if (!c) return;
-  document.querySelectorAll('.lcol').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  document.querySelectorAll('.lcol').forEach(b => { b.classList.toggle('on', b.dataset.k === k); b.classList.toggle('locked', b.dataset.k === LD.day); b.setAttribute('aria-pressed', String(b.dataset.k === LD.day)); });
   $('#ldDay').innerHTML = `<h5>${esc(c.title)} · ${plural(c.tasks.length, 'task')}</h5>` + (c.tasks.length ? `<ul>${c.tasks.sort(byDue).map(t => `<li><button type="button" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${c.k === 'late' ? esc(fmtShort(dueOf(t))) + ' · ' : ''}${esc(listName(t.listId))}</span></li>`).join('')}</ul>` : '<p class="lsum">Nothing due.</p>');
 }
 $('#ldChart').addEventListener('mouseover', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
 $('#ldChart').addEventListener('focusin', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
-$('#ldChart').addEventListener('click', e => { const b = e.target.closest('.lcol'); if (b) { LD.day = b.dataset.k; showLoadDay(b.dataset.k); } });
+$('#ldChart').addEventListener('click', e => { const b = e.target.closest('.lcol'); if (b) { LD.day = LD.day === b.dataset.k ? null : b.dataset.k; showLoadDay(b.dataset.k); } });   // a second click lets go
 $('#ldChart').addEventListener('mouseleave', () => showLoadDay(LD.day || todayKey()));
 $('#ldScope').addEventListener('change', e => { LD.scope = e.target.value; renderLoad(); });
 $('#ldClose').onclick = () => $('#lsheet').classList.remove('open');
@@ -926,6 +973,102 @@ $('#ldDay').addEventListener('click', e => {
   $('#lsheet').classList.remove('open');
   reveal(b.dataset.tk);
 });
+
+/* ---------- briefing ----------
+   Claude writes the words (a summary, what to start with, a note per group); the task lists themselves
+   come from Tasker, so they are always complete and correct. SAMPLE is the artifact's "ask Claude"
+   capability: null where Claude isn't available, and then the button stays hidden. */
+let SAMPLE = null, BR = { scope: 'all', run: 0, abort: null };
+const BRIEF_DAYS = 7;   // "coming up next": the days after today
+const BRIEF_MODELS = { haiku: ['claude-haiku-5-5', 'quick', 'Haiku'], sonnet: ['claude-sonnet-5-5', 'default', 'Sonnet'], opus: ['claude-opus-5-5', 'complex', 'Opus'] };
+const briefOn = () => !!SAMPLE && SET.briefing && !S.firstRun;
+function briefGroups() {
+  const tk = todayKey(), last = addDays(tk, BRIEF_DAYS), f = FILTERS.find(x => x.id === BR.scope);
+  const open = openDated(f).sort(byDue);
+  return { tk, last, overdue: open.filter(t => dueOf(t) < tk), today: open.filter(t => dueOf(t) === tk), upcoming: open.filter(t => dueOf(t) > tk && dueOf(t) <= last) };
+}
+function openBrief() {
+  if (!briefOn()) return;
+  $('#bScope').innerHTML = `<option value="all">All lists</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
+  $('#bScope').value = FILTERS.some(f => f.id === BR.scope) ? BR.scope : 'all';
+  $('#bsheet').classList.add('open');
+  writeBrief(true);
+}
+/* What Claude is given: every task in the three groups, by a short ref, without ids or links. */
+function briefPrompt(g) {
+  let n = 0; const refs = {};
+  const item = t => { const ref = 't' + (++n); refs[ref] = t.key; const notes = t.notes ? plain(t.notes).slice(0, 160) : '';
+    return { ref, title: t.title || '(untitled)', list: listName(t.listId), due: dueOf(t) + ' (' + keyDate(dueOf(t)).toLocaleDateString('en-US', { weekday: 'long' }) + ')', ...(notes && { notes }) }; };
+  const data = { overdue: g.overdue.slice(0, 40).map(item), today: g.today.slice(0, 40).map(item), upcoming: g.upcoming.slice(0, 40).map(item) };
+  const prompt = `You write a short daily briefing inside a to-do app. Today is ${keyDate(g.tk).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (${g.tk}).
+The person's open tasks are below as JSON in three groups: overdue, due today, and coming up in the next ${BRIEF_DAYS} days. Each task has a ref, title, list, due date and maybe the start of its description.
+
+Return only a JSON object, no other text:
+{"summary": "...", "focus": [{"ref": "t1", "why": "..."}], "overdue": "...", "today": "...", "upcoming": "..."}
+- summary: one or two sentences on the day as a whole.
+- focus: up to three tasks to do first, chosen from overdue and today, each with a reason of at most 12 words. Empty when both groups are empty.
+- overdue, today, upcoming: one or two sentences each on that group: what stands out, what belongs together, what to prepare. An empty string when the group is empty.
+Write plainly and directly to the person ("you"), no greeting, no emoji, no Markdown. Use only the tasks given: never invent tasks, dates, people or details.
+
+Tasks:
+${JSON.stringify(data)}`;
+  return { prompt, refs };
+}
+async function writeBrief(useCache) {
+  const run = ++BR.run; BR.abort?.abort(); BR.abort = new AbortController();
+  const g = briefGroups(), m = BRIEF_MODELS[SET.briefModel] || BRIEF_MODELS.sonnet;
+  $('#bWhen').textContent = fmtLong(g.tk);
+  const total = g.overdue.length + g.today.length + g.upcoming.length;
+  renderBrief(g, total ? { wait: true } : { summary: `Nothing is overdue, due today or due in the next ${BRIEF_DAYS} days.` });
+  $('#bFoot').textContent = total ? `Claude ${m[2]} is writing… The task lists are from Tasker; the words are Claude's.` : '';
+  $('#bAgain').disabled = !total;
+  if (!total) return;
+  const { prompt, refs } = briefPrompt(g);
+  try {
+    const r = await SAMPLE(prompt, { model: m[0], modelTier: m[1], effort: SET.briefEffort, signal: BR.abort.signal, ...(useCache ? {} : { cache: false }) });
+    if (run !== BR.run) return;
+    const text = r.text || '', j = text.indexOf('{'), k = text.lastIndexOf('}');
+    let out; try { out = JSON.parse(text.slice(j, k + 1)); } catch { out = { summary: text.trim() }; }
+    out.focus = (Array.isArray(out.focus) ? out.focus : []).filter(f => refs[f?.ref]).slice(0, 3).map(f => ({ key: refs[f.ref], why: String(f.why || '') }));
+    renderBrief(g, out);
+    const used = r.modelApplied ? String(r.modelApplied).replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2').replace(/^./, c => c.toUpperCase()) : m[2];
+    $('#bFoot').textContent = `Written by Claude (${used}, ${SET.briefEffort} effort) from ${plural(total, 'task')}. The task lists are from Tasker; check Claude's words against them.`;
+  } catch (e) {
+    if (run !== BR.run || e?.name === 'AbortError') return;
+    const why = e?.code === 'not_granted' ? 'Tasker isn\'t allowed to ask Claude. Allow it when Claude asks, or turn Briefing off in Settings.'
+      : e?.code === 'rate_limited' ? 'Claude is busy or your usage limit is reached. Try again later.' : `Claude couldn't write the briefing: ${e?.message || e}`;
+    renderBrief(g, { summary: why, failed: true });
+    $('#bFoot').textContent = '';
+  }
+}
+function renderBrief(g, out) {
+  const line = t => `<li><button type="button" class="tk" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${dueOf(t) !== g.tk ? esc(dayName(dueOf(t))) + ' · ' : ''}${esc(listName(t.listId))}</span></li>`;
+  const note = v => out.wait ? '<p class="bnote wait">…</p>' : v ? `<p class="bnote">${esc(v)}</p>` : '';
+  const sec = (cls, title, sub, tasks, v) => `<section class="bsec ${cls}"><h5>${title}<b>${tasks.length}</b>${sub ? `<small>${sub}</small>` : ''}</h5>${tasks.length ? note(v) + `<ul>${tasks.map(line).join('')}</ul>` : '<p class="none">Nothing.</p>'}</section>`;
+  const byKey = k => S.tasks.find(t => t.key === k);
+  const focus = (out.focus || []).filter(f => byKey(f.key));
+  $('#bBody').innerHTML = `<p class="bsum${out.wait ? ' wait' : ''}">${out.wait ? 'Claude is reading your tasks…' : esc(out.summary || '')}</p>`
+    + (focus.length ? `<div class="bfocus"><h5>Start with</h5><ol>${focus.map(f => `<li><button type="button" class="tk" data-tk="${esc(f.key)}">${esc(byKey(f.key).title || '(untitled)')}</button>${f.why ? ` <span>· ${esc(f.why)}</span>` : ''}</li>`).join('')}</ol></div>` : '')
+    + `<div class="bgrid">${sec('late', 'Overdue', '', g.overdue, out.overdue)}${sec('', 'Today', '', g.today, out.today)}${sec('', 'Coming up', `next ${BRIEF_DAYS} days`, g.upcoming, out.upcoming)}</div>`;
+}
+$('#briefBtn').onclick = () => openBrief();
+$('#bClose').onclick = () => { BR.abort?.abort(); BR.run++; $('#bsheet').classList.remove('open'); };
+$('#bAgain').onclick = () => writeBrief(false);
+$('#bScope').addEventListener('change', e => { BR.scope = e.target.value; writeBrief(true); });
+$('#bBody').addEventListener('click', e => { const b = e.target.closest('[data-tk]'); if (!b) return; $('#bClose').click(); reveal(b.dataset.tk); });
+/* The browser preview has no Claude: a stand-in writes a plain briefing from the same data, so the
+   preview, the tests and the screenshots show the window. */
+function previewSample(prompt) {
+  const data = JSON.parse(prompt.slice(prompt.lastIndexOf('Tasks:\n') + 7));
+  const t = (g, n) => data[g].slice(0, n).map(x => x.title);
+  const first = [...data.overdue, ...data.today].slice(0, 3);
+  return Promise.resolve({ text: JSON.stringify({
+    summary: `${data.overdue.length} overdue and ${data.today.length} due today; ${data.overdue.length ? 'clear the overdue ones first.' : 'a manageable day.'}`,
+    focus: first.map(x => ({ ref: x.ref, why: data.overdue.includes(x) ? 'Already overdue.' : 'Due today.' })),
+    overdue: data.overdue.length ? `Oldest first: ${t('overdue', 2).join(' and ')}.` : '',
+    today: data.today.length ? `Today's list starts with ${t('today', 1)[0]}.` : '',
+    upcoming: data.upcoming.length ? `${data.upcoming.length} more this week, starting with ${t('upcoming', 1)[0]}.` : '' }), modelApplied: 'claude-sonnet-5-5' });
+}
 
 function renderDetail() {
   const t = S.tasks.find(x => x.key === S.sel);
@@ -1112,6 +1255,10 @@ function openSettings() {
   settingsAccount();
   $('#sDays').value = SET.loadDays;
   $('#sConfirmQuit').checked = SET.confirmQuit;
+  $('#sBrief').checked = SET.briefing; $('#sBriefModel').value = SET.briefModel; $('#sBriefEffort').value = SET.briefEffort;
+  $('#sBrief').disabled = !SAMPLE; briefOpts();
+  $('#sBriefNote').textContent = SAMPLE ? 'A Briefing button: Claude sums up your overdue tasks, today\'s and what\'s coming up. Each briefing sends those tasks\' titles and the start of their descriptions to Claude and uses some of your Claude usage.'
+    : 'Needs Claude, which isn\'t available to Tasker here.';
   $('#sAuto').value = String(SET.autoRefresh);
   $('#sTray').innerHTML = `<option value="all">All tasks with a date</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
   $('#sTray').value = FILTERS.some(f => f.id === SET.trayFilter) ? SET.trayFilter : 'all';
@@ -1124,6 +1271,8 @@ function settingsAccount() {
   $('#sSignIn').hidden = S.trying || S.sample;
   $('#sSignIn').textContent = S.account ? 'Sign in again…' : 'Sign in to Google…';
 }
+function briefOpts() { for (const id of ['#sBriefModel', '#sBriefEffort']) $(id).disabled = !$('#sBrief').checked || !SAMPLE; }
+$('#sBrief').addEventListener('change', briefOpts);
 $('#sSignIn').onclick = async () => { await signIn(); settingsAccount(); };
 $('#sCancel').onclick = () => { $('#ssheet').classList.remove('open'); applyLook(); };
 $('#sTheme').addEventListener('change', e => applyLook(e.target.value));   // preview while the sheet is open
@@ -1131,9 +1280,10 @@ $('#sform').addEventListener('submit', async e => {
   e.preventDefault();
   const backend = $('#sSync').checked ? 'google' : 'local';
   if (backend !== SET.backend && !(await switchBackend(backend))) { $('#sSync').checked = !isLocal(); return; }
-  SET = { ...SET, hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value, theme: $('#sTheme').value, loadDays: clampDays($('#sDays').value) };
+  SET = { ...SET, hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value, theme: $('#sTheme').value, loadDays: clampDays($('#sDays').value),
+    briefing: $('#sBrief').checked, briefModel: $('#sBriefModel').value, briefEffort: $('#sBriefEffort').value };
   applyLook();
-  try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); }
+  try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); if (desktop?.Menu) appMenu(); }
   catch (err) { $('#sMsg').textContent = 'Not saved: ' + err.message; }
 });
 
@@ -1678,7 +1828,7 @@ function menuTemplate() {
       { label: 'Export…', click: () => exportToFile() },
       { label: 'Restore…', click: () => openRestore() } ] },
     { role: 'editMenu' },
-    { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
+    { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Briefing…', visible: briefOn(), click: () => openBrief() }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
     { label: 'Help', submenu: [
       { label: 'About Tasker', click: () => openAbout() },
       { label: 'Tasker on GitHub', href: GITHUB, click: () => {} },
@@ -1784,11 +1934,12 @@ async function sample() {
   $('#settingsBtn').hidden = S.appLook && isMac();   // a browser has no app menu, so the preview keeps a Settings button
   platformLook();
   S.sample = true;
+  if (!SAMPLE) SAMPLE = previewSample;
   S.firstRun = S.appLook && new URLSearchParams(location.search).has('welcome');   // screenshot of the welcome screen
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, platform: { findGws, gwsSpawn, parseSet, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, openBrief, fmtShort, todayKey, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, gwsSpawn, parseSet, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();
@@ -1797,6 +1948,7 @@ async function sample() {
 /* ---------- boot ---------- */
 render();
 (async () => {
+  window.claude?.use?.('sample').then(x => { if (x) { SAMPLE = x; render(); if (desktop?.Menu) appMenu(); } }).catch(() => {});
   desktop = await window.claude?.use?.('desktop').catch(() => null);
   if (!desktop?.fs) return sample();
   desktop.app.dock.setIcon(APP_ICON ||= drawIcon()).catch(() => {});

@@ -76,6 +76,12 @@ try {
     await bar.close();
     }
 
+    // Briefing (the preview's stand-in for Claude writes the words).
+    await page.click('#briefBtn');
+    await page.waitForSelector('#bsheet.open .bfocus');
+    await shot(page, `briefing${sfx}.png`);
+    await page.click('#bClose');
+
     // Due-date window, opened from the date in the detail pane.
     await page.click('#dDue');
     await page.waitForSelector('#dsheet.open');
@@ -95,10 +101,10 @@ try {
     await shot(page, `filters${sfx}.png`);
     await page.click('#feCancel');
 
-    // Load view, hovering a busy day.
+    // Load view, a busy day picked.
     await page.click('#loadBtn');
     const busiest = await page.evaluate(() => [...document.querySelectorAll('#ldChart .lcol')].filter(c => c.dataset.k !== 'late').sort((a, b) => (+b.textContent || 0) - (+a.textContent || 0))[0].dataset.k);
-    await page.hover(`#ldChart .lcol[data-k="${busiest}"]`);
+    await page.click(`#ldChart .lcol[data-k="${busiest}"]`);   // picked: framed, its tasks listed below
     await shot(page, `load${sfx}.png`);
     await page.click('#ldClose');
 

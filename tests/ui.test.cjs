@@ -14,7 +14,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // toggle done locally
   const ck = $('.row .ck'); ck.checked = true; ck.dispatchEvent(new w.Event('click', { bubbles: true }));
   await sleep(50);
-  check($('#sync').classList.contains('on') && /Sync 1 change/.test($('#syncBtn').textContent), 'sync button shows 1 change');
+  check(!$('#syncBtn').hidden && $('#syncBtn').getAttribute('aria-label') === 'Sync 1 change with Google' && $('#syncBtn .sbadge').textContent === '1', 'Google button counts 1 change');
   const key = ck.dataset.ck, id = key.split('|')[1];
   check(T.S.sampleStore.find(t => t.id === id).status === 'needsAction', 'Google copy untouched before sync');
   // conflict: change title in "Google"
@@ -26,13 +26,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#cfApply').click(); await sleep(300);
   const g = T.S.sampleStore.find(t => t.id === id);
   check(g.status === 'completed' && g.title === 'Changed in Google', 'keep mine: my done + Google title merged');
-  check($('#discard').hidden && !$('#syncBtn .sbadge'), 'nothing pending after sync');
+  check($('#discard').hidden && $('#syncBtn .sbadge').hidden, 'nothing pending after sync');
   // new task via form stays local
   $('#addBtn').click(); await sleep(50);
   $('#fTitle').value = 'Local only task';
   $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(100);
   check(!T.S.sampleStore.some(t => t.title === 'Local only task'), 'Save does not write to Google');
-  check(/Sync 1 change/.test($('#syncBtn').textContent), 'new task pending');
+  check($('#syncBtn .sbadge').textContent === '1', 'new task pending');
   // refresh with a conflicting remote edit opens dialog; choose Google
   const other = T.S.tasks.find(t => !t.pending && t.status !== 'completed');
   T.S.records = T.E.edit(T.S.records, other, { ...other, title: 'Mine edit' });
@@ -58,6 +58,37 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       'an edited description keeps bare links, blank lines and bullet markers; links read "text (address)"; no underline');
     check(!d.querySelector('[data-c="underline"]'), 'no underline button');
   }
+  // toolbar order, Briefing, the year on dates
+  {
+    const ids = [...d.querySelectorAll('header > button, header > span')].map(e => e.id).filter(Boolean);
+    check(ids.join() === 'briefBtn,editF,sync,loadBtn,refresh,syncBtn,settingsBtn,addBtn', 'toolbar: Briefing, filters, Discard, Load, Refresh, Google, Settings, New task');
+    check(!!$('#syncBtn svg.g') && $('#syncBtn svg.g path').length !== 0, 'the sync button is the colored Google G');
+    check(!$('#briefBtn').hidden, 'Briefing button is on by default');
+    let asked = null; const real = T.SAMPLE;
+    T.SAMPLE = (prompt, opts) => { asked = { prompt, opts }; return real(prompt, opts); };
+    $('#briefBtn').click(); await sleep(60);
+    check($('#bsheet').classList.contains('open') && /overdue/.test($('.bsum').textContent), 'Briefing opens with Claude\'s summary');
+    check(asked?.opts.model === 'claude-sonnet-5-5' && asked.opts.effort === 'medium', 'Briefing asks Sonnet with medium effort by default');
+    check(!/alex\.rivera|"id"|webViewLink|selfLink/.test(asked.prompt), 'Claude gets titles, lists, dates and notes: no account, ids or Google links');
+    const secs = [...d.querySelectorAll('.bsec h5')].map(h => h.textContent);
+    check(secs.length === 3 && /^Overdue/.test(secs[0]) && /^Today/.test(secs[1]) && /^Coming up/.test(secs[2]), 'Overdue, Today and Coming up sections');
+    check(d.querySelectorAll('.bfocus li').length > 0 && /Sonnet 5\.5, medium effort/.test($('#bFoot').textContent), 'what to start with, and which model wrote it');
+    const first = d.querySelector('.bsec [data-tk]'); const key = first.dataset.tk; first.click(); await sleep(20);
+    check(!$('#bsheet').classList.contains('open') && T.S.sel === key, 'a task in the briefing opens it');
+    T.SAMPLE = () => Promise.reject({ code: 'rate_limited', message: 'busy' });
+    $('#briefBtn').click(); await sleep(40);
+    check(/usage limit/.test($('.bsum').textContent), 'a refused briefing says why');
+    $('#bClose').click(); T.SAMPLE = real;
+    $('#settingsBtn').click(); await sleep(20);
+    check(!$('#sBriefModel').disabled && $('#sBriefModel').value === 'sonnet' && $('#sBriefEffort').value === 'medium', 'Settings: Briefing on, Sonnet, medium');
+    $('#sBriefModel').value = 'opus'; $('#sBrief').checked = false; $('#sBrief').dispatchEvent(new w.Event('change'));
+    check($('#sBriefModel').disabled, 'model choice is off while Briefing is off');
+    $('#sform').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(50);
+    check($('#briefBtn').hidden && T.SET.briefing === false && T.SET.briefModel === 'opus', 'Briefing off hides the button and keeps the model');
+    T.SET.briefing = true; T.SET.briefModel = 'sonnet'; w.eval('render()');
+    const next = `${new Date().getFullYear() + 1}-03-02`;
+    check(T.fmtShort(next).includes(String(new Date().getFullYear() + 1)) && !T.fmtShort(T.todayKey()).includes(String(new Date().getFullYear())), 'dates show the year only when it is not this year');
+  }
   // settings + discard dialog
   $('#settingsBtn').click(); await sleep(50);
   check($('#ssheet').classList.contains('open') && $('#sTray').options.length === 3, 'settings sheet opens');
@@ -65,7 +96,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#discard').click(); await sleep(50);
   check($('#asheet').classList.contains('open'), 'discard asks first');
   [...d.querySelectorAll('#askB button')].find(b => b.textContent === 'Discard').click(); await sleep(50);
-  check($('#discard').hidden && !$('#syncBtn .sbadge'), 'discard clears pending');
+  check($('#discard').hidden && $('#syncBtn .sbadge').hidden, 'discard clears pending');
   // filter chips: due/overdue count, highlight, tooltip
   T.S.records = {};
   const y = new Date(Date.now() - 864e5), pad = n => String(n).padStart(2, '0');
@@ -122,6 +153,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const todayCol = [...cols].find(c => c.classList.contains('today'));
   todayCol.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true })); await sleep(20);
   check(/2 tasks/.test($('#ldDay h5').textContent) && $('#ldDay li'), 'hover lists the day\'s tasks');
+  todayCol.click(); await sleep(10);
+  const otherCol = [...d.querySelectorAll('#ldChart .lcol')].find(c => c !== todayCol && c.dataset.k !== 'late');
+  otherCol.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true })); await sleep(10);
+  check(todayCol.classList.contains('locked') && d.querySelectorAll('#ldChart .lcol.locked').length === 1, 'a clicked day is framed, also while hovering another');
+  todayCol.click(); await sleep(10);
+  check(!d.querySelector('#ldChart .lcol.locked'), 'a second click lets go of the day');
   const weCols = [...d.querySelectorAll('#ldChart .lcol.we')], weAxis = d.querySelectorAll('#ldAxis span.we');
   check(weCols.length >= 4 && weCols.every(c => [0, 6].includes(new Date(c.dataset.k + 'T12:00').getDay())) && weAxis.length === weCols.length, 'weekends marked in Load (' + weCols.length + ')');
   {
@@ -198,17 +235,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   {
     const SS = T.S;
     await T.refresh('manual'); await sleep(50);
-    check($('#sync').classList.contains('on') && !$('#syncBtn .sbadge') && /Up to date with Google Tasks/.test($('#syncBtn').title), 'Sync button is there and up to date');
+    check(!$('#syncBtn').hidden && $('#syncBtn .sbadge').hidden && /Up to date with Google Tasks/.test($('#syncBtn').title), 'Sync button is there and up to date');
     SS.sampleStore.push({ id: 'g-new', title: 'Added in Google meanwhile', status: 'needsAction', listId: 'a', position: '00000' });
     await T.checkGoogle(); await sleep(20);
-    check(!!$('#syncBtn .sbadge') && /Sync needed: Google Tasks has changes/.test($('#syncBtn').title) && !SS.tasks.some(t => t.id === 'g-new'), 'check marks Sync as needed without importing');
+    check(!$('#syncBtn .sbadge').hidden && /Sync needed: Google Tasks has changes/.test($('#syncBtn').title) && !SS.tasks.some(t => t.id === 'g-new'), 'check marks Sync as needed without importing');
     await T.refresh('manual'); await sleep(20);
-    check(!$('#syncBtn .sbadge') && SS.tasks.some(t => t.id === 'g-new'), 'refresh imports and clears the mark');
+    check($('#syncBtn .sbadge').hidden && SS.tasks.some(t => t.id === 'g-new'), 'refresh imports and clears the mark');
     const t0 = SS.tasks.find(t => t.id === 'g-new');
     T.setRecords(T.E.edit(SS.records, t0, { ...t0, title: 'Renamed here' })); await sleep(20);
-    check(!!$('#syncBtn .sbadge') && /Sync needed: 1 change made here/.test($('#syncBtn').title), 'local change marks Sync as needed');
+    check(!$('#syncBtn .sbadge').hidden && /Sync needed: 1 change made here/.test($('#syncBtn').title), 'local change marks Sync as needed');
     await T.sync(); await sleep(100);
-    check(!$('#syncBtn .sbadge') && SS.sampleStore.some(t => t.title === 'Renamed here'), 'sync clears the mark');
+    check($('#syncBtn .sbadge').hidden && SS.sampleStore.some(t => t.title === 'Renamed here'), 'sync clears the mark');
     // a field Google Tasks didn't have when Tasker was written
     const fut = SS.sampleStore.find(t => t.status !== 'completed'); fut.futureField = { x: 1 };
     await T.checkGoogle(); await sleep(20);
@@ -237,7 +274,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check(/Turn off Google sync/.test($('#askT').textContent), 'then confirms turning off');
     pick('Turn off sync'); await sleep(300);
     const store = T.localStore();
-    check(T.SET.backend === 'local' && T.api === store && $('#acct').textContent === 'Tasks on this Mac' && !$('#sync').classList.contains('on'), 'sync is off, no Sync button');
+    check(T.SET.backend === 'local' && T.api === store && $('#acct').textContent === 'Tasks on this Mac' && $('#syncBtn').hidden, 'sync is off, no Google button');
     check(SS.sampleStore.some(t => t.title.endsWith('(edited before turning sync off)')), 'the pending change reached Google first');
     const mine = (await Promise.all((await store.lists()).map(l => store.list(l.id, true)))).flat();
     check((await store.lists()).length === listsBefore && mine.length === gAll && SS.tasks.length === shownBefore, 'this Mac has an exact copy (' + mine.length + '/' + gAll + ')');

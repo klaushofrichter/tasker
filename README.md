@@ -60,11 +60,11 @@ Tasker works with or without a Google account. Choose in **Settings → Sync wit
 | Where your tasks live | In Google Tasks, with a copy on this Mac | Only on this Mac, in `~/.config/tasker/tasks.json` |
 | Also available in | Gmail, Google Calendar, the Google Tasks apps on your phone, and anything else that uses Google Tasks | Tasker only |
 | Needs | The [`gws`](https://github.com/googleworkspace/cli) command-line tool, signed in through your own Google Cloud project ([setup](docs/SETUP.md)) | Nothing |
-| Editing | Local first: changes stay on your Mac until you press **Sync**, and Tasker checks what changed in Google before it writes anything | Changes are saved straight away |
+| Editing | Local first: changes stay on your Mac until you sync (the **Google** button), and Tasker checks what changed in Google before it writes anything | Changes are saved straight away |
 
 **With sync on**, Tasker opens immediately with the copy on your Mac and checks Google in the
-background. When a sync is needed, because you changed something or Google Tasks changed, the
-**Sync** button gets a dot and its tooltip says why. Your Google sign-in stays with `gws` on your
+background. The colored **Google** button in the toolbar syncs: it shows how many changes you made
+here, or a dot when Google Tasks changed, and its tooltip says why. Your Google sign-in stays with `gws` on your
 Mac.
 
 **Signing in:** **File → Sign in to Google…** (also in Settings, and offered at the first start if
@@ -99,7 +99,14 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
 - **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
   overdue tasks as their own column and weekends shaded. The title says how many tasks are shown
   and how many fall outside (due later, or without a date). Hover over a day to list its tasks;
-  click one to open it.
+  click a day to keep it (it gets a frame; click again to let go), and click a task to open it.
+- **Briefing** (the sparkle button, or View → Briefing…): Claude sums up what is overdue, due today
+  and coming up in the next 7 days, suggests what to start with, and adds a note to each group. The
+  task lists in it come from Tasker; only the words are Claude's. It uses Sonnet with medium effort
+  unless you choose another model or effort in Settings, where you can also turn it off. Each
+  briefing sends those tasks' titles, lists, dates and the start of their descriptions to Claude
+  and uses some of your Claude usage; nothing else in Tasker uses Claude.
+- **Dates** show the year when it isn't this year.
 - **Rich descriptions:** bold, italic, bullets and links. Google Tasks stores plain text, so
   Tasker saves them as plain-text conventions that read naturally in Gmail and the Google Tasks
   apps too (`**bold**`, `*italic*`, `- item`, `the cabin list (https://…)`), and shows them
@@ -111,7 +118,8 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
   overrides the fields you changed; Google's other changes are kept.
 - **Settings** (File → Tasker Settings…): Google sync on or off, appearance (System, Light or
   Dark), what the menu bar shows, the days shown in Load, how often to check Google Tasks for
-  changes, a confirmation when quitting with unsynced changes, and hiding the development lists.
+  changes, Briefing (on or off, model and effort), a confirmation when quitting with unsynced
+  changes, and hiding the development lists.
   The footer shows the version, as does **About Tasker** (Help menu, or the top of the **≡** menu on Windows and Linux).
 - **Export and restore** of everything: tasks, lists, filters and settings (see below).
 
@@ -119,7 +127,7 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/load-dark.png" alt="Load: open tasks per day for the next two weeks, dark mode"><br><b>Load:</b> open tasks per day, weekends shaded, hover for the day's tasks.</td>
+    <td width="50%"><img src="docs/images/load-dark.png" alt="Load: open tasks per day for the next two weeks, dark mode"><br><b>Load:</b> open tasks per day, weekends shaded; the picked day is framed.</td>
     <td width="50%"><img src="docs/images/conflict.png" alt="Resolve changes dialog"><br><b>Conflicts:</b> a task changed in Google and in Tasker, side by side.</td>
   </tr>
   <tr>
@@ -134,6 +142,10 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
     <td width="50%"><img src="docs/images/menu-bar.png" alt="Tasker's menu in the macOS menu bar"><br><b>Menu bar:</b> the nearest due tasks and quick actions (an illustration drawn from the same items Tasker gives macOS).</td>
     <td width="50%"><img src="docs/images/due-date-dark.png" alt="Due date window, dark mode"><br><b>Due date:</b> quick choices and a two-month calendar.</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/briefing-dark.png" alt="Briefing written by Claude, dark mode"><br><b>Briefing:</b> Claude sums up overdue, today and coming up; the lists are Tasker's.</td>
+    <td width="50%"></td>
+  </tr>
 </table>
 
 The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots show a made-up account.
@@ -144,8 +156,8 @@ With Google sync on, Tasker has two buttons that talk to Google:
 
 - **Refresh** (⌘R) **only reads.** It gets the latest tasks from Google Tasks, so you see what
   changed in Gmail, Calendar or on your phone. Your changes in Tasker stay on your Mac, unsent.
-- **Sync** (⌘S) **reads, then writes.** It does the same as Refresh first, then sends your changes
-  to Google in one batch. Its label counts them: **Sync 2 changes**.
+- **Sync** (⌘S, the colored **Google** button) **reads, then writes.** It does the same as Refresh
+  first, then sends your changes to Google in one batch. A number on it counts them.
 
 Use Refresh to look without publishing anything; use Sync when Google should have your changes.
 Both stop to ask if a task changed in Google and in Tasker (see the conflict dialog below).

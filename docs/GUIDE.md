@@ -49,9 +49,10 @@ own tasks wait untouched, unsynced changes included.
   leaves it as it is.
 
   ![Due date window](images/due-date.png)
-- The toolbar: filter editor, **Discard** (when there are unsynced changes), **Sync** (with Google
-  sync on; a dot means a sync is needed), **Load**, **Refresh** and **New task**. When the window fills the screen, a gear for Settings
-  appears as well.
+- The toolbar, left to right: **Briefing** (the sparkle), the filter editor, **Discard** (when there
+  are unsynced changes), **Load**, **Refresh**, the colored **Google** button that syncs (with Google
+  sync on: a number counts your changes, a dot alone means Google changed) and **New task**. When
+  the window fills the screen, a gear for Settings appears before New task.
 
 Tasker follows the system appearance unless you pick Light or Dark in Settings:
 
@@ -89,12 +90,30 @@ The sliders button (or **View → Edit Filters…**) opens the filter editor. Fo
 
 The chart button (or **View → Load…**, ⌘L) shows how many open tasks are due each day. Overdue
 tasks get their own **Late** column, today is orange, and weekends are shaded blue. Hover over a
-day to list its tasks; click a task to open it. The menu at the top switches between all lists
+day to list its tasks. Click a day to keep it: it gets a frame (black, or white in dark mode) and
+its tasks stay listed while you move the pointer; click it again to let go. Click a task to open
+it. The menu at the top switches between all lists
 and any of your filters. Settings sets how many days are shown, from 3 to 30.
 
 Next to the title, Tasker counts the open tasks on the chart and, for example, **13 outside**: open
 tasks in the same lists or filter that the chart can't show because they are due after the last
 day or have no date. Hover over the count to see which.
+
+## Briefing
+
+![Briefing](images/briefing.png)
+
+The sparkle button (or **View → Briefing…**) asks Claude for a short briefing: a sentence on the
+day, up to three tasks to **start with** and why, and a note on each group: **Overdue**, **Today**
+and **Coming up** (the next 7 days). The tasks listed under each group come from Tasker, so they
+are always complete; only the words are Claude's. Click a task to open it. **Write again** asks for
+a new briefing; the menu at the top limits it to one filter.
+
+Claude asks once whether Tasker may use it. Each briefing sends the titles, lists, due dates and
+the start of the descriptions of those tasks to Claude, and uses some of your Claude usage; nothing
+else in Tasker uses Claude. **Settings → Briefing** turns the button off, and chooses the model
+(Haiku, Sonnet or Opus; Sonnet by default) and the effort (low, medium or high; medium by
+default). Where Claude isn't available to Tasker, the button doesn't appear.
 
 ## Syncing and conflicts
 
@@ -103,12 +122,12 @@ Tasker has two buttons for Google, and the difference matters:
 | | Reads from Google | Writes to Google |
 | --- | --- | --- |
 | **Refresh** (⌘R, the circular arrow) | Yes: new and changed tasks from Gmail, Calendar or your phone appear | Never. Your changes (orange dots) stay on your Mac. |
-| **Sync** (⌘S, the orange button) | Yes, first | Then sends all your changes in one batch |
+| **Sync** (⌘S, the colored Google button) | Yes, first | Then sends all your changes in one batch |
 
-Nothing goes to Google until you press **Sync**. The Sync button counts your changes
-(**Sync 2 changes**); a dot on it means a sync is needed, because of your changes or because the
+Nothing goes to Google until you sync. A number on the Google button counts your changes; a dot
+alone means a sync is needed because the
 background check found changes in Google. Hover over either button for a reminder. With Google
-sync off, there is no Sync button, and Refresh reloads your tasks from your Mac.
+sync off, there is no Google button, and Refresh reloads your tasks from your Mac.
 
 Both check first whether Google changed any task you changed here. If so, Tasker asks:
 
@@ -124,13 +143,14 @@ queued.
 
 **File → Tasker Settings…** holds Google sync on or off, appearance, what the menu bar shows, the
 days shown in Load, how often to check Google Tasks for changes (never, or every 5, 15 or 30
-minutes; the check only marks **Sync**, and with Never it still runs once at launch), the quit confirmation and hiding the development lists.
+minutes; the check only marks the Google button, and with Never it still runs once at launch), Briefing (on or off, its model and effort), the quit confirmation and hiding the development
+lists.
 
 ## Google sync on or off
 
 **Settings → Sync with Google Tasks** is on by default. With it on, your tasks are also in Google
 Tasks, so Gmail, Google Calendar and the Google Tasks apps show them too. Tasker opens straight
-away with its copy and checks Google in the background; a dot on **Sync** means a sync is needed,
+away with its copy and checks Google in the background; a number or dot on the **Google** button means a sync is needed,
 and its tooltip says why. With it off, tasks live only on this Mac
 (`~/.config/tasker/tasks.json`), changes are saved immediately, and no Google sign-in is needed.
 
@@ -177,7 +197,7 @@ their own folder).
 | --- | --- |
 | File | New Task ⌘N · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Sign in to Google… · Try Sample Tasks… (**Start Using Tasker…** while you try them) · Export… · Restore… |
 | Edit | The usual editing commands |
-| View | Your first nine filters (⌘1 to ⌘9) · Load… ⌘L · Edit Filters… |
+| View | Your first nine filters (⌘1 to ⌘9) · Briefing… · Load… ⌘L · Edit Filters… |
 | Help | About Tasker · Tasker on GitHub · Setting up Google sync |
 
 The first menu, **Tasker**, is Claude's own (its About, Settings, Permissions and Quit), which an
