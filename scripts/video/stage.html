@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- The stage for the product video (scripts/video/make.mjs): 1920×1080, the app's browser preview
+     in a Mac-style window, a caption above it, full-screen title cards and a pointer. The app runs
+     in an iframe from the same local server, so make.mjs drives it through window.__taskerSample. -->
+<html><head><meta charset="utf-8"><style>
+  html,body{margin:0;width:1920px;height:1080px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif;color:#1d1d1f}
+  body{background:radial-gradient(120% 90% at 15% 0%,#fbd9c4 0,transparent 55%),radial-gradient(90% 90% at 95% 100%,#cfd9f3 0,transparent 60%),#efe9f2}
+  #cap{position:absolute;left:0;right:0;top:38px;text-align:center;transition:opacity .45s ease,transform .45s ease}
+  #cap.out{opacity:0;transform:translateY(-10px)}
+  #cap h1{margin:0;font-size:54px;font-weight:750;letter-spacing:-.02em}
+  #cap p{margin:8px 0 0;font-size:26px;color:#5b5560}
+  #win{position:absolute;left:210px;top:190px;width:1500px;height:862px;border-radius:14px;overflow:hidden;background:#fff;
+    box-shadow:0 0 0 1px rgba(0,0,0,.12),0 30px 80px rgba(60,30,60,.28);transition:filter .8s ease,transform .8s ease,opacity .8s ease}
+  #win.blur{filter:blur(14px) saturate(.8);transform:scale(.97);opacity:.7}
+  #win .dots{position:absolute;left:16px;top:13px;z-index:2;width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:20px 0 0 #febc2e,40px 0 0 #28c840}
+  #app{border:0;width:1250px;height:718px;transform:scale(1.2);transform-origin:0 0;display:block}
+  #card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;transition:opacity .6s ease;pointer-events:none}
+  #card.on{opacity:1}
+  #card h1{margin:0;font-size:132px;font-weight:800;letter-spacing:-.04em}
+  #card h1 .acc{color:#e8590c}
+  #card h2{margin:10px 0 0;font-size:44px;font-weight:600;letter-spacing:-.01em}
+  #card p{margin:22px 0 0;font-size:30px;color:#5b5560}
+  #card .url{margin-top:30px;font-size:32px;font-weight:600;color:#1d1d1f;background:rgba(255,255,255,.7);padding:12px 26px;border-radius:14px}
+  #pic{position:absolute;left:50%;top:600px;transform:translate(-50%,-50%) scale(.96);opacity:0;transition:opacity .6s ease,transform .6s ease;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(60,30,60,.3)}
+  #pic.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #pic img{display:block;width:1140px}
+  #ptr{position:absolute;left:0;top:0;width:34px;height:34px;z-index:9;opacity:0;transition:transform .7s cubic-bezier(.4,.1,.2,1),opacity .3s;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+  #ptr.on{opacity:1}
+  .ring{position:absolute;z-index:8;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #e8590c;animation:ring .55s ease-out forwards;pointer-events:none}
+  @keyframes ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
+</style></head><body>
+  <div id="cap" class="out"><h1></h1><p></p></div>
+  <div id="win" class="blur"><span class="dots"></span><iframe id="app"></iframe></div>
+  <div id="pic"><img alt=""></div>
+  <div id="card"></div>
+  <svg id="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<script>
+  const $ = s => document.querySelector(s), SCALE = 1.2;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const app = () => $('#app').contentWindow, doc = () => app().document;
+  let px = 1500, py = 900;
+  window.stage = {
+    async load(url) { $('#app').src = url; await new Promise(r => $('#app').onload = r); for (let i = 0; i < 200 && !(app().__taskerSample?.S.lastLoad > 0); i++) await sleep(50); },
+    caption(h, p) { const c = $('#cap'); c.classList.add('out'); setTimeout(() => { c.querySelector('h1').textContent = h; c.querySelector('p').textContent = p || ''; c.classList.remove('out'); }, h ? 420 : 0); if (!h) return; },
+    card(html) { $('#card').innerHTML = html || ''; $('#card').classList.toggle('on', !!html); },
+    blur(on) { $('#win').classList.toggle('blur', on); },
+    pic(src) { if (src) $('#pic img').src = src; $('#pic').classList.toggle('on', !!src); },
+    /* The pointer, in stage coordinates of an element inside the app. */
+    where(sel, dx = .5, dy = .5) {
+      const el = typeof sel === 'string' ? doc().querySelector(sel) : sel; if (!el) throw new Error('no element ' + sel);
+      el.scrollIntoView?.({ block: 'nearest' });
+      const r = el.getBoundingClientRect(), f = $('#app').getBoundingClientRect();
+      return [f.left + (r.left + r.width * dx) * SCALE, f.top + (r.top + r.height * dy) * SCALE];
+    },
+    async point(sel, dx, dy) { const [x, y] = this.where(sel, dx, dy); $('#ptr').classList.add('on'); $('#ptr').style.transform = `translate(${x - 6}px,${y - 4}px)`; px = x; py = y; await sleep(750); },
+    async click(sel, dx, dy) {
+      await this.point(sel, dx, dy);
+      const r = document.createElement('div'); r.className = 'ring'; r.style.left = px + 'px'; r.style.top = py + 'px'; document.body.append(r); setTimeout(() => r.remove(), 700);
+      const el = typeof sel === 'string' ? doc().querySelector(sel) : sel; el.click(); await sleep(250);
+    },
+    hidePtr() { $('#ptr').classList.remove('on'); },
+    async type(sel, text, ms = 55) { const el = doc().querySelector(sel); el.focus(); el.value = ''; for (const ch of text) { el.value += ch; el.dispatchEvent(new (app().Event)('input', { bubbles: true })); await sleep(ms); } },
+    set(sel, v) { const el = doc().querySelector(sel); el.value = v; el.dispatchEvent(new (app().Event)('input', { bubbles: true })); el.dispatchEvent(new (app().Event)('change', { bubbles: true })); },
+    find(sel, text) { return [...doc().querySelectorAll(sel)].find(e => e.textContent.includes(text)); },
+  };
+</script></body></html>

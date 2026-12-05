@@ -15,7 +15,8 @@
     "test": "node tests/repeat.test.cjs && node tests/sync.test.cjs && node tests/google.test.cjs && node tests/ui.test.cjs && node tests/platform.test.cjs",
     "test:live": "TASKER_LIVE=1 node tests/sync.test.cjs && TASKER_LIVE=1 node tests/google.test.cjs",
     "release": "bash scripts/build-release.sh",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "video": "node scripts/video/make.mjs"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",
