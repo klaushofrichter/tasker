@@ -315,6 +315,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const bad = SS.tasks.find(t => !t.links?.length); bad.links = [{ type: 'email', link: 'javascript:alert(1)' }]; w.eval('render()');
     check(!d.querySelector(`.row[data-key="${bad.key}"] .src`), 'only https links are shown'); delete bad.links;
   }
+  // syncing with Google: the Google button pulses, Refresh doesn't spin; a refresh spins Refresh
+  {
+    const SS = T.S;
+    T.setRecords(T.E.create(SS.records, { title: 'Sync animation check', notes: '', due: null, status: 'needsAction', listId: SS.lists[0].id }).records);
+    const run = T.sync();
+    check($('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'sync: the Google button pulses, Refresh stays still');
+    await run; await sleep(150);
+    check(!$('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'after the sync both are still');
+    const r = T.refresh('manual');
+    check($('#refresh').classList.contains('spin') && !$('#syncBtn').classList.contains('busy'), 'refresh: Refresh spins, the Google button stays still');
+    await r; await sleep(50);
+  }
   // times, repeats and deadlines: shown, edited, and synced (with Google's rules)
   {
     const SS = T.S, tk = T.todayKey(), byT = title => SS.tasks.find(t => t.title === title), rowOf = t => d.querySelector(`.row[data-key="${t.key}"]`);

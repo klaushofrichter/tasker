@@ -42,9 +42,12 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 #syncBtn{position:relative}
 #syncBtn .sbadge{position:absolute;top:-1px;right:-3px;min-width:10px;height:10px;border-radius:8px;background:#c2410c;box-shadow:0 0 0 2px var(--bg);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
 #syncBtn .sbadge:not(:empty){min-width:16px;height:16px;padding:0 4px;top:-4px;right:-6px}
-#syncBtn.busy .g{animation:gpulse 1s ease-in-out infinite alternate}
+/* While syncing with Google: a pulsing ring around the button. The logo itself stays as Google draws it. */
+#syncBtn.busy{cursor:progress}
+#syncBtn.busy::after{content:'';position:absolute;inset:3px;border-radius:50%;border:2px solid #4285F4;pointer-events:none;animation:gring 1.2s ease-out infinite}
+@keyframes gring{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+@media(prefers-reduced-motion:reduce){#syncBtn.busy::after{animation:none;transform:none;opacity:.8}}
 #syncBtn:disabled{cursor:default}
-@keyframes gpulse{to{opacity:.35}}
 /* Briefing */
 .brief{max-height:calc(100vh - 210px);overflow-y:auto;margin:0 -4px;padding:0 4px}
 .bsum{font-size:16px;line-height:1.5;margin:4px 0 14px}
@@ -740,7 +743,7 @@ function syncTip(np) {
 async function refresh(mode = 'manual') {
   if (S.firstRun) return false;   // the welcome choice comes first
   if (S.loading || S.needsAccess) return false;
-  S.loading = true; S.error = null; spin(true);
+  S.loading = true; S.error = null; spin(!googleBusy());
   if (mode === 'manual') api().retryMcp?.();
   let ok = true;
   try {
@@ -765,11 +768,17 @@ async function sync() {
   if (S.firstRun) return false;   // the welcome choice comes first
   if (S.syncing || S.loading) return;
   if (!nPending()) { S.info = 'Nothing to sync.'; render(); return refresh('manual'); }
-  const ok = await refresh('sync');
-  if (!ok || S.conflicts.length) return;     // the dialog continues with push()
+  S.syncRun = true; render();
+  let ok;
+  try { ok = await refresh('sync'); } finally { S.syncRun = false; }
+  if (!ok || S.conflicts.length) { render(); return; }     // the dialog continues with push()
   await push();
 }
 async function push() {
+  S.syncRun = true;
+  try { await pushRun(); } finally { S.syncRun = false; render(); }
+}
+async function pushRun() {
   S.syncing = true; S.error = null; render();
   const snap = S.records;
   const r = await E.push(snap, api());
@@ -924,10 +933,10 @@ function render() {
   gb.hidden = isLocal() && !np && !S.syncing;
   $('#sync').classList.toggle('on', np > 0);
   $('#discard').hidden = !np;
-  badge.hidden = !need || S.syncing; badge.textContent = np ? String(np) : '';
-  gb.classList.toggle('busy', !!S.syncing);
+  badge.hidden = !need || googleBusy(); badge.textContent = np ? String(np) : '';
+  gb.classList.toggle('busy', googleBusy());
   gb.title = syncTip(np);
-  gb.setAttribute('aria-label', S.syncing ? 'Syncing with Google' : np ? `Sync ${plural(np, 'change')} with Google` : need ? 'Sync needed' : 'Sync with Google');
+  gb.setAttribute('aria-label', googleBusy() ? 'Syncing with Google' : np ? `Sync ${plural(np, 'change')} with Google` : need ? 'Sync needed' : 'Sync with Google');
   gb.disabled = $('#discard').disabled = S.syncing || S.loading;
   $('#briefBtn').hidden = !briefOn();
   const items = visible(), tk = todayKey(), ck = conflictKeys();
@@ -1192,6 +1201,8 @@ function renderDetail() {
 }
 
 const spin = on => $('#refresh').classList.toggle('spin', on);
+/* A sync with Google runs (reading, writing, reading again): the Google button shows it, not Refresh. */
+const googleBusy = () => !isLocal() && (S.syncRun || S.syncing);
 function select(key) { S.sel = key; render(); document.querySelector(`.row[data-key="${CSS.escape(key)}"]`)?.scrollIntoView?.({ block: 'nearest' }); }
 function setFilter(f) { S.filter = f; try { localStorage.setItem('tasker.filter', f); } catch {} render(); }
 /* Selects a task, first switching to a filter that shows it if the current one doesn't. */
