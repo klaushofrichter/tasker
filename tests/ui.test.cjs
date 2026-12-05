@@ -1,14 +1,7 @@
-const { JSDOM } = require('jsdom');
-const path = require('path').resolve(__dirname, '../app') + '/';
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const { sleep, check, boot } = require('./helpers.cjs');
 (async () => {
-  const errors = [];
-  const dom = await JSDOM.fromFile(path + 'index.html', { runScripts: 'dangerously', resources: 'usable', url: 'file://' + path + 'index.html', pretendToBeVisual: true,
-    beforeParse(w) { w.CSS = { escape: s => s.replace(/["\\]/g, '\\$&') }; w.structuredClone = structuredClone; for (const k of ['ReadableStream', 'DecompressionStream', 'TextDecoder']) w[k] ||= globalThis[k]; w.addEventListener('error', e => errors.push(e.message)); } });
-  const w = dom.window, d = w.document, $ = s => d.querySelector(s);
-  for (let i = 0; i < 100 && !(w.__taskerSample?.S.lastLoad > 0); i++) await sleep(50);   // booted and loaded
-  const T = w.__taskerSample; if (!T) throw new Error('sample not booted; errors: ' + errors.join('; '));
-  const check = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
+  const { w, d, T, errors } = await boot();
+  const $ = s => d.querySelector(s);
   check(d.querySelectorAll('.row').length > 0, 'rows render (' + d.querySelectorAll('.row').length + ')');
   check([...d.querySelectorAll('.chip')].map(c => c.firstChild.textContent).join(',') === 'Default,No date', 'filter chips');
   // toggle done locally
@@ -355,6 +348,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check(/9:30/.test($('#dDue').textContent), 'details: the time with the date');
     T.select(priya.key); await sleep(20);
     check(/Weekly on/.test($('#detail .meta').textContent), 'details: the repeat');
+    { const on = [...d.querySelectorAll('.row.on')]; check(on.length === 1 && on[0] === rowOf(priya), 'selecting highlights that row only (without redrawing the list)'); }
     T.openDue(priya); check($('#dsClear').hidden, 'a repeating task keeps a date: no Clear in the date window'); $('#dsCancel').click();
 
     // the editor: time, repeat, deadline

@@ -1,29 +1,6 @@
 // Windows and Linux: the browser preview with ?platform=, and the gws lookup and start against a
 // fake desktop API (no real system is touched). Run: node tests/platform.test.cjs
-const { JSDOM } = require('jsdom');
-const path = require('path').resolve(__dirname, '../app') + '/';
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let failed = 0;
-const check = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) { failed++; process.exitCode = 1; } };
-
-async function boot(platform) {
-  const errors = [];
-  const dom = await JSDOM.fromFile(path + 'index.html', {
-    runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true,
-    url: 'file://' + path + 'index.html' + (platform ? '?platform=' + platform : ''),
-    beforeParse(w) {
-      w.CSS = { escape: s => s.replace(/["\\]/g, '\\$&') }; w.structuredClone = structuredClone;
-      // jsdom has no canvas: any drawing call does nothing, and the picture is a stand-in PNG
-      w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (t, k) => k in t ? t[k] : () => ({ addColorStop() {} }), set: (t, k, v) => (t[k] = v, true) });
-      w.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AA==';
-      w.addEventListener('error', e => errors.push(e.message));
-    },
-  });
-  const w = dom.window;
-  for (let i = 0; i < 100 && !(w.__taskerSample?.S.lastLoad > 0); i++) await sleep(50);
-  if (!w.__taskerSample) throw new Error('not booted: ' + errors.join('; '));
-  return { w, d: w.document, T: w.__taskerSample, errors };
-}
+const { sleep, check, results, boot } = require('./helpers.cjs');
 
 /* A fake desktop API: files that exist, what commands print, and what was spawned. */
 function fakeDesktop({ home, files = [], exec = {}, real = {} }) {
@@ -116,6 +93,6 @@ function fakeDesktop({ home, files = [], exec = {}, real = {} }) {
     P.setDesktop(fakeDesktop({ home: '/Users/pat', files: ['/opt/homebrew/bin/gws'] }));
     check(await P.findGws() === '/opt/homebrew/bin/gws', 'Mac: still finds gws from Homebrew');
   }
-  console.log(failed ? `\n${failed} failed` : '\nall platform checks passed');
-  process.exit(failed ? 1 : 0);
+  console.log(results.failed ? `\n${results.failed} failed` : '\nall platform checks passed');
+  process.exit(results.failed ? 1 : 0);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });

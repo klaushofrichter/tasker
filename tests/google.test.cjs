@@ -219,7 +219,7 @@ async function scenario(name, fn) {
       t = await change(t, { repeat: null });
       eq(F(t).repeat, `FREQ=DAILY;UNTIL=${D(2).replace(/-/g, '')}`, 'ends on its date');
       t = await change(t, { status: 'completed' });
-      eq(E.upcoming(await G.recentRepeats([LIST]).then(r => r.map(x => ({ ...x, listId: LIST })))).filter(u => u.title === 'Stop me'), [], 'no next occurrence');
+      eq(E.upcoming(E.view(await G.recentRepeats([LIST]).then(r => r.map(x => ({ ...x, listId: LIST }))), {})).filter(u => u.title === 'Stop me'), [], 'no next occurrence');
     });
 
     await scenario('a repeat added to an existing task: replaced by a new repeating task', async () => {
@@ -239,13 +239,13 @@ async function scenario(name, fn) {
       eq([F(t).status, F(t).repeat], ['completed', 'FREQ=DAILY'], 'completed, still repeating');
       const done = (await G.recentRepeats([LIST])).map(x => ({ ...x, listId: LIST }));
       ok(done.some(x => x.title === 'Water plants'), 'recentRepeats finds it');
-      const up = E.upcoming([...await remote(), ...done]).filter(u => u.title === 'Water plants');
+      const up = E.upcoming(E.view([...await remote(), ...done], {})).filter(u => u.title === 'Water plants');
       eq(up.map(u => [u.due, u.time]), [[D(1), '08:00']], 'the next occurrence, with its time');
       if (!LIVE) {
         fake.advance(D(1));
         const open = (await remote()).filter(x => x.title === 'Water plants');
         eq(open.map(x => [F(x).due, F(x).time, F(x).repeat]), [[D(1), '08:00', 'FREQ=DAILY']], 'on its day Google lists it');
-        eq(E.upcoming([...await remote(), ...done]).filter(u => u.title === 'Water plants'), [], 'and the stand-in goes');
+        eq(E.upcoming(E.view([...await remote(), ...done], {})).filter(u => u.title === 'Water plants'), [], 'and the stand-in goes');
       }
     });
 

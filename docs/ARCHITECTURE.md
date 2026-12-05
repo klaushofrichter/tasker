@@ -20,7 +20,9 @@ how times, repeats and deadlines work, and how the tests stand in for Google. To
 ```
 
 The engine knows nothing about Google. It works with a **backend**, an object with `lists`, `list`,
-`get`, `insert`, `patch`, `update`, `del`, `move` and `insertList`. There are two:
+`get`, `insert`, `patch`, `del`, `move` and `insertList`. A patch carries only what changes, and
+can also remove a value: `due: null` removes the date, `status: 'needsAction'` reopens the task.
+How that is written is the backend's business. There are two:
 
 - `localStore` in `engine.js`, for Google sync off (one JSON document on disk);
 - `googleBackend` in `google.js`, for Google sync on.
@@ -139,8 +141,8 @@ All of it was probed against the real service, and the live tests check it (see 
 | Add a repeat to a one-off task | Google refuses this, so the engine **replaces** the task: a new repeating task (MCP `create_task`), then REST `delete` of the old one. The new task has a new id and loses any Gmail link, and the editor says so. The backend declares this with `canAddRepeat: false`, and `push` in the engine does the replacement |
 | Move to another list | REST `move`. Time and rule go along |
 | Delete | REST `delete`. For a repeating task, this **skips** the occurrence: Google makes the next one at once |
-| Clear the due date | REST full update. The engine sends the extras first (time cleared), then `clearDate`: MCP `update_task` with `scheduledDate: ''`, for a one-off task dated through the MCP server, which has no REST `due` to clear |
-| Reopen (and maybe a new date) | The new date goes through `patch` (MCP) first, so it keeps the time; then a REST full update for the status |
+| Clear the due date (`due: null`) | The MCP part of the patch first (the time cleared), then MCP `update_task` with `scheduledDate: ''` for a one-off task dated through the MCP server (it has no REST `due` to clear), then a REST full update without `due` (`E.restPatch`) |
+| Reopen (`status: 'needsAction'`), maybe with a new date | The new date through the MCP server first, so it keeps the time; then a REST full update without `completed` (`E.restPatch`). REST can't remove a value with a patch: it refuses nulls and keeps what a patch leaves out |
 | Turning Google sync on (`copyAll`) | Every task is inserted. Of a repeating task's occurrences, only one carries the rule: the open one, or else the latest. The others are copied as one-off history; with the rule, each would start a series of its own in Google |
 
 ### Google's quirks
@@ -184,7 +186,8 @@ API lists it, so Tasker computes it:
 1. `recentRepeats(listIds)` in `google.js` asks the MCP server for completed tasks of the last
    400 days that have a rule (`state: COMPLETED`, filtered by `COMPLETED_TIME`). The app keeps them
    in `S.doneRepeats` and caches them with the Google copy.
-2. `E.upcoming(tasks)` groups occurrences by list, title and `R.base(rule)`. It skips a group with
+2. `E.upcoming(rows)` takes displayed rows (`E.view`: Google's tasks with the unsynced changes, plus
+   the recent repeats) and groups occurrences by list, title and `R.base(rule)`. It skips a group with
    an open occurrence, or one whose `COUNT` is used up. For each remaining group, it returns one row
    dated `R.next(rule, latest due)`, with the time and rule of the latest occurrence.
 3. These rows have `virtual: true`, no id and no checkbox. They are drawn faded, and their details
@@ -233,8 +236,8 @@ the live tests, a function for the fake.
 | Test | Backend | What it covers |
 | --- | --- | --- |
 | `tests/repeat.test.cjs` | none | the encoding, Google's form both ways, next dates, plain words, `E.upcoming` |
-| `tests/sync.test.cjs` | in-memory REST fake, or live | the sync engine, conflicts, local store, `copyAll` |
-| `tests/google.test.cjs` | **`tests/fake-google.cjs`**, or live with `TASKER_LIVE=1` | `google.js` and the engine together: 20 scenarios for times, repeats, deadlines, series edits, stopping, replacing, completed series and next occurrences, moves, conflicts on the new fields, the MCP server out of reach, and copying Google ⇄ this computer |
+| `tests/sync.test.cjs` | in-memory REST fake, or live (through `E.restPatch`, as `google.js`) | the sync engine, conflicts, local store, `copyAll` |
+| `tests/google.test.cjs` | **`tests/fake-google.cjs`**, or live with `TASKER_LIVE=1` | `google.js` and the engine together: 25 scenarios for times, repeats, deadlines, series edits, stopping, replacing, completed series and next occurrences, moves, conflicts on the new fields, the MCP server out of reach, and copying Google ⇄ this computer |
 | `tests/ui.test.cjs` | the preview's mock | rows, details, the editor (presets, custom rule, notes, refusals), virtual rows, the MCP-unavailable state |
 
 ### The fake Google (CI)

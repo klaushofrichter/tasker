@@ -6,10 +6,11 @@
    deadlines) or localStore. A backend also answers lists() and list(listId, completed); see
    "backends" below.
    api.get(listId, id) -> task | null (null when deleted / not found)
-   api.insert(listId, body) -> task
-   api.patch(listId, id, body) -> task      (no nulls in the REST fields: gws rejects them)
-   api.clearDate(listId, id)                optional: removes a date another API may hold (MCP)
-   api.update(listId, id, body) -> task     (full replace of the REST fields; used to clear them)
+   api.insert(listId, body) -> task         (at least its id)
+   api.patch(listId, id, body) -> task      (at least its id). The body carries only what changes;
+                                            due: null removes the date, status 'needsAction' reopens
+                                            (Google's REST API can do neither as a patch: restPatch
+                                            below turns them into a full update, for a REST backend)
    api.del(listId, id) -> void
    api.move(listId, id, toListId) -> task   (optional: the task itself moves; without it, insert + del)
    api.insertList(title) -> list            (a new list: on push, by copyAll and by restore)
@@ -172,17 +173,17 @@
   };
 
   /* Next occurrences that exist only as a rule: Google shows the next one of a repeating task
-     once the current one is done, but its API lists it only from its date on. `tasks`: tasks
-     with listId, completed ones of repeating series included; Google's tasks or displayed ones
-     (from view, with their unsynced changes). Returns one stand-in per series
+     once the current one is done, but its API lists it only from its date on. `rows`: displayed
+     tasks (from view, with their unsynced changes), completed ones of repeating series included.
+     Returns one stand-in per series
      whose occurrences are all completed: { virtual: true, key, listId, title, notes, due, time,
      repeat, of: id of the latest occurrence }. */
   /* The occurrences of one repeating task share title and rule (R.base: the rule without its end). */
   const seriesKey = f => f.title + '\u0000' + R.base(f.repeat);
-  function upcoming(tasks) {
+  function upcoming(rows) {
     const groups = new Map();
-    for (const t of tasks) {
-      const f = 'time' in t ? t : fieldsOf(t); if (!f.repeat || !f.due) continue;
+    for (const t of rows) {
+      const f = t; if (!f.repeat || !f.due) continue;   // a row has the fields itself
       const k = t.listId + '\u0000' + seriesKey(f);
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push({ t, f });
@@ -301,32 +302,27 @@
     const b = {};
     if ('title' in f) b.title = f.title;
     if ('notes' in f) { if (f.notes || !isNew) b.notes = f.notes || ''; }
-    if ('due' in f && f.due) b.due = f.due + 'T00:00:00.000Z';
+    if ('due' in f) { if (f.due) b.due = f.due + 'T00:00:00.000Z'; else if (!isNew) b.due = null; }
     if ('status' in f) { if (f.status === 'completed') b.status = 'completed'; else if (!isNew) b.status = 'needsAction'; }
     const x = {};
     for (const k of XF) if (k in f && (f[k] || !isNew)) x[k] = f[k] || null;
     if (Object.keys(x).length) b.extra = x;
     return b;
   }
-  /* Changes that remove a value (no due date, not completed) cannot be sent as a
-     patch, so they are written as a full update of the current Google task. */
-  const clears = ch => ('due' in ch && !ch.due) || ch.status === 'needsAction';
-  async function writeUpdate(api, rec) {
-    const ch = pickF(rec.changes);
-    if (!clears(ch)) return api.patch(rec.listId, rec.id, bodyOf(ch, false));
-    /* The extra fields and the date first, through patch: a date set or removed there goes to
-       the MCP server too (a date only the MCP server has would otherwise stay, and a new date
-       through REST would lose the time). The rest is then a full update of the REST fields. */
-    const { extra, due, ...plain } = bodyOf(ch, false);
-    const first = { ...(extra && { extra }), ...(due && { due }) };
-    if (Object.keys(first).length) await api.patch(rec.listId, rec.id, first);
-    if ('due' in ch && !ch.due && api.clearDate) await api.clearDate(rec.listId, rec.id);
-    const cur = await api.get(rec.listId, rec.id);
+  const writeUpdate = (api, rec) => api.patch(rec.listId, rec.id, bodyOf(pickF(rec.changes), false));
+  /* A patch for a REST-style transport { get, patch, update } (Google's REST API, through gws). A
+     patch that removes a value (due: null, or reopening, which drops `completed`) can't be sent as
+     a patch there: REST refuses nulls and keeps what a patch leaves out. So it becomes a full update
+     of the current task. */
+  async function restPatch(rest, listId, id, body) {
+    const undate = 'due' in body && !body.due, reopen = body.status === 'needsAction';
+    if (!undate && !reopen) return rest.patch(listId, id, body);
+    const cur = await rest.get(listId, id);
     if (!cur || cur.deleted) throw new Error('The task no longer exists in Google');
-    const full = { ...cur, ...plain };
-    if ('due' in ch && !ch.due) { delete full.due; if (full.extra) { const { date, ...e } = full.extra; full.extra = e; } }
-    if (ch.status === 'needsAction') delete full.completed;
-    return api.update(rec.listId, rec.id, full);
+    const full = { ...cur, ...body };
+    if (undate) delete full.due;
+    if (reopen) delete full.completed;
+    return rest.update(listId, id, full);
   }
 
   /* Write every record to Google. Successful ones leave the record set. */
@@ -403,7 +399,10 @@
       return t;
     };
     /* Extra fields merge: a null removes one. */
-    const assign = (t, body) => { const { extra, ...rest } = body; Object.assign(t, rest); if (extra) t.extra = { ...t.extra, ...extra }; };
+    const assign = (t, body) => {
+      const { extra, ...rest } = body; Object.assign(t, rest); if (extra) t.extra = { ...t.extra, ...extra };
+      if ('due' in body && !body.due) { delete t.due; if (t.extra) delete t.extra.date; }   // no date, wherever it was
+    };
     /* Completing a repeating task makes its next occurrence (Google shows it at once too; see
        upcoming). A COUNT is counted down: the next one carries the occurrences left. */
     const repeatOn = (t, was) => {
@@ -446,12 +445,6 @@
         data.tasks.push(t); await save(); return out(t);
       },
       async patch(listId, id, body) { await load(); const t = find(listId, id); if (!t) throw missing(); const was = t.status; assign(t, { ...body, updated: now() }); norm(t); repeatOn(t, was); await save(); return out(t); },
-      async update(listId, id, body) {
-        await load(); const t = find(listId, id); if (!t) throw missing();
-        const was = t.status;
-        for (const k of Object.keys(t)) if (!['id', 'listId', 'position'].includes(k)) delete t[k];
-        assign(t, { ...body, id, updated: now() }); norm(t); repeatOn(t, was); await save(); return out(t);
-      },
       /* Moves the task itself to the top of another list, every field kept. */
       async move(listId, id, dest) {
         await load(); const t = find(listId, id); if (!t) throw missing(); if (!data.lists.some(l => l.id === dest)) throw missing();
@@ -519,7 +512,7 @@
   /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
   const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && k !== 'extra' && !known.includes(k)).sort();
 
-  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, localStore, copyAll, R, upcoming };
+  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, restPatch, localStore, copyAll, R, upcoming };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

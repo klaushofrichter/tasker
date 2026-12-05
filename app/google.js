@@ -147,7 +147,7 @@
             m = await call('create_task', { taskListId: listToMcp(listId), title: b.title || '', description: b.notes || '', scheduledDate: due, ...(x.time && { scheduledTime: timeArg(x.time) }), recurrenceRule: R.toGoogle(x.repeat, due), timeZone: tz() });
             if (b.status === 'completed') await call('complete_task', { taskId: m.id });
           } catch (e) { throw e.unavailable ? needMcp(e) : e; }
-          return (await get(listId, toRest(m.id))) || { ...b, id: toRest(m.id), extra: extraOf(m) };
+          return { ...b, id: toRest(m.id), extra: extraOf(m) };   // as written; a refresh reads Google's own view
         }
         /* Anything else is made through REST, so it has its due date there too; the MCP server
            adds the time and the deadline. */
@@ -155,7 +155,7 @@
         if (x.time || x.deadline) {
           try { await call('update_task', { taskId: toMcp(t.id), ...(x.time && due && { scheduledTime: timeArg(x.time) }), ...(x.deadline && { deadlineDate: x.deadline }), timeZone: tz() }); }
           catch (e) { throw e.unavailable ? needMcp(e) : e; }
-          return (await get(listId, t.id)) || t;
+          return { ...t, extra: x };
         }
         return t;
       },
@@ -182,6 +182,9 @@
             if (has('time') && !rule) inst.scheduledTime = timeArg(x.time);
             if (has('deadline') && !rule) inst.deadlineDate = x.deadline || '';
             if (Object.keys(inst).length > 1) await call('update_task', { ...inst, timeZone: tz() });
+            /* No date: a one-off task dated through the MCP server has no REST due, so it is removed
+               there too (after its time). A repeating task keeps its date. */
+            if (due === null && cur.scheduledDate && !rule) await call('update_task', { taskId, scheduledDate: '', timeZone: tz() });
             if (due) delete b.due;                                        // done; REST would drop the time
           } catch (e) {
             if (!e.unavailable) throw e;
@@ -189,19 +192,9 @@
             /* Only the date: REST can do that (a time, if the task has one, is lost). */
           }
         }
-        if (Object.keys(b).length) await rest.patch(listId, id, b);
-        return (await get(listId, id)) || { id, ...b };
-      },
-      /* A full replace of the REST fields (the engine uses it to clear the due date or reopen a
-         task). The MCP server's fields stay as they are; the engine changes them with patch. */
-      async update(listId, id, body) { return rest.update(listId, id, strip(body)); },
-      /* Removes the date on the MCP side too: a task dated through the MCP server has no REST due,
-         so the REST update alone leaves its date. A repeating task keeps its date. */
-      async clearDate(listId, id) {
-        try {
-          const cur = await call('get_task', { taskId: toMcp(id) });
-          if (cur.scheduledDate && !cur.recurrenceRule) await call('update_task', { taskId: toMcp(id), scheduledDate: '', timeZone: tz() });
-        } catch (e) { if (!e.unavailable) throw e; }   // without the MCP server, REST did what it could
+        /* The rest through REST: reopening, or a date removed there, becomes a full update. */
+        if (Object.keys(b).length) await E.restPatch(rest, listId, id, b);
+        return { id, ...b, extra: x };   // as written; a refresh reads Google's own view
       },
       async del(listId, id) { await gws(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]); },
       /* Moves the task itself, time and repeat included. */

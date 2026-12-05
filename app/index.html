@@ -534,7 +534,7 @@ function recompute() {
   S.tasks = E.view(S.remote, S.records).filter(t => t.title || t.notes);
   /* The next occurrence of a repeating task whose current one is done: Google shows it, but lists it only from its date on. */
   const ids = new Set(S.tasks.map(t => t.id));
-  S.upcoming = E.upcoming([...S.tasks, ...S.doneRepeats.filter(d => !ids.has(d.id))]);
+  S.upcoming = E.upcoming([...S.tasks, ...E.view(S.doneRepeats.filter(d => !ids.has(d.id)), {})]);
 }
 
 /* ---------- gws bridge ---------- */
@@ -628,9 +628,15 @@ const gapi = TaskerGoogle.googleBackend({ gws: async args => { await initGws(); 
 const sapi = {
   async get(listId, id) { return S.sampleStore.find(t => t.listId === listId && t.id === id) || null; },
   async insert(listId, body) { const t = { id: 's' + Date.now() + Math.random().toString(36).slice(2, 5), status: 'needsAction', ...body, listId, position: String(S.sampleStore.length).padStart(5, '0') }; S.sampleStore.push(t); return t; },
-  async patch(listId, id, body) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); const { extra, ...b } = body; Object.assign(t, b); if (extra) { t.extra = { ...t.extra, ...extra }; for (const k in t.extra) if (t.extra[k] == null) delete t.extra[k]; } return t; },
+  async patch(listId, id, body) {
+    const t = await this.get(listId, id); if (!t) throw new Error('404 not found');
+    const { extra, ...b } = body; Object.assign(t, b);
+    if (extra) { t.extra = { ...t.extra, ...extra }; for (const k in t.extra) if (t.extra[k] == null) delete t.extra[k]; }
+    if ('due' in b && !b.due) { delete t.due; if (t.extra) delete t.extra.date; }   // no date
+    if (b.status === 'needsAction') delete t.completed;                            // reopened
+    return t;
+  },
   async move(listId, id, dest) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); t.listId = dest; t.position = '0'; return t; },
-  async update(listId, id, body) { const i = S.sampleStore.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw new Error('404 not found'); S.sampleStore[i] = { ...body, id, listId }; return S.sampleStore[i]; },
   async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
   async insertList(title) { const l = { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 5), title }; S.sampleLists.push(l); return l; },
   async lists() { return S.sampleLists.map(l => ({ ...l })); },
@@ -638,8 +644,6 @@ const sapi = {
   /* Like Google: an existing task can't be made to repeat; a completed one's next occurrence is a rule. */
   canAddRepeat: false,
   async recentRepeats(listIds) { return S.sampleStore.filter(t => listIds.includes(t.listId) && t.status === 'completed' && t.extra?.repeat).map(t => ({ ...t })); },
-  mcpState: () => ({ ok: true, error: null }),
-  retryMcp() {},
 };
 /* The local backend: tasks in ~/.config/tasker/tasks.json (in the browser preview, localStorage). */
 let LSTORE = null;
@@ -1229,7 +1233,14 @@ function renderDetail() {
 const spin = on => $('#refresh').classList.toggle('spin', on);
 /* A sync with Google runs (reading, writing, reading again): the Google button shows it, not Refresh. */
 const googleBusy = () => !isLocal() && (S.syncRun || S.syncing);
-function select(key) { S.sel = key; render(); document.querySelector(`.row[data-key="${CSS.escape(key)}"]`)?.scrollIntoView?.({ block: 'nearest' }); }
+/* The selection changes only the highlighted row and the detail pane, not the whole window. */
+const rowEl = key => key && document.querySelector(`.row[data-key="${CSS.escape(key)}"]`);
+function showSel() {
+  for (const r of document.querySelectorAll('.row.on')) r.classList.remove('on');
+  rowEl(S.sel)?.classList.add('on');
+  renderDetail();
+}
+function select(key) { S.sel = key; showSel(); rowEl(key)?.scrollIntoView?.({ block: 'nearest' }); }
 function setFilter(f) { S.filter = f; try { localStorage.setItem('tasker.filter', f); } catch {} render(); }
 /* Selects a task, first switching to a filter that shows it if the current one doesn't. */
 function reveal(key) {
@@ -1978,7 +1989,7 @@ $('#list').addEventListener('click', e => {
 $('#list').addEventListener('keydown', e => { const r = e.target.closest('.row'); if (r && (e.key === 'Enter' || e.key === ' ') && !e.target.matches('input')) { e.preventDefault(); select(r.dataset.key); } });
 $('#detail').addEventListener('click', e => {
   const t = S.tasks.find(x => x.key === S.sel), v = S.upcoming.find(x => x.key === S.sel);
-  if (e.target.closest('#close')) { S.sel = null; render(); }
+  if (e.target.closest('#close')) { S.sel = null; showSel(); }
   else if (v && e.target.closest('#dLast')) { const last = S.tasks.find(x => x.id === v.of); if (last) reveal(last.key); else { S.info = `The last "${v.title}" was completed on ${fmtShort(dueOf(S.doneRepeats.find(d => d.id === v.of)) || v.due)}; completed tasks aren't shown.`; render(); } }
   else if (t && e.target.closest('#dDone')) setDone(t, t.status !== 'completed');
   else if (t && e.target.closest('#dEdit')) openSheet(t);
@@ -1992,7 +2003,7 @@ document.addEventListener('keydown', e => {
     const open = $('#asheet.open') || $('#csheet.open') || $('.modal.open');   // the topmost one
     if (open?.id === 'asheet') return;
     if (open) return open.classList.remove('open');
-    if (S.sel) { S.sel = null; render(); }
+    if (S.sel) { S.sel = null; showSel(); }
   }
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (desktop?.fs && isMac())) return;   // on the Mac the menu bar has them
   const k = e.key.toLowerCase(), app = !!desktop?.fs;   // the browser preview keeps the browser's own reload and tab keys

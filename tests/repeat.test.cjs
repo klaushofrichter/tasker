@@ -2,9 +2,7 @@
 // next occurrences shown for completed series (E.upcoming). Run: node tests/repeat.test.cjs
 const E = require('../app/engine.js');
 const R = E.R;
-let failed = 0;
-const check = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) failed++; };
-const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); check(ok, m + (ok ? '' : `: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`)); };
+const { eq, results } = require('./helpers.cjs');
 
 // ---- encoding
 eq(R.norm('freq=weekly;byday=fr,mo'), 'FREQ=WEEKLY;BYDAY=MO,FR', 'canonical: upper case, days in week order');
@@ -71,7 +69,7 @@ for (const [s, t] of W) eq(R.text(s), t, `words: ${t}`);
 
 // ---- next occurrences of completed series (Google shows them; its API lists them only on the day)
 const t = (id, title, due, status, repeat, listId = 'L') => ({ id, listId, title, status, due: due + 'T00:00:00.000Z', extra: repeat ? { repeat, time: '09:00' } : {} });
-const up = E.upcoming([
+const up = E.upcoming(E.view([
   t('a1', 'Water plants', '2026-12-05', 'completed', 'FREQ=DAILY'),
   t('a0', 'Water plants', '2026-12-04', 'completed', 'FREQ=DAILY'),
   t('b1', 'Report', '2026-12-07', 'completed', 'FREQ=WEEKLY;BYDAY=MO'),
@@ -80,14 +78,14 @@ const up = E.upcoming([
   t('d1', 'Three times', '2026-12-01', 'completed', 'FREQ=DAILY;COUNT=2'),
   t('d2', 'Three times', '2026-12-02', 'completed', 'FREQ=DAILY;COUNT=2'),      // both occurrences done
   t('e1', 'One-off', '2026-12-08', 'completed', null),
-]);
+], {}));
 eq(up.map(u => [u.title, u.due, u.time, u.of, u.virtual]), [['Water plants', '2026-12-06', '09:00', 'a1', true]], 'only a series with everything done shows its next date, after the latest occurrence');
 
 {
   let up2, err = null;
-  try { up2 = E.upcoming([{ id: 'z1', listId: 'L', title: 'Odd', status: 'completed', due: '2026-12-01T00:00:00.000Z', extra: { repeat: 'RRULE:FREQ=WEEKLY' } }]); } catch (e) { err = e.message; }
+  try { up2 = E.upcoming(E.view([{ id: 'z1', listId: 'L', title: 'Odd', status: 'completed', due: '2026-12-01T00:00:00.000Z', extra: { repeat: 'RRULE:FREQ=WEEKLY' } }], {})); } catch (e) { err = e.message; }
   eq([err, up2], [null, []], 'a repeat rule Tasker cannot read shows no next occurrence, and no error');
 }
 
-console.log(failed ? `\n${failed} failed` : '\nall repeat checks passed');
-process.exit(failed ? 1 : 0);
+console.log(results.failed ? `\n${results.failed} failed` : '\nall repeat checks passed');
+process.exit(results.failed ? 1 : 0);

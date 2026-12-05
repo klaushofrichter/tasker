@@ -11,6 +11,7 @@
 | `tests/sync.test.cjs` | Sync scenarios, offline (in-memory Google) or live (real Google Tasks) |
 | `tests/google.test.cjs` | `google.js` with the engine: times, repeats, deadlines; offline against `tests/fake-google.cjs`, or live |
 | `tests/fake-google.cjs` | An in-memory Google Tasks behind both the `gws` command lines and the MCP tools, with Google's quirks |
+| `tests/helpers.cjs`, `tests/live-gws.cjs` | Shared by the tests: `check`, `eq`, `sleep` and `boot` (the app in jsdom); the `gws` command with Tasker's profile, for the live tests |
 | `tests/ui.test.cjs` | The page in the browser preview (mock Google) under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, the due-date window, export/restore (with gzip), the background check and Sync dot, a failed sync keeping its error, the unknown-field warning, About, turning Google sync off and on, the sample tasks and Start using Tasker, the welcome screen, and sign-in in the preview |
 | `tests/platform.test.cjs` | Windows and Linux: the preview with `?platform=win32` / `linux` (menu button, Ctrl, wording, tray icon, Ctrl+N), and finding and starting `gws` against a fake desktop API |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
@@ -41,7 +42,7 @@ completed tasks are hidden from list results, deleted tasks return 404, and requ
 `destinationTasklist`, which keeps the task (its id and read-only fields such as a Gmail link); the
 fake does the same, and one scenario checks that a mail link survives (offline only: only Gmail can
 set one). That last point is why clearing a due date or un-completing
-a task is written as a full update rather than a patch (see `writeUpdate` in `engine.js`).
+a task is written as a full update rather than a patch (see `restPatch` in `engine.js`).
 
 The backend tests run the engine against the local store (kept in memory) and copy local → Google
 → local with `copyAll`, comparing title, notes, due date, status and the order of the tasks after

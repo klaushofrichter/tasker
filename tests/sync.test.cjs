@@ -67,8 +67,7 @@ const api = {
   calls: 0,
   async get(listId, id) { guard(listId); this.calls++; try { return await B.get(listId, id); } catch (e) { if (/404|not ?found/i.test(e.message)) return null; throw e; } },
   async insert(listId, body) { guard(listId); this.calls++; return B.insert(listId, body); },
-  async patch(listId, id, body) { guard(listId); this.calls++; return B.patch(listId, id, body); },
-  async update(listId, id, body) { guard(listId); this.calls++; return B.update(listId, id, body); },
+  async patch(listId, id, body) { guard(listId); this.calls++; return E.restPatch(B, listId, id, body); },   // as google.js does for REST
   async del(listId, id) { guard(listId); this.calls++; return B.del(listId, id); },
   async move(listId, id, dest) { guard(listId); guard(dest); this.calls++; return B.move(listId, id, dest); },
   /* Reading the list names is harmless; reading tasks goes through the guard. */
