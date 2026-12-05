@@ -54,7 +54,12 @@ If the MCP server can't be reached, Tasker still works and only the extras are m
 
 A REST id is the MCP id in base64 (URL alphabet, no padding). This holds for lists and for tasks.
 `toMcp`/`toRest` in `google.js` convert between them, so the two listings are joined without any
-lookup. For example, the REST list `QUwyNEtQdl9ldE11bzZubQ` is the MCP list `AL24KPv_etMuo6nm`.
+lookup.
+
+The one exception is the account's **default list** ("My Tasks" in older accounts). Its REST id is
+the base64 of an old-style id, `<number>:0:0`, and the MCP server calls it `~default`. Use
+`listToMcp` for list ids. The fake's first list is such a default list, so every offline scenario
+covers this. Its tasks follow the normal rule. For example, the REST list `QUwyNEtQdl9ldE11bzZubQ` is the MCP list `AL24KPv_etMuo6nm`.
 
 ### Task extras
 

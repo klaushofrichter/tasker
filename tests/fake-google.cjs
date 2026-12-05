@@ -5,7 +5,8 @@
 //                    task into a real task on its date
 // It copies Google's behavior where Tasker depends on it, as measured against the real service
 // with tests/google.test.cjs (TASKER_LIVE=1) and listed in docs/ARCHITECTURE.md:
-//   - a REST id is the MCP id in base64, for lists and tasks
+//   - a REST id is the MCP id in base64, for lists and tasks, except the default list (the first):
+//     REST has the base64 of an old-style id ("<number>:0:0"), the MCP server calls it "~default"
 //   - REST hides completed tasks unless showCompleted, and deleted ones; a deleted task is a 404
 //   - REST rejects null values in a request body (as gws does)
 //   - a date changed through REST drops the task's time; other REST changes keep it
@@ -32,11 +33,14 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
   const list = id => L.find(l => l.id === id);
   const task = id => T.find(t => t.id === id);
   const topPos = listId => Math.min(1e9, ...T.filter(t => t.listId === listId).map(t => t.position)) - 1;
-  for (const title of lists) L.push({ id: rid(), title, updated: now() });
+  for (const title of lists) L.push({ id: L.length ? rid() : '~default', title, updated: now() });
+  const LEGACY = '03348864615469336010:0:0';
+  const lb64 = id => b64(id === '~default' ? LEGACY : id);          // a list id as REST has it
+  const unlb64 = s => { const id = unb64(s); return id === LEGACY ? '~default' : id; };
 
   /* ---------- views ---------- */
   const restTask = t => {
-    const o = { kind: 'tasks#task', id: b64(t.id), etag: '"' + t.updated + '"', title: t.title, updated: t.updated, selfLink: `https://www.googleapis.com/tasks/v1/lists/${b64(t.listId)}/tasks/${b64(t.id)}`, position: String(t.position).padStart(20, '0') };
+    const o = { kind: 'tasks#task', id: b64(t.id), etag: '"' + t.updated + '"', title: t.title, updated: t.updated, selfLink: `https://www.googleapis.com/tasks/v1/lists/${lb64(t.listId)}/tasks/${b64(t.id)}`, position: String(t.position).padStart(20, '0') };
     if (t.notes) o.notes = t.notes;
     o.status = t.completed ? 'completed' : 'needsAction';
     if (t.scheduledDate && (t.restDue || t.rule)) o.due = t.scheduledDate + 'T00:00:00.000Z';
@@ -46,7 +50,7 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
     o.webViewLink = `https://tasks.google.com/task/${t.id}?sa=6`;
     return o;
   };
-  const restList = l => ({ kind: 'tasks#taskList', id: b64(l.id), etag: '"x"', title: l.title, updated: l.updated, selfLink: `https://www.googleapis.com/tasks/v1/users/@me/lists/${b64(l.id)}` });
+  const restList = l => ({ kind: 'tasks#taskList', id: lb64(l.id), etag: '"x"', title: l.title, updated: l.updated, selfLink: `https://www.googleapis.com/tasks/v1/users/@me/lists/${lb64(l.id)}` });
   const mcpTask = t => {
     const o = { id: t.id, lastModified: t.updated.slice(0, 19) + 'Z', taskListId: t.listId, title: t.title, description: t.notes || '', completed: !!t.completed, deleted: !!t.deleted, link: `https://tasks.google.com/task/${t.id}`, position: t.position };
     if (t.scheduledDate) o.scheduledDate = t.scheduledDate;
@@ -59,7 +63,7 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
 
   /* ---------- REST, as gws ---------- */
   const noNulls = b => { for (const [k, v] of Object.entries(b || {})) if (v === null) throw err(400, `Request body failed schema validation: ${k}: Expected type 'string', found null`); };
-  const restFind = (listB64, idB64) => { const t = task(unb64(idB64)); if (!t || t.listId !== unb64(listB64) || t.deleted) throw err(404, 'Task not found.'); return t; };
+  const restFind = (listB64, idB64) => { const t = task(unb64(idB64)); if (!t || t.listId !== unlb64(listB64) || t.deleted) throw err(404, 'Task not found.'); return t; };
   const setStatus = (t, status) => { if (status === 'completed') { if (!t.completed) { t.completed = true; t.completedAt = now(); } } else if (status) { t.completed = false; delete t.completedAt; } };
   const setDue = (t, due) => {
     const d = due ? String(due).slice(0, 10) : null;
@@ -83,18 +87,18 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
       if (method === 'list') return paged(L.map(restList));
       if (method === 'insert') { noNulls(body); const l = { id: rid(), title: body.title, updated: now() }; L.push(l); return JSON.stringify(restList(l)); }
       if (method === 'delete') {
-        const id = unb64(params.tasklist), i = L.findIndex(l => l.id === id); if (i < 0) throw err(404, 'Task list not found.');
+        const id = unlb64(params.tasklist), i = L.findIndex(l => l.id === id); if (i < 0) throw err(404, 'Task list not found.');
         L.splice(i, 1); for (const t of T) if (t.listId === id) t.deleted = t.listGone = true; return '';
       }
     }
     if (res === 'tasks') {
       if (method === 'list') {
-        const id = unb64(params.tasklist); if (!list(id)) throw err(404, 'Task list not found.');
+        const id = unlb64(params.tasklist); if (!list(id)) throw err(404, 'Task list not found.');
         return paged(T.filter(t => t.listId === id && (params.showDeleted || !t.deleted) && (params.showCompleted || !t.completed)).sort((a, b) => a.position - b.position).map(restTask));
       }
       if (method === 'get') return JSON.stringify(restTask(restFind(params.tasklist, params.task)));
       if (method === 'insert') {
-        noNulls(body); const listId = unb64(params.tasklist); if (!list(listId)) throw err(404, 'Task list not found.');
+        noNulls(body); const listId = unlb64(params.tasklist); if (!list(listId)) throw err(404, 'Task list not found.');
         const t = { id: rid(), listId, title: body.title || '', notes: body.notes || '', updated: now(), position: topPos(listId), links: [] };
         if (body.due) { t.scheduledDate = body.due.slice(0, 10); t.restDue = true; }
         setStatus(t, body.status); T.push(t); return JSON.stringify(restTask(t));
@@ -113,7 +117,7 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
       if (method === 'delete') { const t = restFind(params.tasklist, params.task); t.deleted = true; t.updated = now(); skip(t); return ''; }
       if (method === 'move') {
         const t = restFind(params.tasklist, params.task);
-        if (params.destinationTasklist) { const d = unb64(params.destinationTasklist); if (!list(d)) throw err(404, 'Task list not found.'); t.listId = d; }
+        if (params.destinationTasklist) { const d = unlb64(params.destinationTasklist); if (!list(d)) throw err(404, 'Task list not found.'); t.listId = d; }
         t.position = topPos(t.listId); t.updated = now(); return JSON.stringify(restTask(t));
       }
     }
@@ -211,7 +215,7 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
     advance,
     /* For tests: the raw store, and a list's REST id by title. */
     store: T,
-    listId: title => b64(L.find(l => l.title === title).id),
+    listId: title => lb64(L.find(l => l.title === title).id),
     mcpId: unb64,
   };
 }

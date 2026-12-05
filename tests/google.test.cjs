@@ -9,7 +9,7 @@
 const { execFile } = require('child_process');
 const os = require('os');
 const E = require('../app/engine.js');
-const { googleBackend, toMcp, toRest } = require('../app/google.js');
+const { googleBackend, toMcp, toRest, listToMcp } = require('../app/google.js');
 const { fakeGoogle } = require('./fake-google.cjs');
 
 const LIVE = process.env.TASKER_LIVE === '1';
@@ -64,7 +64,7 @@ async function gws(args) {
   calls++; return rawGws(args);
 }
 async function mcp(name, args) {
-  const ok = id => allowed().map(toMcp).includes(id);
+  const ok = id => allowed().map(listToMcp).includes(id);
   if (name === 'list_tasks') { if (!ok(args.filter?.taskListId)) refuse('list_tasks without a test list'); }
   else if (name === 'create_task') { if (!ok(args.taskListId)) refuse('create_task in list ' + args.taskListId); }
   else if (args.taskId) { const t = await rawMcp('get_task', { taskId: args.taskId }); if (!ok(t.taskListId)) refuse(name + ' on a task in another list'); }
@@ -103,7 +103,7 @@ async function wipe() {
   for (let round = 0; round < 5; round++) {
     let left = 0;
     for (const listId of allowed()) {
-      const all = ((await retry(() => mcp('list_tasks', { filter: { taskListId: toMcp(listId), state: 'ALL' }, pageSize: 100 }))).tasks || []);
+      const all = ((await retry(() => mcp('list_tasks', { filter: { taskListId: listToMcp(listId), state: 'ALL' }, pageSize: 100 }))).tasks || []);
       for (const m of all.filter(m => m.recurrenceRule && !m.deleted && !(m.recurrenceRule.endDate <= m.scheduledDate))) {
         if (m.completed) await retry(() => mcp('uncomplete_task', { taskId: m.id }));
         const { countLimit, ...rule } = m.recurrenceRule;
@@ -141,7 +141,8 @@ async function scenario(name, fn) {
     await scenario('ids: a REST id is the MCP id in base64', async () => {
       const t = await make({ title: 'Id check', due: D(0) });
       const m = await mcp('get_task', { taskId: toMcp(t.id) });
-      eq([m.title, m.taskListId, toRest(m.id)], ['Id check', toMcp(LIST), t.id], 'the same task and list');
+      eq([m.title, m.taskListId, toRest(m.id)], ['Id check', listToMcp(LIST), t.id], 'the same task and list');
+      eq([listToMcp('MDMzNDg4NjQ2MTU0NjkzMzYwMTA6MDow'), listToMcp(toRest('AL24KPv_etMuo6nm'))], ['~default', 'AL24KPv_etMuo6nm'], 'the default list (an old-style REST id) is "~default" for the MCP server');
     });
 
     await scenario('a task with a time: made through REST, its time through the MCP server', async () => {
@@ -252,7 +253,7 @@ async function scenario(name, fn) {
     });
 
     await scenario('a task dated by another assistant through the MCP server (REST has no date)', async () => {
-      await mcp('create_task', { taskListId: toMcp(LIST), title: 'From an assistant', scheduledDate: D(3), scheduledTime: '15:00:00', timeZone: TZ });
+      await mcp('create_task', { taskListId: listToMcp(LIST), title: 'From an assistant', scheduledDate: D(3), scheduledTime: '15:00:00', timeZone: TZ });
       let t = await byTitle('From an assistant');
       ok(!t.due, 'REST has no due date (Google behaves this way)');
       eq([F(t).due, F(t).time], [D(3), '15:00'], 'Tasker reads its date and time');

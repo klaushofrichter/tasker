@@ -18,7 +18,7 @@
      recentRepeats(listIds) -> completed occurrences of repeating tasks (for E.upcoming)
      mcpState() -> { ok: true|false|null, error }
    Ids: a REST id is the MCP id in base64 (lists and tasks alike), so the two are joined without
-   a lookup. */
+   a lookup; the one exception is the default list (listToMcp). */
 (function (root) {
   const E = root.TaskerEngine || (typeof require === 'function' ? require('./engine.js') : null);
   const R = E.R;
@@ -26,6 +26,9 @@
   /* ---- ids ---- */
   const toMcp = id => { try { const s = String(id).replace(/-/g, '+').replace(/_/g, '/'); return atob(s + '='.repeat((4 - s.length % 4) % 4)); } catch { return null; } };
   const toRest = id => btoa(id).replace(/=+$/, '');
+  /* Lists too, except the account's default list ("My Tasks" in older accounts): its REST id is the
+     base64 of an old-style id ("<number>:0:0"), and the MCP server calls it "~default". */
+  const listToMcp = id => { const m = toMcp(id); return m && /^\d+:\d+:\d+$/.test(m) ? '~default' : m; };
 
   /* ---- gws output ---- */
   const pages = out => out.split('\n').filter(l => l.trim().startsWith('{')).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
@@ -83,7 +86,7 @@
     async function mcpList(listId, filter) {
       const out = []; let pageToken;
       for (let i = 0; i < 50; i++) {
-        const r = await call('list_tasks', { filter: { taskListId: toMcp(listId), ...filter }, pageSize: 100, ...(pageToken && { pageToken }) }, true);
+        const r = await call('list_tasks', { filter: { taskListId: listToMcp(listId), ...filter }, pageSize: 100, ...(pageToken && { pageToken }) }, true);
         out.push(...(r.tasks || []));
         if (!(pageToken = r.nextPageToken)) break;
       }
@@ -129,7 +132,7 @@
           if (!due) throw new Error('A repeating task needs a date.');
           let m;
           try {
-            m = await call('create_task', { taskListId: toMcp(listId), title: b.title || '', description: b.notes || '', scheduledDate: due, ...(x.time && { scheduledTime: timeArg(x.time) }), recurrenceRule: R.toGoogle(x.repeat, due), timeZone: tz() });
+            m = await call('create_task', { taskListId: listToMcp(listId), title: b.title || '', description: b.notes || '', scheduledDate: due, ...(x.time && { scheduledTime: timeArg(x.time) }), recurrenceRule: R.toGoogle(x.repeat, due), timeZone: tz() });
             if (b.status === 'completed') await call('complete_task', { taskId: m.id });
           } catch (e) { throw e.unavailable ? needMcp(e) : e; }
           return (await get(listId, toRest(m.id))) || { ...b, id: toRest(m.id), extra: extraOf(m) };
@@ -188,7 +191,7 @@
     return api;
   }
 
-  const api = { googleBackend, toMcp, toRest, extraOf };
+  const api = { googleBackend, toMcp, toRest, listToMcp, extraOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerGoogle = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
