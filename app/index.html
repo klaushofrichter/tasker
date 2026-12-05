@@ -2151,6 +2151,17 @@ function sampleData() {
   ex('Quarterly budget check-in', { time: '15:00' });
   tasks.push({ id: 's' + tasks.length, title: 'Weekly review: inbox, calendar, next week', notes: '', status: 'needsAction', due: addDays(tk, 1) + 'T00:00:00.000Z', listId: 'a', position: String(tasks.length).padStart(5, '0'), extra: { time: '16:00', repeat: E.R.complete('FREQ=WEEKLY', addDays(tk, 1)) } });
   ex('Renew car registration', { deadline: addDays(tk, 9) });
+  /* More repeating tasks, and dates in the next year (always next year, whatever today is). */
+  const ny = keyDate(tk).getFullYear() + 1, firstOfMonth = (() => { const d = keyDate(tk); return `${d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()}-${String((d.getMonth() + 1) % 12 + 1).padStart(2, '0')}-01`; })();
+  const weekday = k => { while ([0, 6].includes(keyDate(k).getDay())) k = addDays(k, 1); return k; };
+  const add = (title, due, listId, notes, extra) => tasks.push({ id: 's' + tasks.length, title, notes, status: 'needsAction', due: due + 'T00:00:00.000Z', listId, position: String(tasks.length).padStart(5, '0'),
+    ...(extra && { extra: { ...extra, ...(extra.repeat && { repeat: E.R.complete(extra.repeat, due) }) } }) });
+  add('Pay the rent', firstOfMonth, 'b', '', { repeat: 'FREQ=MONTHLY;BYMONTHDAY=1' });
+  add('Take out the recycling', addDays(tk, 3), 'b', 'Blue bin: paper and cans.', { repeat: 'FREQ=WEEKLY', time: '19:00' });
+  add('Stand-up notes', weekday(addDays(tk, 1)), 'c', '', { repeat: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', time: '09:15' });
+  add('Team retro', weekday(addDays(tk, 6)), 'c', 'Every other week, **30 minutes**.', { repeat: 'FREQ=WEEKLY;INTERVAL=2', time: '14:00' });
+  add('Renew the domain name', `${ny}-01-15`, 'a', 'Auto-renew is off on purpose: check the price first.', { repeat: 'FREQ=YEARLY' });
+  add('File the tax return', `${ny}-03-02`, 'a', 'Collect the **1099s** and the receipts folder.', { deadline: `${ny}-04-15` });
   /* Watered yesterday, every 3 days: completed, so the next time shows as a repeat to come. */
   tasks.push({ id: 's' + tasks.length, title: 'Water the plants', notes: '', status: 'completed', due: addDays(tk, -1) + 'T00:00:00.000Z', listId: 'b', position: String(tasks.length).padStart(5, '0'), extra: { repeat: 'FREQ=DAILY;INTERVAL=3', time: '08:00' } });
   return { lists, tasks };
