@@ -49,7 +49,6 @@ function fakeDesktop({ home, files = [], exec = {}, real = {} }) {
     check(!b.hidden && b.title === 'Menu' && b.getAttribute('aria-label') === 'Menu', 'Windows: the toolbar has a Menu button');
     check($('#addBtn').title.includes('Ctrl+N') && !d.body.innerHTML.match(/title="[^"]*⌘/), 'Windows: shortcuts say Ctrl, not ⌘');
     check(T.platform.here() === 'this PC' && T.platform.keyName('S') === 'Ctrl+S', 'Windows: "this PC" and Ctrl+S');
-    check($('.here')?.textContent === 'this PC', 'Windows: Settings text says this PC');
     const items = T.platform.menuPopup();
     const labels = items.map(i => i.label).filter(Boolean);
     check(['About Tasker', 'New Task', 'Tasker Settings…', 'Export…', 'Restore…', 'View', 'Help'].every(l => labels.some(x => x === l || x?.startsWith(l))), 'Windows: the menu button has File, View and Help items');

@@ -268,6 +268,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const t1 = SS.tasks.find(t => t.listId === 'b');
     T.setRecords(T.E.edit(SS.records, t1, { ...t1, title: t1.title + ' (edited before turning sync off)' })); await sleep(20);
     T.openSettings(); check($('#sSync').checked, 'Google sync is on by default');
+    check($('#sStore').textContent === 'in this browser', 'Settings: the browser preview keeps local tasks in this browser, not in a file');
     $('#sSync').checked = false; $('#sform').requestSubmit(); await sleep(50);
     check(/Sync 1 change first/.test($('#askT').textContent), 'turning off asks to sync pending changes first');
     pick('Sync and turn off'); await sleep(200);
