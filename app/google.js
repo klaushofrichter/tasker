@@ -93,10 +93,11 @@
       return out;
     }
     const strip = ({ extra, ...b }) => b;
+    /* REST and the MCP server read at once; without the server, extra is null ("not known"). */
     async function get(listId, id) {
-      const t = await rest.get(listId, id);
+      const [t, m] = await Promise.all([rest.get(listId, id), call('get_task', { taskId: toMcp(id) }, true).catch(() => null)]);
       if (!t || t.deleted) return t;
-      try { return merge(t, await call('get_task', { taskId: toMcp(id) }, true)); } catch { return { ...t, extra: null }; }
+      return m ? merge(t, m) : { ...t, extra: null };
     }
 
     const api = {
@@ -106,13 +107,16 @@
       mcpState: () => ({ ok: state.ok, error: state.error, mismatch: [...state.missing].map(([listId, v]) => ({ listId, ...v })) }),
       retryMcp() { state.at = 0; },
       async lists() { return pages(await gws(['tasks', 'tasklists', 'list', '--page-all', '--params', P({ maxResults: 100 })])).flatMap(p => p.items || []); },
-      /* REST's tasks with the MCP server's extras joined in. When the server can't be reached the
+      /* REST's tasks with the MCP server's extras joined in (extras: false, REST only: a quick check). When the server can't be reached the
          tasks come without (extra: null, "not known"), and the engine leaves those fields alone. */
-      async list(listId, completed) {
-        const tasks = pages(await gws(['tasks', 'tasks', 'list', '--page-all', '--params', P({ tasklist: listId, maxResults: 100, showCompleted: !!completed, showHidden: !!completed })])).flatMap(p => p.items || []);
-        let more;
-        try { more = new Map((await mcpList(listId, { state: completed ? 'ALL' : 'UNCOMPLETED' })).map(m => [m.id, m])); }
-        catch { return tasks.map(t => ({ ...t, extra: null })); }
+      async list(listId, completed, { extras = true } = {}) {
+        const [out0, ms] = await Promise.all([   // both at once; the MCP server's failure only loses the extras
+          gws(['tasks', 'tasks', 'list', '--page-all', '--params', P({ tasklist: listId, maxResults: 100, showCompleted: !!completed, showHidden: !!completed })]),
+          extras ? mcpList(listId, { state: completed ? 'ALL' : 'UNCOMPLETED' }).catch(() => null) : null,
+        ]);
+        const tasks = pages(out0).flatMap(p => p.items || []);
+        if (!ms) return tasks.map(t => ({ ...t, extra: null }));   // (extras: false leaves the mismatch warning as it is)
+        const more = new Map(ms.map(m => [m.id, m]));
         /* A task the MCP server didn't list: its extras are not known (null), as when the server is
            down. One such task can be a task made between the two reads; more, or a whole list, means
            the two interfaces disagree, as they did over the default list's id. Settings warns then. */
@@ -207,7 +211,7 @@
     return api;
   }
 
-  const api = { googleBackend, toMcp, toRest, listToMcp, extraOf };
+  const api = { googleBackend, toMcp, toRest, listToMcp, one };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerGoogle = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

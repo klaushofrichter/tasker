@@ -11,14 +11,6 @@ const out = path.join(root, 'docs/images');
 const url = 'file://' + path.join(root, 'app/index.html') + '?look=app';
 mkdirSync(out, { recursive: true });
 
-// Filters a typical user would set up, applied through the same path as File → Restore.
-const FILTERS = [
-  { id: 'default', name: 'Current', lists: ['a'], dates: 'any', group: 'days' },
-  { id: 'home', name: 'Home', lists: ['b', 'd'], dates: 'any', group: 'days' },
-  { id: 'work', name: 'Work', lists: ['c'], dates: 'any', group: 'days' },
-  { id: 'nodate', name: 'No date', lists: [], dates: 'none', group: 'flat' },
-];
-
 // ?look=app hides the preview banner and Settings button; this adds the macOS window controls.
 const WINDOW_CONTROLS = `
   .tbar{position:relative}
@@ -30,10 +22,7 @@ async function open(browser, scheme) {
   await page.goto(url);
   await page.waitForFunction(() => window.__taskerSample?.S.lastLoad > 0);
   await page.addStyleTag({ content: WINDOW_CONTROLS });
-  await page.evaluate(async (filters) => {
-    const T = window.__taskerSample, d = T.exportData();
-    await T.applyImport({ ...d, filters, settings: { ...d.settings, theme: 'system', split: 0.52 } });
-  }, FILTERS);
+  await page.evaluate(() => window.__taskerSample.demoSetup({ theme: 'system', split: 0.52 }));   // the sample filters, as File → Restore applies them
   return page;
 }
 const shot = async (page, name) => { await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: path.join(out, name) }); console.log('docs/images/' + name); };
@@ -109,12 +98,7 @@ try {
     await page.click('#ldClose');
 
     // Conflict: a task changed here and in Google, then Sync.
-    await page.evaluate(() => {
-      const T = window.__taskerSample;
-      const t = T.S.tasks.find(x => x.title.startsWith('Book flights'));
-      T.S.records = T.E.edit(T.S.records, t, { ...t, title: 'Book flights for the March conference (aisle seats)' });
-      Object.assign(T.S.sampleStore.find(x => x.id === t.id), { notes: 'Sam booked the hotel. Use the **company card**.' });
-    });
+    await page.evaluate(() => window.__taskerSample.demoConflict());
     await page.click('#syncBtn');
     await page.waitForSelector('#csheet.open');
     await shot(page, `conflict${sfx}.png`);

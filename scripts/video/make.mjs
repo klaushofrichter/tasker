@@ -9,18 +9,8 @@ import { startRecording, wait } from './record.mjs';
 const rec = await startRecording({ name: 'tasker-tour', stage: 'scripts/video/stage.html', vo: 'scripts/video/vo', count: 10 });
 const { S, base } = rec, scene = rec.scene;
 
-const FILTERS = [
-  { id: 'default', name: 'Current', lists: ['a'], dates: 'any', group: 'days' },
-  { id: 'home', name: 'Home', lists: ['b', 'd'], dates: 'any', group: 'days' },
-  { id: 'work', name: 'Work', lists: ['c'], dates: 'any', group: 'days' },
-  { id: 'nodate', name: 'No date', lists: [], dates: 'none', group: 'flat' },
-];
-
 await S(u => stage.load(u), base + '/app/index.html?look=app');
-await S(async filters => {
-  const T = document.querySelector('#app').contentWindow.__taskerSample, d = T.exportData();
-  await T.applyImport({ ...d, filters, settings: { ...d.settings, theme: 'light', split: 0.5 } });
-}, FILTERS);
+await S(() => stage.T.demoSetup({ theme: 'light', split: 0.5 }));
 await rec.rolling();
 
 // 1. Title
@@ -46,7 +36,7 @@ await scene(3, async () => {
   await S(() => stage.caption('Times, repeats and deadlines', 'Everything Google Tasks can store, like every other Thursday'));
   await S(() => stage.click('#addBtn')); await wait(400);
   await S(() => stage.type('#fTitle', 'Take out the trash', 35));
-  const thu = await S(() => { const T = document.querySelector('#app').contentWindow.__taskerSample; let k = T.addDays(T.todayKey(), 1); while (new Date(k + 'T12:00').getDay() !== 4) k = T.addDays(k, 1); return k; });
+  const thu = await S(() => { const T = stage.T; let k = T.addDays(T.todayKey(), 1); while (new Date(k + 'T12:00').getDay() !== 4) k = T.addDays(k, 1); return k; });
   await S(() => stage.point('#fDue')); await S(k => stage.set('#fDue', k), thu); await wait(300);
   await S(() => stage.point('#fTime')); await S(() => stage.set('#fTime', '07:00')); await wait(300);
   await S(() => stage.point('#fRepeat')); await S(() => stage.set('#fRepeat', 'custom')); await wait(500);
@@ -78,15 +68,10 @@ await scene(6, async () => {
 await scene(7, async () => {
   await S(() => stage.click('#bClose')); await wait(200);
   await S(() => stage.caption('Local first. Sync when you are ready.', 'Changed in both places? You choose which version wins.'));
-  await S(() => {
-    const T = document.querySelector('#app').contentWindow.__taskerSample;
-    const t = T.S.tasks.find(x => x.title.startsWith('Book flights'));
-    T.setRecords(T.E.edit(T.S.records, t, { ...t, title: 'Book flights for the March conference (aisle seats)' }));
-    Object.assign(T.S.sampleStore.find(x => x.id === t.id), { notes: 'Sam booked the hotel. Use the **company card**.' });
-  });
+  await S(() => stage.T.demoConflict());
   await wait(600);
   await S(() => stage.click('#syncBtn')); await wait(1200);
-  await S(() => stage.click(document.querySelector('#app').contentDocument.querySelector('#cfList input[value="mine"]')));
+  await S(() => stage.click('#cfList input[value="mine"]'));
   await wait(700);
   await S(() => stage.click('#cfApply')); await wait(600);
 });

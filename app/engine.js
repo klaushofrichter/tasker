@@ -70,6 +70,7 @@
     return d1 <= n ? ymd(Y, M, d1) : null;
   }
   const R = {
+    DAYS, dow,   // the rule's day codes, and the weekday of a date (0 = Monday), for the editor
     /* 'FREQ=…' -> { freq, interval, days: [0-6], monthDay, monthWeekday: {week, day}, count, until: 'YYYY-MM-DD' }, or null. */
     parse(s) {
       if (!s) return null;
@@ -145,9 +146,10 @@
         n = later != null ? plusDays(from, later - wd) : plusDays(from, 7 * r.interval - wd + days[0]);
       } else if (r.freq === 'MONTHLY') {
         const d = kd(from), y = d.getUTCFullYear(), m = d.getUTCMonth();
-        const same = monthDay(r.monthDay == null && !r.monthWeekday ? { ...r, monthDay: d.getUTCDate() } : r, y, m);
+        const rr = r.monthDay == null && !r.monthWeekday ? { ...r, monthDay: d.getUTCDate() } : r;   // no day given: the date's own
+        const same = monthDay(rr, y, m);
         if (same && same > from) n = same;   // `from` was an extra first occurrence before the rule's day
-        else for (let k = 1; k <= 48 && !n; k++) n = monthDay(r.monthDay == null && !r.monthWeekday ? { ...r, monthDay: d.getUTCDate() } : r, y, m + k * r.interval);
+        else for (let k = 1; k <= 48 && !n; k++) n = monthDay(rr, y, m + k * r.interval);
       } else if (r.freq === 'YEARLY') {
         const d = kd(from), y = d.getUTCFullYear() + r.interval, m = d.getUTCMonth();
         n = ymd(y, m, Math.min(d.getUTCDate(), monthDays(y, m)));
@@ -175,11 +177,13 @@
      (from view, with their unsynced changes). Returns one stand-in per series
      whose occurrences are all completed: { virtual: true, key, listId, title, notes, due, time,
      repeat, of: id of the latest occurrence }. */
+  /* The occurrences of one repeating task share title and rule (R.base: the rule without its end). */
+  const seriesKey = f => f.title + '\u0000' + R.base(f.repeat);
   function upcoming(tasks) {
     const groups = new Map();
     for (const t of tasks) {
       const f = 'time' in t ? t : fieldsOf(t); if (!f.repeat || !f.due) continue;
-      const k = t.listId + '\u0000' + f.title + '\u0000' + R.base(f.repeat);
+      const k = t.listId + '\u0000' + seriesKey(f);
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push({ t, f });
     }
@@ -191,7 +195,7 @@
       if (!r || (r.count && g.length >= r.count)) continue;   // not a rule Tasker can read
       const due = R.next(last.f.repeat, last.f.due);
       if (!due) continue;
-      out.push({ virtual: true, key: 'next:' + last.t.listId + '|' + last.t.id, id: null, listId: last.t.listId, title: last.f.title, notes: last.f.notes, due, time: last.f.time, repeat: last.f.repeat, deadline: null, status: 'needsAction', of: last.t.id, pending: false, isNew: false });
+      out.push({ virtual: true, key: 'next:' + keyOf(last.t.listId, last.t.id), id: null, listId: last.t.listId, title: last.f.title, notes: last.f.notes, due, time: last.f.time, repeat: last.f.repeat, deadline: null, status: 'needsAction', of: last.t.id, pending: false, isNew: false });
     }
     return out;
   }
@@ -231,6 +235,8 @@
   }
 
   function revert(records, key) { const r = { ...records }; delete r[key]; return r; }
+  /* A record's fields as they are now: its base with its changes. */
+  const current = rec => ({ ...fieldsOf({}), ...rec.base, ...pickF(rec.changes) });
 
   /* Tasks to display: Google tasks with local changes applied, plus local-only ones. */
   function view(remote, records) {
@@ -243,7 +249,7 @@
     }
     for (const rec of Object.values(records)) {
       if (seen.has(rec.key) || rec.kind === 'list') continue;
-      const cur = { ...fieldsOf({}), ...rec.base, ...pickF(rec.changes) };
+      const cur = current(rec);
       out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, ...cur, base: rec.base, pending: true, isNew: rec.kind === 'create' });
     }
     return out;
@@ -254,10 +260,13 @@
   async function detect(remote, records, api) {
     const byKey = new Map(remote.map(r => [keyOf(r.listId, r.id), r]));
     const recs = { ...records }, conflicts = [];
+    /* Changed tasks Google no longer lists (done, moved or deleted there): read at once. */
+    await Promise.all(Object.values(records).filter(rec => rec.kind === 'update' && !byKey.has(rec.key)).map(async rec => {
+      const r = await api.get(rec.listId, rec.id); byKey.set(rec.key, r && !r.deleted ? r : null);
+    }));
     for (const rec of Object.values(records)) {
       if (rec.kind !== 'update') continue;
-      let r = byKey.get(rec.key);
-      if (!r) { r = await api.get(rec.listId, rec.id); if (r && r.deleted) r = null; }
+      const r = byKey.get(rec.key);
       if (!r) { conflicts.push({ key: rec.key, kind: 'deleted', rec, remote: null }); continue; }
       const now = fieldsOf(r);
       if (r.extra === null) for (const k of XF) now[k] = rec.base?.[k] ?? null;   // not known now (the MCP server was out of reach): unchanged
@@ -278,8 +287,7 @@
       delete recs[c.key];
       if (!keep[c.key]) continue;
       if (c.kind === 'deleted') {
-        const id = tmpId(), key = 'new:' + id;
-        recs[key] = { key, kind: 'create', listId: rec.changes.listId || rec.listId, id, base: null, changes: { ...rec.base, ...pickF(rec.changes) }, at: Date.now() };
+        Object.assign(recs, create(recs, { ...current(rec), listId: rec.changes.listId || rec.listId }).records);
       } else {
         const ch = diff(c.remote, pickF(rec.changes));
         if (rec.changes.listId) ch.listId = rec.changes.listId;
@@ -342,7 +350,7 @@
         /* Google can't make an existing task repeat: it is replaced by a new repeating task. */
         const addsRepeat = rec.kind !== 'create' && rec.changes.repeat && !rec.base?.repeat && api.canAddRepeat === false;
         if (addsRepeat) {
-          const t = await api.insert(target, bodyOf({ ...fieldsOf({}), ...rec.base, ...pickF(rec.changes) }, true));
+          const t = await api.insert(target, bodyOf(current(rec), true));
           await api.del(rec.listId, rec.id);
           results.push({ key: rec.key, ok: true, id: t && t.id, replaced: true });
         } else if (rec.kind !== 'create' && target !== rec.listId && api.move) {
@@ -353,8 +361,7 @@
           if (Object.keys(ch).length) await writeUpdate(api, { ...rec, listId: target, changes: ch });
           results.push({ key: rec.key, ok: true, id: rec.id });
         } else if (rec.kind === 'create' || target !== rec.listId) {
-          const full = { ...(rec.base || {}), ...pickF(rec.changes) };
-          const t = await api.insert(target, bodyOf(full, true));
+          const t = await api.insert(target, bodyOf(current(rec), true));
           if (rec.kind !== 'create') await api.del(rec.listId, rec.id);
           results.push({ key: rec.key, ok: true, id: t && t.id });
         } else {
@@ -484,7 +491,7 @@
         const carrier = new Map();
         for (const t of tasks) {
           const f = fieldsOf(t); if (!f.repeat) continue;
-          const k = f.title + '\u0000' + R.base(f.repeat), c = carrier.get(k), cf = c && fieldsOf(c);
+          const k = seriesKey(f), c = carrier.get(k), cf = c && fieldsOf(c);
           const better = !c || (cf.status === 'completed' && (f.status !== 'completed' || (f.due || '') > (cf.due || '')));
           if (better) carrier.set(k, t);
         }

@@ -6,8 +6,6 @@
 // The same scenarios run both ways, so a live run also checks that the fake behaves like Google.
 // Live, every call is checked before it goes out: REST calls by their list id, MCP calls by the
 // list of the task they touch (looked up first). Anything else throws, and nothing is sent.
-const { execFile } = require('child_process');
-const os = require('os');
 const E = require('../app/engine.js');
 const { googleBackend, toMcp, toRest, listToMcp } = require('../app/google.js');
 const { fakeGoogle } = require('./fake-google.cjs');
@@ -23,10 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- transports ---------- */
 let rawGws, rawMcp, fake = null;
 if (LIVE) {
-  const ENV = { ...process.env, GOOGLE_WORKSPACE_CLI_CONFIG_DIR: process.env.GWS_CONFIG_DIR || os.homedir() + '/.config/gws-tasker', GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND: 'file' };
-  rawGws = args => new Promise((res, rej) => execFile(process.env.GWS || 'gws', args, { env: ENV, maxBuffer: 1 << 24 }, (err, out, errOut) => {
-    if (err) rej(new Error(((errOut || '') + (out || '')).replace(/Using keyring backend:.*\n?/g, '').trim() || err.message)); else res(out);
-  }));
+  rawGws = require('./live-gws.cjs').liveGws;
   let token = null;
   const getToken = async () => {
     if (token && token.until > Date.now()) return token.value;

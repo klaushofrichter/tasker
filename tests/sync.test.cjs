@@ -3,8 +3,6 @@
 //   TASKER_LIVE=1 node tests/sync.test.cjs  live: the real Google Tasks API through gws,
 //                                         confined to the "Tasker Testing" lists (see docs/DEVELOPMENT.md)
 // In live mode every API call is checked: anything aimed at another list throws before gws runs.
-const { execFile } = require('child_process');
-const os = require('os');
 const E = require('../app/engine.js');
 /* These scenarios use Google's REST fields only; time, repeat and deadline (task.extra) are covered by tests/google.test.cjs. */
 const fieldsOf = t => { const f = E.fieldsOf(t); for (const k of E.XF) if (f[k] == null) delete f[k]; return f; };
@@ -15,14 +13,10 @@ const TEST_LIST2 = 'Tasker Testing 2';     // created for the move scenarios, de
 const TEST_LIST3 = 'Tasker Testing New';   // created by a push in the new-list scenario, deleted right after
 let LIST = null, LIST2 = null, LIST3 = null;
 const guard = id => { if (!id || (id !== LIST && id !== LIST2 && id !== LIST3)) throw new Error(`GUARD: refused call on list ${id}`); };
-const one = out => { const i = out.indexOf('{'); return i < 0 ? null : JSON.parse(out.slice(i)); };
+const { one } = require('../app/google.js');
 
 /* ---- live backend: gws with the Tasker profile ---- */
-const ENV = { ...process.env, GOOGLE_WORKSPACE_CLI_CONFIG_DIR: process.env.GWS_CONFIG_DIR || os.homedir() + '/.config/gws-tasker', GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND: 'file' };
-const GWS = process.env.GWS || 'gws';
-const gws = args => new Promise((res, rej) => execFile(GWS, args, { env: ENV, maxBuffer: 1 << 24 }, (err, out, errOut) => {
-  if (err) rej(new Error((errOut || '').replace(/Using keyring backend:.*\n?/g, '').trim() || err.message)); else res(out);
-}));
+const { liveGws: gws } = require('./live-gws.cjs');
 const live = {
   async lists() { return one(await gws(['tasks', 'tasklists', 'list', '--params', '{"maxResults":100}'])).items || []; },
   async get(listId, id) {

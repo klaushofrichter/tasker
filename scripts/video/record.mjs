@@ -6,7 +6,7 @@
 //     name   output name: dist/video/<name>.mp4 and dist/video/<name>-thumbnail.png
 //     stage  the stage page, a path from the repo root
 //     vo     the narration folder, a path from the repo root: 01.flac … <count>.flac
-//   rec.page, rec.base (the server's URL), rec.S(fn, ...args) runs fn in the stage
+//   rec.base (the server's URL), rec.S(fn, ...args) runs fn in the stage
 //   await rec.scene(i, async () => { … }, hold)   a scene lasts as long as its line and its actions,
 //                                                 plus `hold` seconds to read a busy slide
 //   await rec.finish()                       encodes; prints each scene's start
@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 const dur = f => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString();
 
@@ -51,7 +51,7 @@ export async function startRecording({ name, stage, vo, count, thumbAt = 2.5 }) 
   const shots = [], starts = [];
   let cdp, t0;
   return {
-    page, base, S,
+    base, S,
     /* Starts the frames: Chrome sends one when the page changes; each lasts until the next. */
     async rolling() {
       await S(() => document.fonts.ready);

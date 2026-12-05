@@ -8,10 +8,7 @@ import { startRecording, wait } from './record.mjs';
 const rec = await startRecording({ name: 'tasker-how-it-works', stage: 'scripts/video/tech.html', vo: 'scripts/video/vo-tech', count: 12 });
 const { S, base } = rec, scene = rec.scene;
 await S(u => stage.load(u), base + '/app/index.html?look=app');
-await S(async () => {
-  const T = document.querySelector('#app').contentWindow.__taskerSample, d = T.exportData();
-  await T.applyImport({ ...d, filters: [{ id: 'default', name: 'Current', lists: ['a'], dates: 'any', group: 'days' }, { id: 'home', name: 'Home', lists: ['b', 'd'], dates: 'any', group: 'days' }, { id: 'work', name: 'Work', lists: ['c'], dates: 'any', group: 'days' }, { id: 'nodate', name: 'No date', lists: [], dates: 'none', group: 'flat' }], settings: { ...d.settings, theme: 'light', split: 0.5 } });
-});
+await S(() => stage.T.demoSetup({ theme: 'light', split: 0.5 }));
 await rec.rolling();
 
 const cap = (h, p) => S(([h, p]) => stage.caption(h, p), [h, p]);
@@ -53,18 +50,13 @@ await scene(6, async () => {
 await scene(7, async () => {
   await S(() => { stage.slide(null); stage.window(true); });
   await cap('Changed in both places? You decide.', 'Before anything is written to Google');
-  await S(() => {
-    const T = document.querySelector('#app').contentWindow.__taskerSample;
-    const t = T.S.tasks.find(x => x.title.startsWith('Book flights'));
-    T.setRecords(T.E.edit(T.S.records, t, { ...t, title: 'Book flights for the March conference (aisle seats)' }));
-    Object.assign(T.S.sampleStore.find(x => x.id === t.id), { notes: 'Sam booked the hotel. Use the **company card**.' });
-  });
+  await S(() => stage.T.demoConflict());
   await wait(400);
   await S(() => stage.click('#syncBtn')); await wait(900);
   /* closer, so the dialog's text is readable */
   await S(() => { stage.hidePtr(); stage.caption(''); const w = document.querySelector('#win'); w.style.transition = 'transform .8s ease'; w.style.transformOrigin = '50% 42%'; w.style.transform = 'scale(1.4)'; });
   await wait(1100);
-  await S(() => stage.click(document.querySelector('#app').contentDocument.querySelector('#cfList input[value="mine"]')));
+  await S(() => stage.click('#cfList input[value="mine"]'));
   await wait(1200);
 });
 await scene(8, async () => {

@@ -474,6 +474,10 @@ const here = () => isMac() ? 'this Mac' : PLATFORM === 'win32' ? 'this PC' : 'th
 const keyName = k => (isMac() ? '⌘' : 'Ctrl+') + k;   // ROOT: ~/.config/tasker; DIR: ROOT, or ROOT/sample while trying sample tasks
 const lsKey = name => 'tasker.' + (S.trying ? 'sample.' : '') + name;   // the same split in browser storage
 
+/* A file of Tasker's as shown to the user (in DIR: sample tasks have their own folder), and whether
+   files are used at all (the browser preview keeps everything in this browser instead). */
+const shownPath = name => '~/.config/tasker' + (S.trying ? '/sample' : '') + '/' + name;
+const inFiles = () => !!DIR || S.appLook;
 /* Files in ~/.config/tasker when installed; this browser's storage otherwise. */
 async function readJSON(name, fallback) {
   try { const raw = DIR ? await desktop.fs.readFile(`${DIR}/${name}`, 'utf8') : localStorage.getItem(lsKey(name)); return raw ? JSON.parse(raw) : fallback; }
@@ -492,10 +496,11 @@ const saveState = () => writeJSON('state.json', { records: S.records }).catch(e 
 const saveFilters = () => writeJSON('filters.json', FILTERS);
 const saveSettings = () => writeJSON('settings.json', SET);
 async function loadLocal() {
-  const f = await readJSON('filters.json', null); if (Array.isArray(f) && f.length) FILTERS = f;
-  SET = { ...SETTINGS_DEFAULT, ...(await readJSON('settings.json', {})) };
+  const [f, set, state] = await Promise.all([readJSON('filters.json', null), readJSON('settings.json', {}), readJSON('state.json', {})]);
+  if (Array.isArray(f) && f.length) FILTERS = f;
+  SET = { ...SETTINGS_DEFAULT, ...set };
   applyLook();
-  S.records = (await readJSON('state.json', {})).records || {};
+  S.records = state.records || {};
 }
 
 /* ---------- lists and filters ---------- */
@@ -553,11 +558,15 @@ function run(args) {
     p.on('close', code => {
       if (done) return; done = true;
       if (code === 0) resolve(out);
-      else reject(new Error((err + out).replace(/Using keyring backend:.*\n?/g, '').trim() || `gws exited with code ${code}`));
+      else reject(new Error(gwsText(err + out) || `gws exited with code ${code}`));
     });
   });
 }
-const one = out => { const i = out.indexOf('{'); return i < 0 ? null : JSON.parse(out.slice(i)); };
+/* Tasker's own gws profile, apart from the user's everyday gws login. */
+const profileDir = async () => (await desktop.os.homedir()) + '/.config/gws-tasker';
+const profileEnv = dir => ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
+const gwsText = s => s.replace(/Using keyring backend:.*\n?/g, '').trim();   // its output without the keyring notice
+const { one } = TaskerGoogle;   // gws output: its JSON, after any notice lines
 
 /* ---------- Google's Tasks MCP server ----------
    Times, repeats and deadlines aren't in Google's REST API; Google's Tasks MCP server has them
@@ -582,8 +591,13 @@ async function curlPost(url, headers, body) {
   if (!status) throw unavailable((r.stderr || 'no answer').trim().split('\n').pop());
   return { status, body: out.slice(0, i) };
 }
-async function mcpToken(fresh) {
-  if (!fresh && TOKEN && TOKEN.until > Date.now()) return TOKEN.value;
+/* Lists are read in parallel: they share one token refresh rather than each starting its own. */
+let TOKEN_P = null;
+function mcpToken(fresh) {
+  if (!fresh && TOKEN && TOKEN.until > Date.now()) return Promise.resolve(TOKEN.value);
+  return TOKEN_P ||= newToken().finally(() => { TOKEN_P = null; });
+}
+async function newToken() {
   await initGws();
   let c;
   try { c = one(await run(['auth', 'export', '--unmasked'])); } catch (e) { throw unavailable('gws could not share its sign-in: ' + e.message); }
@@ -682,28 +696,33 @@ async function initGws() {
   if (S.sample || GWS) return;
   if (PLATFORM === 'win32' && !WIN_ENV) WIN_ENV = parseSet((await desktop.childProcess.exec('set').catch(() => null))?.stdout || '');
   GWS = await findGws();
-  const dir = (await desktop.os.homedir()) + '/.config/gws-tasker';
-  if (await desktop.fs.exists(dir + '/credentials.enc').catch(() => false)) ENV = ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
+  const dir = await profileDir();
+  if (await desktop.fs.exists(dir + '/credentials.enc').catch(() => false)) ENV = profileEnv(dir);
   run(['auth', 'status']).then(o => { S.account = one(o)?.user || ''; render(); }).catch(() => {});
 }
 /* A backend's lists and tasks. completed: also completed and hidden tasks (for export). From Google,
    fields Tasker doesn't know (see E.KNOWN) are noted for a warning. */
-async function fetchFrom(b, completed) {
+async function fetchFrom(b, completed, { extras = true, repeats = false } = {}) {
   const lists = await b.lists();
-  const tasks = (await Promise.all(lists.map(async l => (await b.list(l.id, completed)).map(t => ({ ...t, listId: l.id }))))).flat();
+  /* repeats: the recently completed repeating tasks too (E.upcoming), at the same time as the tasks. */
+  const [perList, done] = await Promise.all([
+    Promise.all(lists.map(async l => (await b.list(l.id, completed, { extras })).map(t => ({ ...t, listId: l.id })))),
+    repeats && b.recentRepeats ? b.recentRepeats(lists.map(l => l.id)).catch(() => S.doneRepeats) : undefined,
+  ]);
+  const tasks = perList.flat();
   if (b.kind !== 'local') {
     const fresh = [...E.unknownFields(lists, E.KNOWN.list), ...E.unknownFields(tasks, E.KNOWN.task)].filter(f => !(SET.ackFields || []).includes(f));
     if (fresh.join() !== (S.newFields || []).join()) { S.newFields = fresh; render(); }
   }
-  return { lists, tasks };
+  return { lists, tasks, done };
 }
 async function fetchRemote({ completed = false } = {}) {
-  const b = api(), r = await fetchFrom(b, completed);
+  const b = api(), r = await fetchFrom(b, completed, { repeats: true });
   S.lists = r.lists;
   /* Times, repeats and deadlines the MCP server couldn't give this time (extra: null): the last known. */
   const prev = new Map(S.remote.map(t => [t.id, t.extra]));
   for (const t of r.tasks) if (t.extra === null && prev.get(t.id)) t.extra = prev.get(t.id);
-  if (b.recentRepeats) S.doneRepeats = await b.recentRepeats(r.lists.map(l => l.id)).catch(() => S.doneRepeats);
+  if (r.done) S.doneRepeats = r.done;
   S.mcp = b.mcpState?.() || null;
   return r.tasks;
 }
@@ -722,7 +741,7 @@ async function checkGoogle() {
   if (isLocal() || S.loading || S.syncing || S.needsAccess) return;
   const gen = S.gen, was = { ahead: S.googleAhead, error: S.checkError };
   try {
-    const r = await fetchFrom(googleApi(), false);
+    const r = await fetchFrom(googleApi(), false, { extras: false });   // the check compares REST fields only
     if (gen !== S.gen || S.loading || S.syncing) return;      // a refresh or sync ran meanwhile: its data is newer
     S.googleAhead = stateSig(r.lists, r.tasks) !== stateSig(S.lists, S.remote);
     S.checkError = null;
@@ -1031,11 +1050,15 @@ $('#dsClear').onclick = () => pickDue(null);
 $('#dsCancel').onclick = () => { $('#dsheet').classList.remove('open'); DUE_FOR = null; };
 const clampDays = v => Math.min(30, Math.max(3, Math.round(+v) || 14));
 
+/* A menu of "everything" and the filters, set to `value` if that filter still exists. */
+function fillScope(sel, allLabel, value) {
+  sel.innerHTML = `<option value="all">${esc(allLabel)}</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
+  sel.value = FILTERS.some(f => f.id === value) ? value : 'all';
+}
 /* ---------- load view ---------- */
 let LD = { scope: 'all', day: null };
 function openLoad() {
-  $('#ldScope').innerHTML = `<option value="all">All lists</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
-  $('#ldScope').value = FILTERS.some(f => f.id === LD.scope) ? LD.scope : 'all';
+  fillScope($('#ldScope'), 'All lists', LD.scope);
   LD.day = null; renderLoad(); $('#lsheet').classList.add('open');
 }
 function loadData() {
@@ -1097,8 +1120,7 @@ function briefGroups() {
 }
 function openBrief() {
   if (!briefOn()) return;
-  $('#bScope').innerHTML = `<option value="all">All lists</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
-  $('#bScope').value = FILTERS.some(f => f.id === BR.scope) ? BR.scope : 'all';
+  fillScope($('#bScope'), 'All lists', BR.scope);
   $('#bsheet').classList.add('open');
   writeBrief(true);
 }
@@ -1178,6 +1200,7 @@ function previewSample(prompt) {
     upcoming: data.upcoming.length ? `${data.upcoming.length} more this week, starting with ${t('upcoming', 1)[0]}.` : '' }), modelApplied: 'claude-sonnet-5-5' });
 }
 
+const dayLabel = k => dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k));   // "Tomorrow · Dec 6"
 function renderDetail() {
   const t = findTask(S.sel);
   $('#main').classList.toggle('nodetail', !t);
@@ -1186,12 +1209,12 @@ function renderDetail() {
   const close = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   if (t.virtual) {
     $('#detail').innerHTML = `${close}<h3>${esc(t.title || '(untitled)')}</h3>
-      <div class="meta"><span class="pill">${esc(dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k)))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</span><span class="pill">${REPEAT_ICON} ${esc(repeatText(t.repeat))}</span><span class="pill">${esc(listName(t.listId))}</span></div>
+      <div class="meta"><span class="pill">${esc(dayLabel(k))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</span><span class="pill">${REPEAT_ICON} ${esc(repeatText(t.repeat))}</span><span class="pill">${esc(listName(t.listId))}</span></div>
       <p class="vnote">The next time this repeating task comes up. ${isLocal() ? '' : 'Google Tasks shows it already; once Google lists it as a task of its own, it can be changed and completed here too.'}</p>
       <div class="dbar"><button class="btn" id="dLast">Show the last one</button></div>`;
     return;
   }
-  const dueText = k ? esc(dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k))) + (t.time ? ' · ' + esc(fmtTime(t.time)) : '') + (k < tk ? ' · overdue' : '') : 'No date';
+  const dueText = k ? esc(dayLabel(k)) + (t.time ? ' · ' + esc(fmtTime(t.time)) : '') + (k < tk ? ' · overdue' : '') : 'No date';
   const extraPills = (t.repeat ? `<span class="pill" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '')
     + (t.deadline ? `<span class="pill${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline">${FLAG_ICON} Deadline ${esc(fmtShort(t.deadline))}</span>` : '');
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
@@ -1230,8 +1253,11 @@ function ask(title, text, buttons) {
 
 /* ---------- consolidation dialog ---------- */
 let CF = { keep: {}, andSync: false };
-const fv = (f, v) => f === 'due' ? (v ? fmtShort(v) : 'No date') : f === 'deadline' ? (v ? fmtShort(v) : 'None') : f === 'time' ? (v ? fmtTime(v) : 'No time') : f === 'repeat' ? (v ? repeatText(v) : "Doesn't repeat")
-  : f === 'status' ? (v === 'completed' ? 'Done' : 'Open') : f === 'notes' ? (v ? plain(v).slice(0, 140) : '(empty)') : (v || '(empty)');
+const FV = {
+  due: v => v ? fmtShort(v) : 'No date', deadline: v => v ? fmtShort(v) : 'None', time: v => v ? fmtTime(v) : 'No time',
+  repeat: v => v ? repeatText(v) : "Doesn't repeat", status: v => v === 'completed' ? 'Done' : 'Open', notes: v => v ? plain(v).slice(0, 140) : '(empty)',
+};
+const fv = (f, v) => (FV[f] || (v => v || '(empty)'))(v);   // a field's value, as shown when changes are compared
 const FN = { title: 'Title', notes: 'Description', due: 'Due', status: 'Status', time: 'Time', repeat: 'Repeat', deadline: 'Deadline' };
 function openConflicts(andSync) {
   CF = { keep: Object.fromEntries(S.conflicts.map(c => [c.key, true])), andSync };
@@ -1295,9 +1321,10 @@ function openSheet(t) {
 const closeSheet = () => $('#sheet').classList.remove('open');
 
 /* Time, repeat and deadline in the editor. With Google they need the Tasks MCP server. */
-const extrasOk = () => isLocal() || S.sample || S.mcp?.ok !== false;
-const DAYS2 = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-const dowOf = k => (keyDate(k).getDay() + 6) % 7;   // 0 = Monday
+/* The real Google Tasks (not the local store, not sample tasks pretending to be Google). */
+const onGoogle = () => !isLocal() && !S.sample;
+const extrasOk = () => !onGoogle() || S.mcp?.ok !== false;
+const { DAYS: DAYS2, dow: dowOf } = E.R;   // rule day codes; weekday of a date key (0 = Monday)
 const dayLong = i => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'long' });   // 2024-01-01 was a Monday
 let RP = { rule: null };
 /* Repeat choices for the date in the editor, as rules; the task's own rule if it's none of them. */
@@ -1363,7 +1390,7 @@ function extrasUi() {
   let note = '', warn = false;
   if (!ok) { note = `Times, repeats and deadlines need Google's Tasks MCP server, which can't be reached right now${S.mcp?.error ? ': ' + S.mcp.error : '.'}`; warn = true; }
   else if (rule && !due) { note = 'A repeating task needs a due date: its first time.'; warn = true; }
-  else if (rule && t && !t.isNew && !t.repeat && !isLocal()) { note = "Google can't make an existing task repeat, so Sync replaces this task with a new repeating one." + (sources(t).length ? ' The new task loses the link to where this one came from.' : ''); warn = true; }
+  else if (rule && t && !t.isNew && !t.repeat && api().canAddRepeat === false) { note = "Google can't make an existing task repeat, so Sync replaces this task with a new repeating one." + (sources(t).length ? ' The new task loses the link to where this one came from.' : ''); warn = true; }
   else if (!rule && t?.repeat && repeats(t)) note = isLocal() ? 'It no longer repeats.' : 'The series ends with this occurrence: it no longer repeats.';
   else if (rule && t?.repeat && E.R.complete(rule, due) !== E.R.complete(t.repeat, due)) note = 'The new repeat applies to every coming occurrence.';
   else if (rule) note = `${repeatText(E.R.complete(rule, due))}, starting ${fmtShort(due)}.`;
@@ -1448,7 +1475,7 @@ function feRender() {
   $('#feWords').value = f.words || '';
   for (const g of ['Dates', 'Group']) for (const r of document.querySelectorAll(`[name=fe${g}]`)) r.checked = r.value === f[g.toLowerCase()];
   $('#feDel').disabled = FD.length < 2;
-  $('#feMsg').textContent = DIR || S.appLook ? `Saved on ${here()} in ~/.config/tasker/filters.json` : 'Saved in this browser.';
+  $('#feMsg').textContent = inFiles() ? `Saved on ${here()} in ${shownPath('filters.json')}` : 'Saved in this browser.';
 }
 $('#feList').addEventListener('click', e => {
   const b = e.target.closest('[data-fid]'); if (b) { FSel = b.dataset.fid; return feRender(); }
@@ -1473,7 +1500,7 @@ $('#fform').addEventListener('submit', async e => {
   e.preventDefault();
   for (const f of FD) { f.name = f.name.trim() || 'Untitled'; f.words = (f.words || '').split(',').map(w => w.trim()).filter(Boolean).join(', '); if (!f.words) delete f.words; }
   FILTERS = FD; S.filter = FSel;
-  try { await saveFilters(); $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); if (desktop?.Menu) appMenu(); }
+  try { await saveFilters(); $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); appMenu(); }
   catch (err) { $('#feMsg').textContent = 'Not saved: ' + err.message; }
 });
 
@@ -1482,7 +1509,7 @@ function openSettings() {
   $('#sHideTest').checked = SET.hideTesting;
   $('#sTheme').value = SET.theme;
   $('#sSync').checked = !isLocal(); $('#sSync').disabled = S.trying;
-  $('#sStore').textContent = DIR || S.appLook ? `on ${here()} (~/.config/tasker/tasks.json)` : 'in this browser';
+  $('#sStore').textContent = inFiles() ? `on ${here()} (${shownPath('tasks.json')})` : 'in this browser';
   $('#sAuto').disabled = isLocal();
   settingsAccount();
   $('#sDays').value = SET.loadDays;
@@ -1492,20 +1519,19 @@ function openSettings() {
   $('#sBriefNote').textContent = SAMPLE ? 'A Briefing button: Claude sums up your overdue tasks, today\'s and what\'s coming up. Each briefing sends those tasks\' titles and the start of their descriptions to Claude and uses some of your Claude usage.'
     : 'Needs Claude, which isn\'t available to Tasker here.';
   $('#sAuto').value = String(SET.autoRefresh);
-  $('#sTray').innerHTML = `<option value="all">All tasks with a date</option>` + FILTERS.map(f => `<option value="${esc(f.id)}">Filter: ${esc(f.name)}</option>`).join('');
-  $('#sTray').value = FILTERS.some(f => f.id === SET.trayFilter) ? SET.trayFilter : 'all';
+  fillScope($('#sTray'), 'All tasks with a date', SET.trayFilter);
   const ver = version();
-  $('#sMsg').textContent = `Tasker${S.appLook && ver === 'dev' ? '' : ' ' + ver} · ` + (DIR || S.appLook ? 'saved in ~/.config/tasker/settings.json' : 'saved in this browser');
+  $('#sMsg').textContent = `Tasker${S.appLook && ver === 'dev' ? '' : ' ' + ver} · ` + (inFiles() ? 'saved in ' + shownPath('settings.json') : 'saved in this browser');
   $('#ssheet').classList.add('open');
 }
 function settingsAccount() {
   $('#sAcct').textContent = S.trying ? 'Not while you try sample tasks.' : S.account ? `Signed in as ${S.account}` : 'Not signed in to Google.';
   /* Times, repeats and deadlines come from Google's Tasks MCP server (google.js). */
   const m = S.mcp;
-  $('#sMcp').textContent = isLocal() || S.trying || S.sample ? '' : m?.ok ? "Times, repeats and deadlines: through Google's Tasks MCP server, with the same sign-in."
+  $('#sMcp').textContent = !onGoogle() ? '' : m?.ok ? "Times, repeats and deadlines: through Google's Tasks MCP server, with the same sign-in."
     : m?.ok === false ? `Times, repeats and deadlines can't be shown or changed: Google's Tasks MCP server can't be reached (${m.error}). Everything else works. See the setup guide.`
     : "Times, repeats and deadlines come from Google's Tasks MCP server; Tasker checks it at the next refresh.";
-  const mm = !isLocal() && !S.trying && !S.sample && m?.ok ? m.mismatch || [] : [];
+  const mm = onGoogle() && m?.ok ? m.mismatch || [] : [];
   if (mm.length) $('#sMcp').textContent = `Google's Tasks MCP server didn't list ${mm.map(x => `${x.missing} of ${x.total} tasks in "${listName(x.listId)}"`).join(', ')}, so their times, repeats and deadlines may be missing. Refresh to try again; if it stays, please report it.`;
   $('#sMcp').classList.toggle('warn', m?.ok === false || mm.length > 0);
   $('#sSignIn').hidden = S.trying || S.sample;
@@ -1523,7 +1549,7 @@ $('#sform').addEventListener('submit', async e => {
   SET = { ...SET, hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value, theme: $('#sTheme').value, loadDays: clampDays($('#sDays').value),
     briefing: $('#sBrief').checked, briefModel: $('#sBriefModel').value, briefEffort: $('#sBriefEffort').value };
   applyLook();
-  try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); if (desktop?.Menu) appMenu(); }
+  try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); appMenu(); }
   catch (err) { $('#sMsg').textContent = 'Not saved: ' + err.message; }
 });
 
@@ -1598,7 +1624,7 @@ async function switchBackend(to) {
     SET = { ...SET, backend: 'local' }; await saveSettings(); S.error = null; await refresh('manual');
     S.error = `Google sync could not be turned on: ${err} Tasker continues on ${here()}.`; render(); return false;
   }
-  S.info = msg; render(); if (desktop?.Menu) appMenu();
+  S.info = msg; render(); appMenu();
   return true;
 }
 /* Google can't be reached at the first start: work on this Mac instead, nothing to copy. */
@@ -1607,7 +1633,7 @@ async function continueLocally() {
   await saveSettings();
   if (!(await localStore().lists()).length) await localStore().insertList('My Tasks');
   await refresh('manual');
-  S.info = `Tasks are kept on ${here()}. Turn on Google sync in Settings whenever you like.`; render(); if (desktop?.Menu) appMenu();
+  S.info = `Tasks are kept on ${here()}. Turn on Google sync in Settings whenever you like.`; render(); appMenu();
 }
 
 /* ---------- first start, sample tasks, Google sign-in ---------- */
@@ -1624,7 +1650,7 @@ async function startWith(choice) {
   SET = { ...SET, backend: choice === 'local' ? 'local' : 'google' };
   await saveSettings();
   if (choice === 'local' && !(await localStore().lists()).length) await localStore().insertList('My Tasks');
-  if (desktop?.Menu) appMenu();
+  appMenu();
   render(); return launch();
 }
 async function clearSample() {
@@ -1645,7 +1671,7 @@ async function trySample(asked) {
   await localStore().replace(lists, tasks);
   FILTERS = SAMPLE_FILTERS(); SET = { ...SETTINGS_DEFAULT, backend: 'local', theme }; S.filter = 'default';
   await Promise.all([saveFilters(), saveSettings(), writeJSON('state.json', { records: {} })]);
-  if (desktop?.Menu) appMenu();
+  appMenu();
   await refresh('manual'); updateTray();
 }
 /* Leaves the sample tasks: they are deleted. Someone who used Tasker before goes back to their
@@ -1663,7 +1689,7 @@ async function startUsing(choice) {
   S.trying = false; if (ROOT) DIR = ROOT;
   resetView(); FILTERS = DEFAULT_FILTERS(); SET = { ...SETTINGS_DEFAULT, theme: SET.theme };
   await loadLocal();
-  if (desktop?.Menu) appMenu();
+  appMenu();
   if (choice === 'back' || before) return launch();
   return startWith(choice);
 }
@@ -1675,17 +1701,16 @@ async function signIn() {
     [{ label: 'Close', value: false }, { label: 'Open the setup guide', href: SETUP_URL, pri: true }]);
   if (S.sample) { S.info = 'The preview has no Google sign-in. Install Tasker as an app to use Google Tasks.'; return render(); }
   try { await initGws(); } catch (e) { return help(e.message + '.'); }   // finds gws (and on Windows reads the environment)
-  const dir = (await desktop.os.homedir()) + '/.config/gws-tasker';
+  const dir = await profileDir();
   if (!(await desktop.fs.exists(dir + '/client_secret.json').catch(() => false))) return help('Google sync needs a Google Cloud project of your own, which gws uses to sign in.');
-  const env = ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
-  const p = gwsSpawn(['auth', 'login', '--scopes', 'https://www.googleapis.com/auth/tasks'], env);
+  const p = gwsSpawn(['auth', 'login', '--scopes', 'https://www.googleapis.com/auth/tasks'], profileEnv(dir));
   let out = '', cancelled = false;
   busy('Finish signing in to Google in your browser…', () => { cancelled = true; p.kill().catch(() => {}); });
   const seen = c => { out += c; const u = out.match(/https:\/\/accounts\.google\.com\/\S+/); if (u) { $('#busyL').href = u[0]; $('#busyL').hidden = false; } };
   const code = await new Promise(res => { p.stdout.on('data', seen); p.stderr.on('data', seen); p.on('error', e => { out += e.message; res(-1); }); p.on('close', c => res(c)); });
   busy();
   if (code !== 0) {
-    if (!cancelled) S.error = 'Signing in to Google did not finish: ' + (out.replace(/Using keyring backend:.*\n?/g, '').trim().split('\n').pop() || `gws exited with code ${code}`);
+    if (!cancelled) S.error = 'Signing in to Google did not finish: ' + (gwsText(out).split('\n').pop() || `gws exited with code ${code}`);
     return render();
   }
   ENV = env;
@@ -1800,24 +1825,25 @@ async function uniquePath(dir, base) {
   for (let i = 1; i < 100; i++) { const p = `${dir}/${base}${i > 1 ? ` (${i})` : ''}.json`; if (!(await desktop.fs.exists(p))) return p; }
   throw new Error('Too many exports with the same name.');
 }
-/* strict: a failure is thrown, not only shown (Restore stops when its backup fails). */
-async function exportToFile(dir, strict = false) {
+/* An export file in `dir`: Google's (or the local) tasks plus Tasker's own data. Throws on failure. */
+async function writeExport(dir) {
+  let google = null, note = '';
+  try { google = await fetchAll(); } catch (e) { note = ` ${backendName()} could not be read, so only Tasker's settings and changes were exported: ` + e.message; }
+  const path = await uniquePath(dir, `Tasker ${stamp()}`);
+  await desktop.fs.writeFile(path, JSON.stringify(exportData(google), null, 2), 'utf8');
+  return { path, google, note };
+}
+/* File → Export…: into Downloads, then says so and shows the file. */
+async function exportToFile() {
   if (!desktop?.fs) { S.info = 'Export works in the installed app.'; return render(); }
   try {
-    dir ||= (await desktop.os.homedir()) + '/Downloads';
-    let google = null, note = '';
-    try { google = await fetchAll(); } catch (e) { note = ` ${backendName()} could not be read, so only Tasker's settings and changes were exported: ` + e.message; }
-    const path = await uniquePath(dir, `Tasker ${stamp()}`);
-    await desktop.fs.writeFile(path, JSON.stringify(exportData(google), null, 2), 'utf8');
-    if (!dir.includes('/.config/tasker/')) {
-      S.info = `Exported ${google ? plural(google.tasks.length, 'task') + ' in ' + plural(google.lists.length, 'list') + ' and local data' : 'local data'} to ${path.replace(/^.*\/Downloads\//, 'Downloads/')}.` + note;
-      render(); desktop.shell.showItemInFolder(path).catch(() => {});
-    }
-    return path;
-  } catch (e) { if (strict) throw e; S.error = 'Export failed: ' + e.message; render(); }
+    const { path, google, note } = await writeExport((await desktop.os.homedir()) + '/Downloads');
+    S.info = `Exported ${google ? plural(google.tasks.length, 'task') + ' in ' + plural(google.lists.length, 'list') + ' and local data' : 'local data'} to ${path.replace(/^.*\/Downloads\//, 'Downloads/')}.` + note;
+    render(); desktop.shell.showItemInFolder(path).catch(() => {});
+  } catch (e) { S.error = 'Export failed: ' + e.message; render(); }
 }
 let RS = null;
-const backupsShown = () => '~/.config/tasker' + (S.trying ? '/sample' : '') + '/backups';   // where restore backs up (DIR/backups)
+const backupsShown = () => shownPath('backups');   // where restore backs up (DIR/backups)
 async function openRestore() {
   RS = null; $('#rsPrev').innerHTML = ''; $('#rsGo').disabled = true; $('#rsFile').value = '';
   $('#rsMsg').textContent = DIR ? `Your current data is backed up first, to ${backupsShown()}.` : '';
@@ -1890,7 +1916,7 @@ async function applyImport(d) {
   // the Google sync setting stays as it is: turning it on or off goes through Settings (copy and confirmation)
   FILTERS = d.filters; SET = { ...SETTINGS_DEFAULT, ...d.settings, backend: SET.backend }; S.records = d.state.records; S.conflicts = [];
   await Promise.all([saveFilters(), saveSettings(), writeJSON('state.json', { records: S.records })]);
-  applyLook(); if (desktop?.Menu) appMenu(); resolveFilters(); recompute(); render(); updateTray();
+  applyLook(); appMenu(); resolveFilters(); recompute(); render(); updateTray();
 }
 $('#rsRecent').addEventListener('click', async e => {
   const b = e.target.closest('[data-path]'); if (!b) return;
@@ -1907,7 +1933,7 @@ $('#rsGo').onclick = async () => {
   $('#rsGo').disabled = true;
   try {
     if (DIR) {   // the backup comes first; if it fails, nothing is restored
-      try { await desktop.fs.mkdir(DIR + '/backups', { recursive: true }); await exportToFile(DIR + '/backups', true); }
+      try { await desktop.fs.mkdir(DIR + '/backups', { recursive: true }); await writeExport(DIR + '/backups'); }
       catch (e) { throw new Error('the backup of your current data failed, so nothing was changed. ' + e.message); }
     }
     if (doLocal) await applyImport(RS);
@@ -2052,8 +2078,8 @@ function trayModel() {
     ...(np ? [{ label: `Sync ${plural(np, 'change')}`, click: async () => { await desktop.window.show().catch(() => {}); sync(); } }] : []),
   ];
   const due = dueNow();
-  if (!isMac()) return { icon: drawTrayColor(due), iconIsTemplate: false, title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu };
-  return { icon: TRAY_ICON ||= drawTray(), title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu };
+  const icon = isMac() ? { icon: TRAY_ICON ||= drawTray() } : { icon: drawTrayColor(due), iconIsTemplate: false };   // the Mac's adapts to the menu bar
+  return { ...icon, title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu };
 }
 async function updateTray() {
   if (!desktop?.tray || !trayOk) return;
@@ -2083,8 +2109,8 @@ function menuTemplate() {
 }
 /* macOS: the menu bar. Windows and Linux have none for the app, so the toolbar's menu button opens
    the same items. */
-function appMenu() {
-  if (isMac()) desktop.Menu.setApplicationMenu(menuTemplate()).catch(() => {});
+function appMenu() {   // (the Mac's menu bar; it follows state, so it is rebuilt when that changes)
+  if (isMac() && desktop?.Menu) desktop.Menu.setApplicationMenu(menuTemplate()).catch(() => {});
 }
 function menuPopup() {
   const [file, , view, help] = menuTemplate(), [about, ...links] = help.submenu;
@@ -2165,19 +2191,20 @@ function sampleData() {
   /* Like a task added from Gmail: Google sets the link, Tasker only shows and keeps it. */
   tasks[0].links = [{ type: 'email', description: 'Northwind: Q4 invoice and timesheet', link: 'https://mail.google.com/mail/u/0/#inbox/sample' }];
   /* Times, repeats and a deadline, as Google's Tasks MCP server gives them (task.extra). */
-  const ex = (title, extra) => { const t = tasks.find(x => x.title === title); t.extra = { ...extra, ...(extra.repeat && { repeat: E.R.complete(extra.repeat, t.due.slice(0, 10)) }) }; };
+  const withRule = (extra, due) => ({ ...extra, ...(extra.repeat && { repeat: E.R.complete(extra.repeat, due) }) });   // the rule completed from its first date
+  const ex = (title, extra) => { const t = tasks.find(x => x.title === title); t.extra = withRule(extra, t.due.slice(0, 10)); };
+  const add = (title, due, listId, notes, extra, status = 'needsAction') => tasks.push({ id: 's' + tasks.length, title, notes, status, due: due + 'T00:00:00.000Z', listId, position: String(tasks.length).padStart(5, '0'),
+    ...(extra && { extra: withRule(extra, due) }) });
   ex('Call Dr. Patel\'s office to confirm Tuesday', { time: '09:30' });
   ex('One-on-one with Priya', { time: '10:00', repeat: 'FREQ=WEEKLY' });
   ex('Submit expense report', { repeat: 'FREQ=MONTHLY' });
   ex('Security training due', { deadline: addDays(tk, 14) });
   ex('Quarterly budget check-in', { time: '15:00' });
-  tasks.push({ id: 's' + tasks.length, title: 'Weekly review: inbox, calendar, next week', notes: '', status: 'needsAction', due: addDays(tk, 1) + 'T00:00:00.000Z', listId: 'a', position: String(tasks.length).padStart(5, '0'), extra: { time: '16:00', repeat: E.R.complete('FREQ=WEEKLY', addDays(tk, 1)) } });
+  add('Weekly review: inbox, calendar, next week', addDays(tk, 1), 'a', '', { time: '16:00', repeat: 'FREQ=WEEKLY' });
   ex('Renew car registration', { deadline: addDays(tk, 9) });
   /* More repeating tasks, and dates in the next year (always next year, whatever today is). */
   const ny = keyDate(tk).getFullYear() + 1, firstOfMonth = (() => { const d = keyDate(tk); return `${d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()}-${String((d.getMonth() + 1) % 12 + 1).padStart(2, '0')}-01`; })();
   const weekday = k => { while ([0, 6].includes(keyDate(k).getDay())) k = addDays(k, 1); return k; };
-  const add = (title, due, listId, notes, extra) => tasks.push({ id: 's' + tasks.length, title, notes, status: 'needsAction', due: due + 'T00:00:00.000Z', listId, position: String(tasks.length).padStart(5, '0'),
-    ...(extra && { extra: { ...extra, ...(extra.repeat && { repeat: E.R.complete(extra.repeat, due) }) } }) });
   add('Pay the rent', firstOfMonth, 'b', '', { repeat: 'FREQ=MONTHLY;BYMONTHDAY=1' });
   add('Take out the recycling', addDays(tk, 3), 'b', 'Blue bin: paper and cans.', { repeat: 'FREQ=WEEKLY', time: '19:00' });
   add('Stand-up notes', weekday(addDays(tk, 1)), 'c', '', { repeat: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', time: '09:15' });
@@ -2185,8 +2212,16 @@ function sampleData() {
   add('Renew the domain name', `${ny}-01-15`, 'a', 'Auto-renew is off on purpose: check the price first.', { repeat: 'FREQ=YEARLY' });
   add('File the tax return', `${ny}-03-02`, 'a', 'Collect the **1099s** and the receipts folder.', { deadline: `${ny}-04-15` });
   /* Watered yesterday, every 3 days: completed, so the next time shows as a repeat to come. */
-  tasks.push({ id: 's' + tasks.length, title: 'Water the plants', notes: '', status: 'completed', due: addDays(tk, -1) + 'T00:00:00.000Z', listId: 'b', position: String(tasks.length).padStart(5, '0'), extra: { repeat: 'FREQ=DAILY;INTERVAL=3', time: '08:00' } });
+  add('Water the plants', addDays(tk, -1), 'b', '', { repeat: 'FREQ=DAILY;INTERVAL=3', time: '08:00' }, 'completed');
   return { lists, tasks };
+}
+/* For the screenshots and videos (scripts/): the sample filters and settings, and a task changed
+   both here and in "Google", so the next Sync shows the conflict dialog. */
+async function demoSetup(settings) { const d = exportData(); await applyImport({ ...d, filters: SAMPLE_FILTERS(), settings: { ...d.settings, ...settings } }); }
+function demoConflict() {
+  const t = S.tasks.find(x => x.title.startsWith('Book flights'));
+  setRecords(E.edit(S.records, t, { ...t, title: 'Book flights for the March conference (aisle seats)' }));
+  Object.assign(S.sampleStore.find(x => x.id === t.id), { notes: 'Sam booked the hotel. Use the **company card**.' });
 }
 const SAMPLE_FILTERS = () => [
   { id: 'default', name: 'Current', lists: ['title:Current'], dates: 'any', group: 'days' },
@@ -2207,7 +2242,7 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, openBrief, fmtShort, todayKey, addDays, openSheet, openDue, select, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, gwsSpawn, parseSet, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();
@@ -2216,7 +2251,7 @@ async function sample() {
 /* ---------- boot ---------- */
 render();
 (async () => {
-  window.claude?.use?.('sample').then(x => { if (x) { SAMPLE = x; render(); if (desktop?.Menu) appMenu(); } }).catch(() => {});
+  window.claude?.use?.('sample').then(x => { if (x) { SAMPLE = x; render(); appMenu(); } }).catch(() => {});
   desktop = await window.claude?.use?.('desktop').catch(() => null);
   if (!desktop?.fs) return sample();
   desktop.app.dock.setIcon(APP_ICON ||= drawIcon()).catch(() => {});
