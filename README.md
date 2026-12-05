@@ -12,6 +12,10 @@ A Mac app for your tasks, with its own window and a menu-bar list of what is due
 Windows and Linux (new, see [Windows and Linux](#windows-and-linux)). Tasker is a
 [Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app.
 
+**Videos:** [a 60-second tour](https://youtu.be/bEl_o2vVvQg) of the app, and
+[how Tasker works](https://youtu.be/pw5VYjFaBe0) (2½ minutes: the two Google APIs, refresh and
+sync, Google's quirks, and what you need to set it up). Both show made-up sample tasks.
+
 ## Why Tasker
 
 I use Google Tasks because it is simple, and because Gmail can turn an email into a task with one
@@ -159,6 +163,8 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
 The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots show a made-up account.
 
 ## How syncing with Google works
+
+The [technical video](https://youtu.be/pw5VYjFaBe0) shows this with diagrams.
 
 With Google sync on, Tasker has two buttons that talk to Google:
 
