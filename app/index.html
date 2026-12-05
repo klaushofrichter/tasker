@@ -234,6 +234,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 @media(prefers-reduced-motion:reduce){.sh{animation:none}.spin svg{animation:none}}
 .sh h4{margin:0 0 12px;font-size:17px}
 .fld{display:block;margin-bottom:12px}
+/* A label beside its menu: macOS opens a menu over the control, which would cover a label above it. */
+.fld.side{display:flex;align-items:center;gap:12px}.fld.side>span{flex:1;margin:0;font-size:14px;color:var(--ink);font-weight:450}.fld.side>.in{width:min(56%,300px);flex:none}
 .fld .hint{display:block;margin-top:4px;font-size:12px;color:var(--mute)}
 .fld>span{display:block;font-size:12px;color:var(--mute);margin-bottom:4px;font-weight:550}
 .in{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
@@ -331,13 +333,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
     <label class="chk"><input type="checkbox" id="sSync"><span>Sync with Google Tasks<small>Your tasks are also in Google Tasks, so you can see and change them in Gmail, Calendar, the Google Tasks apps and anything else that uses Google Tasks. Off: tasks are kept only on <span class="here">this Mac</span> (~/.config/tasker/tasks.json) and no Google sign-in is needed.</small></span></label>
     <div class="acctrow"><small id="sAcct"></small><button type="button" class="btn" id="sSignIn">Sign in to Google…</button></div>
     <p class="xnote" id="sMcp"></p>
-    <label class="fld"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-    <label class="fld"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
-    <label class="fld"><span>Days shown in Load (3 to 30)</span><input class="in" type="number" id="sDays" min="3" max="30" step="1" required></label>
-    <label class="fld"><span>Check Google Tasks for changes</span><select class="in" id="sAuto"><option value="0">Never</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option></select></label>
+    <label class="fld side"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <label class="fld side"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
+    <label class="fld side"><span>Days shown in Load (3 to 30)</span><input class="in" type="number" id="sDays" min="3" max="30" step="1" required></label>
+    <label class="fld side"><span>Check Google Tasks for changes</span><select class="in" id="sAuto"><option value="0">Never</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="720">Every 12 hours</option><option value="1440">Once a day</option></select></label>
     <label class="chk"><input type="checkbox" id="sBrief"><span>Briefing<small id="sBriefNote">A Briefing button: Claude sums up your overdue tasks, today's and what's coming up. Each briefing sends those tasks' titles and the start of their descriptions to Claude and uses some of your Claude usage.</small></span></label>
-    <div class="two" id="sBriefOpts"><label class="fld"><span>Briefing model</span><select class="in" id="sBriefModel"><option value="haiku">Haiku (fastest)</option><option value="sonnet">Sonnet</option><option value="opus">Opus (most capable)</option></select></label>
-      <label class="fld"><span>Effort</span><select class="in" id="sBriefEffort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div>
+    <div id="sBriefOpts"><label class="fld side"><span>Briefing model</span><select class="in" id="sBriefModel"><option value="haiku">Haiku (fastest)</option><option value="sonnet">Sonnet</option><option value="opus">Opus (most capable)</option></select></label>
+      <label class="fld side"><span>Briefing effort</span><select class="in" id="sBriefEffort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div>
     <label class="chk"><input type="checkbox" id="sConfirmQuit"><span>Ask before quitting with unsynced changes</span></label>
     <label class="chk"><input type="checkbox" id="sHideTest"><span>Hide the “Tasker Testing” lists<small>Removes the development lists (any list named “Tasker Testing…”) from filters, the list picker, “All lists” views and the menu bar.</small></span></label>
     <div class="foot"><small id="sMsg"></small>
@@ -1967,7 +1969,8 @@ document.addEventListener('keydown', e => {
     : /^[1-9]$/.test(k) && FILTERS[+k - 1] ? () => setFilter(FILTERS[+k - 1].id) : null;
   if (act && !$('.modal.open, #asheet.open, #csheet.open')) { e.preventDefault(); act(); }
 });
-window.addEventListener('focus', () => { if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) > 60e3) checkGoogle(); });
+/* Back at the window: a check after a minute, or with an interval of an hour or more, after that interval. */
+window.addEventListener('focus', () => { if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) > (SET.autoRefresh >= 60 ? SET.autoRefresh : 1) * 60e3) checkGoogle(); });
 setInterval(() => { if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) >= SET.autoRefresh * 60e3) checkGoogle(); }, 30e3);
 
 /* Quit with unsynced changes: the platform offers no quit hook, so the page
