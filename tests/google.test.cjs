@@ -265,6 +265,48 @@ async function scenario(name, fn) {
       eq([F(t).due, F(t).time], [D(4), '15:00'], 'a new date keeps the time');
     });
 
+    await scenario('a date set through the MCP server can be removed', async () => {
+      await mcp('create_task', { taskListId: listToMcp(LIST), title: 'Dated elsewhere', scheduledDate: D(3), timeZone: TZ });
+      let t = await byTitle('Dated elsewhere');
+      eq(F(t).due, D(3), 'dated');
+      t = await change(t, { due: null });
+      eq(F(t).due, null, 'no date, and it stays gone');
+    });
+
+    await scenario('reopened and moved to a new date in one edit: the time stays', async () => {
+      let t = await make({ title: 'Reopen and move', due: D(1), time: '09:00' });
+      t = await change(t, { status: 'completed' });
+      t = await change(t, { status: 'needsAction', due: D(3) });
+      eq([F(t).status, F(t).due, F(t).time], ['needsAction', D(3), '09:00'], 'open, moved, with its time');
+    });
+
+    await scenario('turning sync on: a repeating task done before becomes one series, not one per occurrence', async () => {
+      const local = E.localStore({ read: async () => null, write: async () => {} });
+      const ll = await local.insertList(TEST_LIST);
+      const base = { title: 'Water plants', notes: '', time: null, deadline: null, repeat: 'FREQ=DAILY' };
+      await local.insert(ll.id, E.bodyOf({ ...base, due: D(-2), status: 'completed' }, true));
+      await local.insert(ll.id, E.bodyOf({ ...base, due: D(-1), status: 'completed' }, true));
+      await local.insert(ll.id, E.bodyOf({ ...base, due: D(0), status: 'needsAction' }, true));
+      await E.copyAll(local, G, { only: l => l.title === TEST_LIST });
+      const all = (await remote(LIST, true)).filter(x => x.title === 'Water plants').map(F).sort((a, b) => a.due.localeCompare(b.due));
+      eq(all.map(f => [f.due, f.status, f.repeat]), [[D(-2), 'completed', null], [D(-1), 'completed', null], [D(0), 'needsAction', 'FREQ=DAILY']], 'the history, and one series');
+      if (!LIVE) {
+        fake.advance(D(2));
+        eq((await remote()).filter(x => x.title === 'Water plants').length, 1, 'Google makes no extra occurrences');
+      }
+    });
+
+    await scenario('turning sync on: a finished repeating task keeps going in Google', async () => {
+      const local = E.localStore({ read: async () => null, write: async () => {} });
+      const ll = await local.insertList(TEST_LIST);
+      const base = { title: 'Stretch', notes: '', time: null, deadline: null, repeat: 'FREQ=DAILY' };
+      await local.insert(ll.id, E.bodyOf({ ...base, due: D(-2), status: 'completed' }, true));
+      await local.insert(ll.id, E.bodyOf({ ...base, due: D(-1), status: 'completed' }, true));
+      await E.copyAll(local, G, { only: l => l.title === TEST_LIST });
+      const all = (await remote(LIST, true)).filter(x => x.title === 'Stretch').map(F).sort((a, b) => a.due.localeCompare(b.due));
+      eq(all.map(f => [f.due, f.repeat]), [[D(-2), null], [D(-1), 'FREQ=DAILY']], 'only the latest carries the rule');
+    });
+
     await scenario('moved to another list: time and repeat go along', async () => {
       const a = await make({ title: 'Mover timed', due: D(1), time: '12:00' });
       const b = await make({ title: 'Mover repeating', due: D(1), repeat: 'FREQ=WEEKLY;BYDAY=TU' });

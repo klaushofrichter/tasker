@@ -188,6 +188,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check(!!T.readExport('nope').error && !!T.readExport('{"app":"other"}').error && !!T.readExport(JSON.stringify({ ...snap, format: 99 })).error, 'restore rejects non-Tasker, broken and newer files');
   const edited = JSON.parse(JSON.stringify(snap));
   edited.filters.push({ id: 'imp', name: 'Imported', lists: [], dates: 'any', group: 'days' }); edited.settings.loadDays = 21;
+  {
+    const h = T.inline('[see https://a.example](https://b.example) and https://c.example');
+    check(h === '<a href="https://b.example" target="_blank" rel="noopener">see https://a.example</a> and <a href="https://c.example" target="_blank" rel="noopener">https://c.example</a>', 'notes: a URL in a link\'s text is not a second link inside it: ' + h);
+  }
   await T.openRestore(); await T.previewRestore(JSON.stringify(edited), 'Tasker test.json');
   check($('#rsheet').classList.contains('open') && !$('#rsGo').disabled && /3 filters/.test($('#rsPrev').textContent), 'restore previews the file');
   $('#rsGo').click(); await sleep(100);

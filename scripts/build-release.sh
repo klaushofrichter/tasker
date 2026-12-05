@@ -18,6 +18,7 @@ cp app/engine.js app/google.js "$OUT/app/"
 cp README.md LICENSE "$OUT/"
 cp docs/SETUP.md "$OUT/docs/"
 cp docs/GUIDE.md "$OUT/docs/"
+cp docs/ARCHITECTURE.md docs/DEVELOPMENT.md "$OUT/docs/"
 cp -R docs/images "$OUT/docs/"
 echo "$VERSION" > "$OUT/VERSION"
 (cd dist && zip -qr "tasker-${VERSION}.zip" "tasker-${VERSION}")

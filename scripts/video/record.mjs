@@ -12,7 +12,7 @@
 //   await rec.finish()                       encodes; prints each scene's start
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
-import { readFileSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, mkdirSync, rmSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,8 @@ export async function startRecording({ name, stage, vo, count, thumbAt = 2.5 }) 
   const types = { '.html': 'text/html', '.css': 'text/css', '.flac': 'audio/flac', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
   const server = createServer((req, res) => {
     const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
-    if (!p.startsWith(root) || !existsSync(p)) { res.writeHead(404); return res.end(); }
+    /* Only files inside the repository (not a folder, not a sibling folder named like it). */
+    if (!p.startsWith(root + path.sep) || !existsSync(p) || !statSync(p).isFile()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(readFileSync(p));
   }).listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;

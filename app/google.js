@@ -191,6 +191,14 @@
       /* A full replace of the REST fields (the engine uses it to clear the due date or reopen a
          task). The MCP server's fields stay as they are; the engine changes them with patch. */
       async update(listId, id, body) { return rest.update(listId, id, strip(body)); },
+      /* Removes the date on the MCP side too: a task dated through the MCP server has no REST due,
+         so the REST update alone leaves its date. A repeating task keeps its date. */
+      async clearDate(listId, id) {
+        try {
+          const cur = await call('get_task', { taskId: toMcp(id) });
+          if (cur.scheduledDate && !cur.recurrenceRule) await call('update_task', { taskId: toMcp(id), scheduledDate: '', timeZone: tz() });
+        } catch (e) { if (!e.unavailable) throw e; }   // without the MCP server, REST did what it could
+      },
       async del(listId, id) { await gws(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]); },
       /* Moves the task itself, time and repeat included. */
       async move(listId, id, dest) { return one(await gws(['tasks', 'tasks', 'move', '--params', P({ tasklist: listId, task: id, destinationTasklist: dest })])); },

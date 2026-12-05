@@ -83,5 +83,11 @@ const up = E.upcoming([
 ]);
 eq(up.map(u => [u.title, u.due, u.time, u.of, u.virtual]), [['Water plants', '2026-12-06', '09:00', 'a1', true]], 'only a series with everything done shows its next date, after the latest occurrence');
 
+{
+  let up2, err = null;
+  try { up2 = E.upcoming([{ id: 'z1', listId: 'L', title: 'Odd', status: 'completed', due: '2026-12-01T00:00:00.000Z', extra: { repeat: 'RRULE:FREQ=WEEKLY' } }]); } catch (e) { err = e.message; }
+  eq([err, up2], [null, []], 'a repeat rule Tasker cannot read shows no next occurrence, and no error');
+}
+
 console.log(failed ? `\n${failed} failed` : '\nall repeat checks passed');
 process.exit(failed ? 1 : 0);

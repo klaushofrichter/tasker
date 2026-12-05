@@ -139,7 +139,9 @@ All of it was probed against the real service, and the live tests check it (see 
 | Add a repeat to a one-off task | Google refuses this, so the engine **replaces** the task: a new repeating task (MCP `create_task`), then REST `delete` of the old one. The new task has a new id and loses any Gmail link, and the editor says so. The backend declares this with `canAddRepeat: false`, and `push` in the engine does the replacement |
 | Move to another list | REST `move`. Time and rule go along |
 | Delete | REST `delete`. For a repeating task, this **skips** the occurrence: Google makes the next one at once |
-| Clear the due date | REST full update (as before). The engine sends the extras first (time cleared) |
+| Clear the due date | REST full update. The engine sends the extras first (time cleared), then `clearDate`: MCP `update_task` with `scheduledDate: ''`, for a one-off task dated through the MCP server, which has no REST `due` to clear |
+| Reopen (and maybe a new date) | The new date goes through `patch` (MCP) first, so it keeps the time; then a REST full update for the status |
+| Turning Google sync on (`copyAll`) | Every task is inserted. Of a repeating task's occurrences, only one carries the rule: the open one, or else the latest. The others are copied as one-off history; with the rule, each would start a series of its own in Google |
 
 ### Google's quirks
 

@@ -8,6 +8,7 @@
    api.get(listId, id) -> task | null (null when deleted / not found)
    api.insert(listId, body) -> task
    api.patch(listId, id, body) -> task      (no nulls in the REST fields: gws rejects them)
+   api.clearDate(listId, id)                optional: removes a date another API may hold (MCP)
    api.update(listId, id, body) -> task     (full replace of the REST fields; used to clear them)
    api.del(listId, id) -> void
    api.move(listId, id, toListId) -> task   (optional: the task itself moves; without it, insert + del)
@@ -187,7 +188,7 @@
       if (g.some(x => x.f.status !== 'completed')) continue;
       const last = g.reduce((a, b) => (b.f.due > a.f.due ? b : a));
       const r = R.parse(last.f.repeat);
-      if (r.count && g.length >= r.count) continue;
+      if (!r || (r.count && g.length >= r.count)) continue;   // not a rule Tasker can read
       const due = R.next(last.f.repeat, last.f.due);
       if (!due) continue;
       out.push({ virtual: true, key: 'next:' + last.t.listId + '|' + last.t.id, id: null, listId: last.t.listId, title: last.f.title, notes: last.f.notes, due, time: last.f.time, repeat: last.f.repeat, deadline: null, status: 'needsAction', of: last.t.id, pending: false, isNew: false });
@@ -305,9 +306,13 @@
   async function writeUpdate(api, rec) {
     const ch = pickF(rec.changes);
     if (!clears(ch)) return api.patch(rec.listId, rec.id, bodyOf(ch, false));
-    /* The extra fields first, while the task still has its date (a time needs one). */
-    const { extra, ...plain } = bodyOf(ch, false);
-    if (extra) await api.patch(rec.listId, rec.id, { extra });
+    /* The extra fields and the date first, through patch: a date set or removed there goes to
+       the MCP server too (a date only the MCP server has would otherwise stay, and a new date
+       through REST would lose the time). The rest is then a full update of the REST fields. */
+    const { extra, due, ...plain } = bodyOf(ch, false);
+    const first = { ...(extra && { extra }), ...(due && { due }) };
+    if (Object.keys(first).length) await api.patch(rec.listId, rec.id, first);
+    if ('due' in ch && !ch.due && api.clearDate) await api.clearDate(rec.listId, rec.id);
     const cur = await api.get(rec.listId, rec.id);
     if (!cur || cur.deleted) throw new Error('The task no longer exists in Google');
     const full = { ...cur, ...plain };
@@ -472,10 +477,23 @@
       const have = new Map();
       for (const t of await to.list(id, true)) have.set(sig(t), (have.get(sig(t)) || 0) + 1);
       for (const l of sources) {
-        for (const t of (await from.list(l.id, true)).sort(byPosition).reverse()) {
+        const tasks = await from.list(l.id, true);
+        /* A repeating task's done occurrences each keep its rule. Copied with it, each would start
+           a series of its own in Google, which goes on making occurrences. So one occurrence
+           carries the rule: the open one, or else the latest; the others are copied as history. */
+        const carrier = new Map();
+        for (const t of tasks) {
+          const f = fieldsOf(t); if (!f.repeat) continue;
+          const k = f.title + '\u0000' + R.base(f.repeat), c = carrier.get(k), cf = c && fieldsOf(c);
+          const better = !c || (cf.status === 'completed' && (f.status !== 'completed' || (f.due || '') > (cf.due || '')));
+          if (better) carrier.set(k, t);
+        }
+        const keeps = new Set(carrier.values());
+        for (const t of tasks.sort(byPosition).reverse()) {
           const k = sig(t);
           if (have.get(k) > 0) { have.set(k, have.get(k) - 1); res.skipped++; continue; }
-          await to.insert(id, bodyOf(fieldsOf(t), true));
+          const f = fieldsOf(t);
+          await to.insert(id, bodyOf(f.repeat && !keeps.has(t) ? { ...f, repeat: null } : f, true));
           res.tasks++;
         }
       }

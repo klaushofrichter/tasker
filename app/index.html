@@ -833,9 +833,10 @@ function toMd(node) {
 const cleanMd = s => s.replace(/[ \t]+\n/g, '\n').replace(/^\n+|\s+$/g, '');
 
 function inline(s) {
+  /* [text](url) and bare URLs in one pass, so a URL in a link's text is not linked again inside it. */
   return esc(s)
-    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, text, href, pre, url) =>
+      text ? `<a href="${href}" target="_blank" rel="noopener">${text}</a>` : `${pre}<a href="${url}" target="_blank" rel="noopener">${url}</a>`)
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
     .replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/g, '<u>$1</u>');
@@ -1799,7 +1800,8 @@ async function uniquePath(dir, base) {
   for (let i = 1; i < 100; i++) { const p = `${dir}/${base}${i > 1 ? ` (${i})` : ''}.json`; if (!(await desktop.fs.exists(p))) return p; }
   throw new Error('Too many exports with the same name.');
 }
-async function exportToFile(dir) {
+/* strict: a failure is thrown, not only shown (Restore stops when its backup fails). */
+async function exportToFile(dir, strict = false) {
   if (!desktop?.fs) { S.info = 'Export works in the installed app.'; return render(); }
   try {
     dir ||= (await desktop.os.homedir()) + '/Downloads';
@@ -1812,7 +1814,7 @@ async function exportToFile(dir) {
       render(); desktop.shell.showItemInFolder(path).catch(() => {});
     }
     return path;
-  } catch (e) { S.error = 'Export failed: ' + e.message; render(); }
+  } catch (e) { if (strict) throw e; S.error = 'Export failed: ' + e.message; render(); }
 }
 let RS = null;
 const backupsShown = () => '~/.config/tasker' + (S.trying ? '/sample' : '') + '/backups';   // where restore backs up (DIR/backups)
@@ -1904,7 +1906,10 @@ $('#rsGo').onclick = async () => {
   const doLocal = $('#rsLocal').checked, doTasks = !!$('#rsTasks')?.checked && RS.plan;
   $('#rsGo').disabled = true;
   try {
-    if (DIR) { await desktop.fs.mkdir(DIR + '/backups', { recursive: true }); await exportToFile(DIR + '/backups'); }
+    if (DIR) {   // the backup comes first; if it fails, nothing is restored
+      try { await desktop.fs.mkdir(DIR + '/backups', { recursive: true }); await exportToFile(DIR + '/backups', true); }
+      catch (e) { throw new Error('the backup of your current data failed, so nothing was changed. ' + e.message); }
+    }
     if (doLocal) await applyImport(RS);
     const added = doTasks ? await restoreTasks(RS.plan) : 0;
     $('#rsheet').classList.remove('open');
@@ -2202,7 +2207,7 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, openBrief, fmtShort, todayKey, addDays, openSheet, openDue, select, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, gwsSpawn, parseSet, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, openBrief, fmtShort, todayKey, addDays, openSheet, openDue, select, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, gwsSpawn, parseSet, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, startWith, signIn, hasRealData, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();
