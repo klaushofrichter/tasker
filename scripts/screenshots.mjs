@@ -66,40 +66,40 @@ try {
     await row(page, 'Call Dr. Patel').locator('.ck').click();
     await row(page, 'Send quarterly invoice').click();
     await shot(page, `main${sfx}.png`);
-    if (scheme === 'dark') continue;
-
-    // Menu-bar menu. macOS draws the real one, so this is a picture of it, made from the same items,
+    // Menu-bar menu (light only). macOS draws the real one, so this is a picture of it, made from the same items,
     // icon and count that Tasker hands to macOS (trayModel in app/index.html).
+    if (scheme === 'light') {
     const tray = await page.evaluate(() => { const m = window.__taskerSample.trayModel(); return { icon: m.icon, title: m.title, menu: m.menu.map(({ label, type, enabled }) => ({ label, type, enabled })) }; });
     const bar = await browser.newPage({ viewport: { width: 760, height: 400 }, deviceScaleFactor: 2, colorScheme: 'light' });
     await bar.setContent(menuBarHtml(tray));
     await shot(bar, 'menu-bar.png');
     await bar.close();
+    }
 
     // Due-date window, opened from the date in the detail pane.
     await page.click('#dDue');
     await page.waitForSelector('#dsheet.open');
-    await shot(page, 'due-date.png');
+    await shot(page, `due-date${sfx}.png`);
     await page.click('#dsCancel');
 
     // New task with formatted description.
     await page.click('#addBtn');
     await page.fill('#fTitle', 'Plan the summer trip');
     await page.evaluate(() => { document.querySelector('#fNotes').innerHTML = 'Ask <b>Jordan</b> about dates. Ideas: <i>coast</i> or <u>mountains</u>, see <a href="https://example.com">the cabin list</a>.'; });
-    await shot(page, 'new-task.png');
+    await shot(page, `new-task${sfx}.png`);
     await page.click('#cancel');
 
     // Filter editor.
     await page.click('#editF');
     await page.click('#feList [data-fid="home"]');
-    await shot(page, 'filters.png');
+    await shot(page, `filters${sfx}.png`);
     await page.click('#feCancel');
 
     // Load view, hovering a busy day.
     await page.click('#loadBtn');
     const busiest = await page.evaluate(() => [...document.querySelectorAll('#ldChart .lcol')].filter(c => c.dataset.k !== 'late').sort((a, b) => (+b.textContent || 0) - (+a.textContent || 0))[0].dataset.k);
     await page.hover(`#ldChart .lcol[data-k="${busiest}"]`);
-    await shot(page, 'load.png');
+    await shot(page, `load${sfx}.png`);
     await page.click('#ldClose');
 
     // Conflict: a task changed here and in Google, then Sync.
@@ -111,13 +111,13 @@ try {
     });
     await page.click('#syncBtn');
     await page.waitForSelector('#csheet.open');
-    await shot(page, 'conflict.png');
+    await shot(page, `conflict${sfx}.png`);
     await page.click('#cfLater');
 
     // Settings.
     await page.evaluate(() => window.__taskerSample.openSettings());
     await page.waitForSelector('#ssheet.open');
-    await shot(page, 'settings.png');
+    await shot(page, `settings${sfx}.png`);
   }
 
   // First start: where should tasks live?

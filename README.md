@@ -1,14 +1,37 @@
 # Tasker
 
-[![Release](https://img.shields.io/github/v/release/klaushofrichter/tasker?label=release&color=blue)](https://github.com/klaushofrichter/tasker/releases)
-[![Tests](https://github.com/klaushofrichter/tasker/actions/workflows/test.yml/badge.svg)](https://github.com/klaushofrichter/tasker/actions/workflows/test.yml)
-<!-- Static assertion: GitHub publishes no endpoint for alert status. -->
-[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](https://github.com/klaushofrichter/tasker/blob/main/.github/dependabot.yml)
-<!-- No version numbers in this README: the release badge and the releases page carry them. -->
+[![Release](https://img.shields.io/github/v/release/klaushofrichter/tasker?label=release&color=blue)](https://github.com/klaushofrichter/tasker/releases) [![Tests](https://github.com/klaushofrichter/tasker/actions/workflows/test.yml/badge.svg)](https://github.com/klaushofrichter/tasker/actions/workflows/test.yml) [![Dependabot](https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white)](https://github.com/klaushofrichter/tasker/blob/main/.github/dependabot.yml)
+
+<!-- The badges stay on one line: a comment between them would start a new paragraph. Dependabot is a
+static badge (GitHub publishes no endpoint for alert status). No version numbers in this README: the
+release badge and the releases page carry them. -->
 
 A Mac app for your tasks, with its own window and a menu-bar list of what is due; it also runs on
 Windows and Linux (new, see [Windows and Linux](#windows-and-linux)). Tasker is a
 [Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app.
+
+## Why Tasker
+
+I use Google Tasks because it is simple, and because Gmail can turn an email into a task with one
+click. But Google Tasks itself, and the Tasks sidebar in Gmail, have not had meaningful feature
+updates in a long time, and I kept missing things:
+
+- **A place in the Mac menu bar**, showing what is due without opening a browser tab.
+- **Simpler task management**, above all moving due dates: today, tomorrow, in a few days, in a
+  week, in a month.
+- **An overview** of how many tasks are open and overdue, and how they spread over the coming days.
+- **Views across lists**, instead of one list at a time, and room for longer, formatted notes.
+
+A Claude artifact looked like an easy way to build such an app and keep extending it without
+breaking compatibility with Google Tasks. In fact, the first working version took less than an
+hour.
+
+Besides the extra features, Tasker can be used in two ways:
+
+- **On its own**, without Google Tasks: your tasks are stored locally on your computer.
+- **Synced with Google Tasks**: Tasker keeps your changes locally and sends them to Google in one
+  batch when you sync, as faithfully as possible, so Gmail, Calendar and the Google Tasks apps
+  stay in step. Tasks you made from an email keep their link back to Gmail.
 
 ## Try it first
 
@@ -91,7 +114,7 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/load.png" alt="Load: open tasks per day for the next two weeks"><br><b>Load:</b> open tasks per day, weekends shaded, hover for the day's tasks.</td>
+    <td width="50%"><img src="docs/images/load-dark.png" alt="Load: open tasks per day for the next two weeks, dark mode"><br><b>Load:</b> open tasks per day, weekends shaded, hover for the day's tasks.</td>
     <td width="50%"><img src="docs/images/conflict.png" alt="Resolve changes dialog"><br><b>Conflicts:</b> a task changed in Google and in Tasker, side by side.</td>
   </tr>
   <tr>
@@ -99,12 +122,12 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
     <td width="50%"><img src="docs/images/main-dark.png" alt="Main window in dark mode"><br><b>Dark mode</b>, following the system or set in Settings.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/filters.png" alt="Filter editor"><br><b>Filters:</b> pick lists, due-date rule and layout.</td>
+    <td width="50%"><img src="docs/images/filters-dark.png" alt="Filter editor, dark mode"><br><b>Filters:</b> pick lists, due-date rule and layout.</td>
     <td width="50%"><img src="docs/images/settings.png" alt="Tasker Settings"><br><b>Settings</b>, in the File menu.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/menu-bar.png" alt="Tasker's menu in the macOS menu bar"><br><b>Menu bar:</b> the nearest due tasks and quick actions (an illustration drawn from the same items Tasker gives macOS).</td>
-    <td width="50%"><img src="docs/images/due-date.png" alt="Due date window"><br><b>Due date:</b> quick choices and a two-month calendar.</td>
+    <td width="50%"><img src="docs/images/due-date-dark.png" alt="Due date window, dark mode"><br><b>Due date:</b> quick choices and a two-month calendar.</td>
   </tr>
 </table>
 

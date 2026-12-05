@@ -83,7 +83,7 @@ npm run screenshots               # writes docs/images/*.png
 
 `scripts/screenshots.mjs` opens the page in headless Chromium at 1100×720 (2× for Retina),
 with `?look=app` (the preview without its banner and Settings button, with the app's footer
-wording), applies a typical filter set, draws macOS window controls, then steps through the views: main window (light and dark), new task, filter editor,
+wording), applies a typical filter set, draws macOS window controls, then steps through the views in light and dark (`*-dark.png`): main window, new task, filter editor,
 Load, a sync conflict, Settings and the due-date window, plus a drawing of the menu-bar menu made from `trayModel()` (the items, icon and count the app gives macOS, which a browser can't show); `?look=app&welcome` gives the first-start welcome screen. Rerun it after UI changes and commit the images. Never take
 README screenshots from a real account.
 
