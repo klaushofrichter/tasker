@@ -1,0 +1,26 @@
+/* The video stage (stage.html, tech.html): 1920×1080, a caption, the app in a Mac-style window, title cards, a pointer. */
+  html,body{margin:0;width:1920px;height:1080px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif;color:#1d1d1f}
+  body{background:radial-gradient(120% 90% at 15% 0%,#fbd9c4 0,transparent 55%),radial-gradient(90% 90% at 95% 100%,#cfd9f3 0,transparent 60%),#efe9f2}
+  #cap{position:absolute;left:0;right:0;top:38px;text-align:center;transition:opacity .45s ease,transform .45s ease}
+  #cap.out{opacity:0;transform:translateY(-10px)}
+  #cap h1{margin:0;font-size:54px;font-weight:750;letter-spacing:-.02em}
+  #cap p{margin:8px 0 0;font-size:26px;color:#5b5560}
+  #win{position:absolute;left:210px;top:190px;width:1500px;height:862px;border-radius:14px;overflow:hidden;background:#fff;
+    box-shadow:0 0 0 1px rgba(0,0,0,.12),0 30px 80px rgba(60,30,60,.28);transition:filter .8s ease,transform .8s ease,opacity .8s ease}
+  #win.blur{filter:blur(14px) saturate(.8);transform:scale(.97);opacity:.7}
+  #win .dots{position:absolute;left:16px;top:13px;z-index:2;width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:20px 0 0 #febc2e,40px 0 0 #28c840}
+  #app{border:0;width:1250px;height:718px;transform:scale(1.2);transform-origin:0 0;display:block}
+  #card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;transition:opacity .6s ease;pointer-events:none}
+  #card.on{opacity:1}
+  #card h1{margin:0;font-size:132px;font-weight:800;letter-spacing:-.04em}
+  #card h1 .acc{color:#e8590c}
+  #card h2{margin:10px 0 0;font-size:44px;font-weight:600;letter-spacing:-.01em}
+  #card p{margin:22px 0 0;font-size:30px;color:#5b5560}
+  #card .url{margin-top:30px;font-size:32px;font-weight:600;color:#1d1d1f;background:rgba(255,255,255,.7);padding:12px 26px;border-radius:14px}
+  #pic{position:absolute;left:50%;top:600px;transform:translate(-50%,-50%) scale(.96);opacity:0;transition:opacity .6s ease,transform .6s ease;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(60,30,60,.3)}
+  #pic.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #pic img{display:block;width:1140px}
+  #ptr{position:absolute;left:0;top:0;width:34px;height:34px;z-index:9;opacity:0;transition:transform .7s cubic-bezier(.4,.1,.2,1),opacity .3s;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+  #ptr.on{opacity:1}
+  .ring{position:absolute;z-index:8;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #e8590c;animation:ring .55s ease-out forwards;pointer-events:none}
+  @keyframes ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}

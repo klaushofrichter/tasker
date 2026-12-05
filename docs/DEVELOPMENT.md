@@ -16,7 +16,7 @@
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
 | `scripts/release-notes.sh` | The release notes, from the commit messages since the previous release |
 | `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user, and renders the overview picture |
-| `scripts/video/` | The 60-second tour video: `make.mjs` records the sample tasks on `stage.html` and adds the narration in `vo/` (`npm run video` → `dist/video/tasker-tour.mp4`); `script.md` has the script and the YouTube text |
+| `scripts/video/` | Two videos, recorded in a browser and narrated (`record.mjs` does the recording and the encode). The 60-second tour: `make.mjs` on `stage.html` with the sample tasks, narration in `vo/` (`npm run video` → `dist/video/tasker-tour.mp4`). How it works: `tech.mjs` on `tech.html`, mostly diagrams, narration in `vo-tech/` (`npm run video:tech` → `dist/video/tasker-how-it-works.mp4`). `script.md` and `script-tech.md` have the scripts and the YouTube text |
 | `scripts/overview.html` | The README's overview picture (real screenshots, cropped) |
 | `docs/GUIDE.md` | The illustrated user guide |
 | `docs/SETUP.md` | User setup for `gws` and the Cloud project |

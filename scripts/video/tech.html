@@ -1,0 +1,151 @@
+<!doctype html>
+<!-- The stage for the technical video (scripts/video/tech.mjs): the shared stage (stage.css,
+     stage.js) plus diagram slides. stage.slide(id, step) shows a slide; parts with data-s="n"
+     appear once the step reaches n. Ids in the slides are made up. -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="stage.css"><style>
+  .slide{position:absolute;left:0;right:0;top:180px;bottom:40px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .5s ease;pointer-events:none}
+  .slide.on{opacity:1}
+
+  [data-s]{opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
+  [data-s].in{opacity:1;transform:none}
+  .box{background:rgba(255,255,255,.86);border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 18px 50px rgba(60,30,60,.16);padding:28px 34px}
+  .box h3{margin:0 0 6px;font-size:36px;letter-spacing:-.01em}.box .sub{font-size:24px;color:#5b5560}
+  .row{display:flex;align-items:center;gap:40px}.col{display:flex;flex-direction:column;gap:28px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .chip{font-size:22px;padding:7px 15px;border-radius:999px;background:#f3eef5;color:#3b3540;white-space:nowrap}
+  .chip.ok{background:#e3f4e8;color:#1e6b39}.chip.no{background:#fde8e3;color:#a1361b;text-decoration:line-through}
+  .chip.acc{background:#fde7d9;color:#b4440a}.chip.blue{background:#e2ebfb;color:#2357b8}
+  .arrow{position:relative;width:170px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,#e8590c 0 18px,transparent 18px 30px);background-size:30px 6px;animation:flow 1s linear infinite}
+  .arrow::after{content:'';position:absolute;right:-6px;top:-9px;border:12px solid transparent;border-left:16px solid #e8590c;border-right:0}
+  .arrow.blue{background:repeating-linear-gradient(90deg,#3b78e7 0 18px,transparent 18px 30px);background-size:30px 6px}.arrow.blue::after{border-left-color:#3b78e7}
+  .arrow.back{transform:scaleX(-1)}
+  .arrow .lab{position:absolute;left:50%;top:-44px;transform:translateX(-50%);font-size:20px;color:#5b5560;white-space:nowrap}
+  .arrow.back .lab{transform:translateX(-50%) scaleX(-1)}
+  @keyframes flow{to{background-position:30px 0}}
+  .mono{font-family:"SF Mono",Menlo,monospace}
+  .big{font-size:40px;font-weight:600}
+  .tag{font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8190;margin-bottom:8px}
+  .code{font-family:"SF Mono",Menlo,monospace;font-size:26px;line-height:1.55;white-space:pre;background:#1f1d22;color:#ece6f0;border-radius:18px;padding:26px 34px;box-shadow:0 18px 50px rgba(30,20,40,.3)}
+  .code .k{color:#9cc3ff}.code .s{color:#ffc79a}.code .c{color:#8f8896}.code .m{color:#ff9a6b}
+  .check{display:flex;gap:22px;align-items:flex-start;font-size:30px;line-height:1.35}
+  .check .n{flex:none;width:52px;height:52px;border-radius:50%;background:#e8590c;color:#fff;display:grid;place-items:center;font-weight:800;font-size:26px}
+  .check small{display:block;font-size:22px;color:#5b5560;margin-top:4px}
+  .check code{font-family:"SF Mono",Menlo,monospace;font-size:22px;background:#f3eef5;padding:2px 10px;border-radius:8px}
+  .quirk{width:520px}.quirk .q{font-size:28px;font-weight:650;margin-bottom:14px}.quirk .a{font-size:24px;color:#1e6b39}
+  .x{position:relative;opacity:.55}.x::after{content:'';position:absolute;left:-8px;right:-8px;top:50%;height:5px;background:#a1361b;transform:rotate(-8deg);border-radius:3px}
+  .appicon{width:96px;height:96px;border-radius:24px;background:linear-gradient(140deg,#ff8a3d,#e8590c);display:grid;place-items:center;color:#fff;font-size:56px;font-weight:800;box-shadow:0 10px 24px rgba(232,89,12,.35)}
+  .gbox{border:3px dashed #c9bfd0;border-radius:28px;padding:30px}
+</style></head><body>
+  <div id="cap" class="out"><h1></h1><p></p></div>
+  <div id="win" class="blur" style="opacity:0"><span class="dots"></span><iframe id="app"></iframe></div>
+
+  <!-- 2: everything on your computer -->
+  <div class="slide" id="s-local"><div class="row" style="gap:70px">
+    <div class="box gbox" data-s="1" style="width:640px">
+      <div class="tag">Your computer</div>
+      <div class="row" style="gap:26px"><div class="appicon">T</div><div><h3>Tasker</h3><div class="sub">A Claude artifact, installed as a desktop app</div></div></div>
+      <div class="chips"><span class="chip">~/.config/tasker</span><span class="chip">your changes</span><span class="chip">a copy of Google's data</span></div>
+    </div>
+    <div class="arrow" data-s="2"><span class="lab">HTTPS, your sign-in</span></div>
+    <div class="box" data-s="2" style="width:440px"><div class="tag">Google</div><h3>Google Tasks</h3><div class="sub">the same tasks as Gmail, Calendar and the Tasks app</div></div>
+  </div>
+  <div style="position:absolute;bottom:40px;left:0;right:0;display:flex;justify-content:center"><div class="chip big x" data-s="3" style="font-size:30px;padding:12px 28px">a Tasker server</div></div></div>
+
+  <!-- 3, 4: two APIs -->
+  <div class="slide" id="s-apis"><div class="row" style="gap:46px">
+    <div class="box" style="width:300px;text-align:center"><div class="appicon" style="margin:0 auto 14px">T</div><h3>Tasker</h3></div>
+    <div class="col" style="gap:70px">
+      <div class="row" style="gap:30px" data-s="1"><div class="arrow"><span class="lab">gws (command line)</span></div>
+        <div class="box" style="width:820px"><div class="tag">Google Tasks REST API</div><h3>Lists and tasks</h3>
+          <div class="chips"><span class="chip ok">title · notes · done</span><span class="chip ok">due date</span><span class="chip ok">move between lists</span><span class="chip ok">sync bookkeeping</span></div>
+          <div class="chips" data-s="3"><span class="chip no">time of day</span><span class="chip no">repeat</span><span class="chip no">deadline</span></div></div></div>
+      <div class="row" style="gap:30px" data-s="4"><div class="arrow blue"><span class="lab">curl (HTTPS)</span></div>
+        <div class="box" style="width:820px"><div class="tag">Google Tasks MCP server</div><h3>The rest of the task</h3>
+          <div class="chips"><span class="chip blue">time of day</span><span class="chip blue">repeat rule</span><span class="chip blue">deadline</span><span class="chip blue">date of MCP-made tasks</span></div></div></div>
+    </div></div>
+    <div style="position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:center"><div class="chip acc" data-s="5" style="font-size:26px;padding:10px 24px">🔑 one sign-in for both: OAuth, scope tasks</div></div></div>
+
+  <!-- 5: ids -->
+  <div class="slide" id="s-ids"><div class="col" style="align-items:center;gap:44px">
+    <div class="row" style="gap:34px" data-s="1">
+      <div class="box" style="text-align:center"><div class="tag">REST id</div><div class="mono big">S3E3dldtMnhUbjRiUjllUA</div></div>
+      <div class="chip acc" style="font-size:26px">⇄ base64 ⇄</div>
+      <div class="box" style="text-align:center"><div class="tag">MCP id</div><div class="mono big">Kq7vWm2xTn4bR9eP</div></div>
+    </div>
+    <div class="code" data-s="2"><span class="c">// one task, joined</span>
+{ <span class="k">title</span>: <span class="s">"Take out the trash"</span>, <span class="k">due</span>: <span class="s">"2026-12-10"</span>, <span class="k">status</span>: <span class="s">"needsAction"</span>,   <span class="c">← REST</span>
+  <span class="k">extra</span>: { <span class="k">time</span>: <span class="s">"07:00"</span>, <span class="k">repeat</span>: <span class="s">"FREQ=WEEKLY;INTERVAL=2;BYDAY=TH"</span> } }  <span class="c">← MCP</span></div>
+    <div class="row" style="gap:24px" data-s="3"><span class="tag" style="margin:0">Except the default list:</span><span class="chip mono" style="font-size:22px">MTIzNDU2Nzg5MDEyMzQ1Njc4OTA6MDow</span><span class="chip acc">→</span><span class="chip blue mono" style="font-size:22px">~default</span></div>
+  </div></div>
+
+  <!-- 6: refresh -->
+  <div class="slide" id="s-refresh"><div class="row" style="gap:26px">
+    <div class="col">
+      <div class="box" data-s="1" style="width:270px"><div class="tag">REST</div><h3>tasks, lists</h3></div>
+      <div class="box" data-s="1" style="width:270px"><div class="tag">MCP</div><h3>times, repeats</h3></div>
+    </div>
+    <div class="arrow blue" data-s="1"><span class="lab">read</span></div>
+    <div class="box" data-s="2" style="width:330px"><div class="tag">Tasker</div><h3>Google's tasks, joined</h3><div class="sub">a fresh copy</div></div>
+    <div class="arrow" data-s="3"><span class="lab">compare</span></div>
+    <div class="box" data-s="3" style="width:340px"><div class="tag">on your computer</div><h3>Your changes</h3><div class="sub">changed in both? a conflict to decide</div></div>
+  </div>
+  <div style="position:absolute;bottom:20px;left:0;right:0;display:flex;justify-content:center"><div class="chip ok" data-s="4" style="font-size:28px;padding:10px 26px">Refresh never writes to Google</div></div></div>
+
+  <!-- 7: sync routing -->
+  <div class="slide" id="s-sync"><div class="row" style="gap:50px">
+    <div class="box" data-s="1" style="width:470px"><div class="tag">Your changes</div><h3>Kept until you Sync</h3>
+      <div class="chips"><span class="chip">🟠 title</span><span class="chip">🟠 notes</span><span class="chip">🟠 done</span><span class="chip">🟠 moved</span><span class="chip">🟠 date</span><span class="chip">🟠 time</span><span class="chip">🟠 repeat</span><span class="chip">🟠 deadline</span></div></div>
+    <div class="col" style="gap:60px">
+      <div class="row" style="gap:30px" data-s="2"><div class="arrow"><span class="lab">title, notes, done, moves</span></div><div class="box" style="width:440px"><div class="tag">REST</div><h3>through gws</h3></div></div>
+      <div class="row" style="gap:30px" data-s="3"><div class="arrow blue"><span class="lab">date, time, repeat, deadline</span></div><div class="box" style="width:440px"><div class="tag">MCP server</div><h3>through curl</h3></div></div>
+    </div></div></div>
+
+  <!-- 9: quirks -->
+  <div class="slide" id="s-quirks"><div class="row" style="gap:34px;align-items:stretch">
+    <div class="box quirk" data-s="1"><div class="tag">Google</div><div class="q">A date changed through REST drops the time.</div><div class="tag">Tasker</div><div class="a">Dates go through the MCP server.</div></div>
+    <div class="box quirk" data-s="2"><div class="tag">Google</div><div class="q">An existing task can't be made to repeat.</div><div class="tag">Tasker</div><div class="a">Replaces it with a new repeating task, and says so first.</div></div>
+    <div class="box quirk" data-s="3"><div class="tag">Google</div><div class="q">A finished repeat's next one isn't listed yet.</div><div class="tag">Tasker</div><div class="a">Shows it, as Google's own app does.</div></div>
+  </div></div>
+
+  <!-- 10: Google Cloud -->
+  <div class="slide" id="s-setup"><div class="box" style="width:1300px;padding:40px 50px"><div class="col" style="gap:30px">
+    <div class="check" data-s="1"><span class="n">1</span><div>Install gws, Google's Workspace command-line tool<small><code>brew install googleworkspace-cli</code></small></div></div>
+    <div class="check" data-s="2"><span class="n">2</span><div>Create a Google Cloud project, and enable two APIs<small><code>Google Tasks API</code> &nbsp; <code>Tasks MCP API</code></small></div></div>
+    <div class="check" data-s="3"><span class="n">3</span><div>OAuth consent screen: External, scope tasks, published<small>published, so the sign-in doesn't expire after 7 days</small></div></div>
+    <div class="check" data-s="4"><span class="n">4</span><div>Create an OAuth client: Desktop app<small>download its JSON file</small></div></div>
+  </div></div></div>
+
+  <!-- 11: profile and sign-in -->
+  <div class="slide" id="s-signin"><div class="col" style="align-items:center;gap:36px">
+    <div class="code" data-s="1"><span class="c"># Tasker's own gws profile, apart from your everyday gws login</span>
+mkdir -p ~/.config/gws-tasker
+mv ~/Downloads/client_secret_*.json <span class="s">~/.config/gws-tasker/client_secret.json</span></div>
+    <div class="row" style="gap:24px" data-s="2"><span class="chip acc" style="font-size:28px;padding:12px 26px">Tasker → File → Sign in to Google…</span></div>
+    <div class="row" style="gap:18px" data-s="3"><span class="chip ok" style="font-size:24px">tokens stay on your computer</span><span class="chip ok" style="font-size:24px">secrets passed on stdin, never on a command line</span><span class="chip ok" style="font-size:24px">no Tasker server</span></div>
+  </div></div>
+
+  <!-- 12: tests and docs -->
+  <div class="slide" id="s-tests"><div class="col" style="align-items:center;gap:40px">
+    <div class="row" style="gap:34px;align-items:stretch">
+      <div class="box" data-s="1" style="width:600px"><div class="tag">Every push, in CI</div><h3>A fake Google</h3><div class="sub">one store behind both APIs, with Google's quirks</div></div>
+      <div class="box" data-s="2" style="width:600px"><div class="tag">Before a release</div><h3>Real Google Tasks</h3><div class="sub">on the "Tasker Testing" list only, guarded</div></div>
+    </div>
+    <div class="row" style="gap:18px" data-s="3"><span class="chip mono" style="font-size:24px">docs/SETUP.md</span><span class="chip mono" style="font-size:24px">docs/ARCHITECTURE.md</span><span class="chip acc" style="font-size:26px;font-weight:650">github.com/klaushofrichter/tasker</span></div>
+  </div></div>
+
+  <div id="card"></div>
+  <svg id="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<script src="stage.js"></script>
+<script>
+  /* A diagram slide, built up step by step; slide(null) hides them all. */
+  /* Each slide's diagram is scaled to fill the frame (at most 1.6×), measured at its natural size. */
+  for (const s of document.querySelectorAll('.slide')) for (const c of s.children) if (!c.style.position) {
+    c.style.zoom = 1; const w = c.offsetWidth, h = c.offsetHeight;
+    c.style.zoom = Math.min(1.6, 1760 / w, 760 / h).toFixed(3);
+  }
+  stage.slide = (id, step = 1) => {
+    for (const s of document.querySelectorAll('.slide')) s.classList.toggle('on', s.id === id);
+    if (id) for (const e of document.getElementById(id).querySelectorAll('[data-s]')) e.classList.toggle('in', +e.dataset.s <= step);
+  };
+  stage.window = on => { const w = document.querySelector('#win'); w.style.opacity = on ? 1 : 0; w.classList.toggle('blur', !on); };
+</script></body></html>
