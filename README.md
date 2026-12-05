@@ -140,12 +140,22 @@ The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots s
 
 ## How syncing with Google works
 
+With Google sync on, Tasker has two buttons that talk to Google:
+
+- **Refresh** (⌘R) **only reads.** It gets the latest tasks from Google Tasks, so you see what
+  changed in Gmail, Calendar or on your phone. Your changes in Tasker stay on your Mac, unsent.
+- **Sync** (⌘S) **reads, then writes.** It does the same as Refresh first, then sends your changes
+  to Google in one batch. Its label counts them: **Sync 2 changes**.
+
+Use Refresh to look without publishing anything; use Sync when Google should have your changes.
+Both stop to ask if a task changed in Google and in Tasker (see the conflict dialog below).
+
 | Action | What it does |
 | --- | --- |
 | Save, tick done, + New task | Stored on your Mac in `~/.config/tasker/state.json`. Google is not touched. |
 | Background check | At launch (when Tasker has a copy from before), Tasker reads Google Tasks and compares it with its copy. Unless **Settings → Check Google Tasks for changes** is Never, it checks again as often as set there, and when the window comes back more than a minute after the last check. It only marks the **Sync** button; it changes nothing. |
-| **Refresh** (⌘R) | Imports Google's data. New tasks appear. If a task you changed locally also changed in Google, the conflict dialog opens. Never writes to Google. |
-| **Sync** (⌘S) | Refreshes first. If there are conflicts, you resolve them; then your changes are written to Google. |
+| **Refresh** (⌘R) | Reads Google's tasks and lists; new and changed tasks appear. Your unsynced changes are kept, on top. If a task you changed locally also changed in Google, the conflict dialog opens (its button is **Apply**). Never writes to Google. |
+| **Sync** (⌘S) | Refreshes first. If there are conflicts, you resolve them (the button is **Apply and sync**); then all your unsynced changes are written to Google. With no changes of your own, Sync is the same as Refresh. |
 
 A change that fails to sync stays queued for the next sync. A task deleted in Google while you
 edited it can be re-created by keeping your version. At the very first start, before Tasker has a

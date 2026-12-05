@@ -98,7 +98,18 @@ day or have no date. Hover over the count to see which.
 
 ## Syncing and conflicts
 
-Nothing goes to Google until you press **Sync** (⌘S). **Refresh** (⌘R) only reads from Google.
+Tasker has two buttons for Google, and the difference matters:
+
+| | Reads from Google | Writes to Google |
+| --- | --- | --- |
+| **Refresh** (⌘R, the circular arrow) | Yes: new and changed tasks from Gmail, Calendar or your phone appear | Never. Your changes (orange dots) stay on your Mac. |
+| **Sync** (⌘S, the orange button) | Yes, first | Then sends all your changes in one batch |
+
+Nothing goes to Google until you press **Sync**. The Sync button counts your changes
+(**Sync 2 changes**); a dot on it means a sync is needed, because of your changes or because the
+background check found changes in Google. Hover over either button for a reminder. With Google
+sync off, there is no Sync button, and Refresh reloads your tasks from your Mac.
+
 Both check first whether Google changed any task you changed here. If so, Tasker asks:
 
 ![Resolve changes](images/conflict.png)

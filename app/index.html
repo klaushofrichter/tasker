@@ -232,7 +232,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
   <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button><button class="btn" id="syncBtn">Sync</button></span>
   <button class="ib" id="loadBtn" title="Load: open tasks per day" aria-label="Load"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-4M11 16V7M15 16v-6M19 16v-9"/></svg></button>
   <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-  <button class="ib" id="refresh" title="Refresh from Google (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+  <button class="ib" id="refresh" title="Refresh: get the latest from Google Tasks (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
   <button class="ib add" id="addBtn" title="New task (⌘N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New task</span></button>
 </header>
 <main id="main" class="nodetail">
@@ -605,9 +605,10 @@ async function checkGoogle() {
 function syncTip(np) {
   if (S.syncing) return 'Syncing with Google Tasks…';
   const why = [np && plural(np, 'change') + ' made here', S.googleAhead && 'Google Tasks has changes'].filter(Boolean);
-  if (why.length) return `Sync needed: ${why.join(', ')} (${keyName('S')})`;
-  if (S.checkError) return `Could not check Google Tasks: ${S.checkError}`;
-  return 'Up to date with Google Tasks' + (S.checkedAt ? `, checked ${new Date(S.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '') + ` (${keyName('S')} syncs)`;
+  const what = np ? `Sync gets the latest from Google, then sends your ${plural(np, 'change')} to Google (${keyName('S')}).` : `Sync gets the latest from Google; you have no changes to send (${keyName('S')}).`;
+  if (why.length) return `Sync needed: ${why.join(', ')}.\n${what}`;
+  if (S.checkError) return `Could not check Google Tasks: ${S.checkError}\n${what}`;
+  return 'Up to date with Google Tasks' + (S.checkedAt ? `, checked ${new Date(S.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '') + `.\n${what}`;
 }
 
 /* Refresh = import Google data, then compare with local changes.
@@ -769,7 +770,7 @@ function rowHtml(t, ck) {
 function render() {
   document.body.classList.toggle('first', S.firstRun && !S.needsAccess);
   $('#acct').textContent = S.trying ? 'Sample tasks' : S.firstRun ? '' : isLocal() ? `Tasks on ${here()}` : S.account || '';
-  $('#refresh').title = isLocal() ? `Reload tasks from ${here()} (${keyName('R')})` : `Refresh from Google (${keyName('R')})`;
+  $('#refresh').title = isLocal() ? `Reload tasks from ${here()} (${keyName('R')})` : `Refresh: get the latest from Google Tasks (${keyName('R')}).\nOnly reads: your changes here stay unsent until you Sync.`;
   const F = curF(); S.filter = F.id;
   $('#filters').innerHTML = FILTERS.map(f => {
     const c = filterCounts(f);
