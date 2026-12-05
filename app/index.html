@@ -330,7 +330,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 <div id="ssheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="sTitle">
   <form class="sh" id="sform">
     <h4 id="sTitle">Tasker Settings</h4>
-    <label class="chk"><input type="checkbox" id="sSync"><span>Sync with Google Tasks<small>Your tasks are also in Google Tasks, so you can see and change them in Gmail, Calendar, the Google Tasks apps and anything else that uses Google Tasks. Off: tasks are kept only on <span class="here">this Mac</span> (~/.config/tasker/tasks.json) and no Google sign-in is needed.</small></span></label>
+    <label class="chk"><input type="checkbox" id="sSync"><span>Sync with Google Tasks<small>Your tasks are also in Google Tasks, so you can see and change them in Gmail, Calendar, the Google Tasks apps and anything else that uses Google Tasks. Off: tasks are kept only on <span class="here">this Mac</span> (~/.config/tasker/tasks.json), no Google sign-in is needed, and no other computer or device sees them.</small></span></label>
     <div class="acctrow"><small id="sAcct"></small><button type="button" class="btn" id="sSignIn">Sign in to Google…</button></div>
     <p class="xnote" id="sMcp"></p>
     <label class="fld side"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
@@ -952,8 +952,8 @@ function render() {
   if (S.conflicts.length) html += `<div class="note warn"><span><b>${plural(S.conflicts.length, 'task')} changed in Google</b> while you had unsynced changes.</span><button class="btn pri" id="review">Review</button></div>`;
   if (S.needsAccess) html += `<div class="note"><span><b>Allow access.</b> Tasker keeps your tasks and settings in files on ${here()} and, with Google sync on, talks to Google Tasks through the gws command. Both need full access.</span><button class="btn pri" id="grant">Allow access</button></div>`;
   if (S.firstRun && !S.needsAccess) html += `<div class="welcome"><h2>Welcome to Tasker</h2><p>Where should your tasks live? You can change this later in Settings.</p>
-    <button type="button" class="wopt pri" data-start="google"><b>Google Tasks</b><span>Synced with Google, so your tasks are also in Gmail, Calendar and the Google Tasks apps. Needs a one-time setup of the gws tool and a Google Cloud project.</span></button>
-    <button type="button" class="wopt" data-start="local"><b>Only on ${here()}</b><span>No account and no setup. You can turn Google sync on later.</span></button>
+    <button type="button" class="wopt pri" data-start="google"><b>Google Tasks</b><span>Synced with Google, so your tasks are also in Gmail, Calendar, the Google Tasks apps and Tasker on your other computers. Needs a one-time setup of the gws tool and a Google Cloud project.</span></button>
+    <button type="button" class="wopt" data-start="local"><b>Only on ${here()}</b><span>No account and no setup, but only this Tasker sees your tasks: no other computer, phone or Google app. You can turn Google sync on later.</span></button>
     <button type="button" class="wopt" data-start="sample"><b>Try it with sample tasks</b><span>Look around with made-up tasks first. When you're done, choose where your own tasks live.</span></button></div>`;
   if (!items.length && !S.loading && !S.needsAccess && !S.firstRun) html += `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
   if (F.group === 'flat') {
