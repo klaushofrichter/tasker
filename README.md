@@ -6,6 +6,8 @@
 static badge (GitHub publishes no endpoint for alert status). No version numbers in this README: the
 release badge and the releases page carry them. -->
 
+![Tasker: Google Tasks reimagined for the desktop. Why Tasker exists, its main features, and how it compares with Google Tasks](docs/images/overview.webp)
+
 A Mac app for your tasks, with its own window and a menu-bar list of what is due; it also runs on
 Windows and Linux (new, see [Windows and Linux](#windows-and-linux)). Tasker is a
 [Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app.
