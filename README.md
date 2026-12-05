@@ -20,7 +20,9 @@ updates in a long time, and I kept missing things:
 - **Simpler task management**, above all moving due dates: today, tomorrow, in a few days, in a
   week, in a month.
 - **An overview** of how many tasks are open and overdue, and how they spread over the coming days.
-- **Views across lists**, instead of one list at a time, and room for longer, formatted notes.
+- **Filters**, a concept Google Tasks doesn't have: saved views that combine several lists and
+  pick tasks by words or due date, instead of looking at one list at a time.
+- **Room for longer, formatted notes.**
 
 A Claude artifact looked like an easy way to build such an app and keep extending it without
 breaking compatibility with Google Tasks. In fact, the first working version took less than an
