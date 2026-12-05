@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the whole history and tags, for the release notes
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -43,6 +45,8 @@ jobs:
           TODAY=$(printf '%s\n' "$RELEASES" | grep -c "^v${DATE}\." || true)
           VERSION="${DATE}.$((TODAY + 1))"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # The latest release so far: the notes list the commits since then.
+          echo "previous=$(printf '%s\n' "$RELEASES" | head -n1)" >> "$GITHUB_OUTPUT"
           echo "Releasing v$VERSION"
 
       - run: bash scripts/build-release.sh "${{ steps.ver.outputs.version }}"
@@ -51,7 +55,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.ver.outputs.version }}
+          PREVIOUS: ${{ steps.ver.outputs.previous }}
         run: |
+          set -euo pipefail
+          # Notes made from the commit messages since the previous release (scripts/release-notes.sh).
+          bash scripts/release-notes.sh "$PREVIOUS" "v$VERSION" > notes.md
+          cat notes.md
           gh release create "v$VERSION" "dist/tasker-$VERSION.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "$VERSION" --generate-notes
+            --title "$VERSION" --notes-file notes.md

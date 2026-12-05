@@ -10,6 +10,7 @@
 | `tests/ui.test.cjs` | The page in the browser preview (mock Google) under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, the due-date window, export/restore (with gzip), the background check and Sync dot, a failed sync keeping its error, the unknown-field warning, About, turning Google sync off and on, the sample tasks and Start using Tasker, the welcome screen, and sign-in in the preview |
 | `tests/platform.test.cjs` | Windows and Linux: the preview with `?platform=win32` / `linux` (menu button, Ctrl, wording, tray icon, Ctrl+N), and finding and starting `gws` against a fake desktop API |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
+| `scripts/release-notes.sh` | The release notes, from the commit messages since the previous release |
 | `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user, and renders the overview picture |
 | `scripts/overview.html` | The README's overview picture (real screenshots, cropped) |
 | `docs/GUIDE.md` | The illustrated user guide |
@@ -111,8 +112,11 @@ nothing to bump.
 2. Run the **Release** workflow: Actions → Release → *Run workflow*, or
    `gh workflow run release.yml -R klaushofrichter/tasker`.
 3. It runs the tests and the audit, computes the version, builds the zip with the version stamped
-   into `index.html` (shown in Tasker's Settings and About) and creates the GitHub release with generated
-   notes.
+   into `index.html` (shown in Tasker's Settings and About) and creates the GitHub release. Its notes
+   come from the commit messages since the previous release (`scripts/release-notes.sh`): changes to
+   the app first, then documentation and development, each with its subject and body. So write
+   commit messages for readers of the release: a subject that says what changed for the user, and
+   a short body when it needs explaining.
 
 `npm run release` builds the same zip locally into `dist/`, with the version `dev`.
 
