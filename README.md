@@ -98,9 +98,10 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
   overdue tasks as their own column and weekends shaded. The title says how many tasks are shown
   and how many fall outside (due later, or without a date). Hover over a day to list its tasks;
   click one to open it.
-- **Rich descriptions:** bold, italic, underline, bullets and links. Google Tasks stores plain text,
-  so formatting is saved as light Markdown (`**bold**`, `*italic*`, `<u>underline</u>`,
-  `[text](https://…)`), which Tasker shows formatted.
+- **Rich descriptions:** bold, italic, bullets and links. Google Tasks stores plain text, so
+  Tasker saves them as plain-text conventions that read naturally in Gmail and the Google Tasks
+  apps too (`**bold**`, `*italic*`, `- item`, `the cabin list (https://…)`), and shows them
+  formatted. A description written elsewhere is kept exactly as it is unless you change it.
 - **Local-first editing** (with Google sync): new tasks, edits, list moves and ticking tasks done
   all stay on your Mac (orange dot) until you sync. Revert one change or discard them all.
 - **Conflict resolution:** when a task changed both in Google and in Tasker, a dialog shows the two
@@ -120,7 +121,7 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
     <td width="50%"><img src="docs/images/conflict.png" alt="Resolve changes dialog"><br><b>Conflicts:</b> a task changed in Google and in Tasker, side by side.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/new-task.png" alt="New task with a formatted description"><br><b>New task</b> with bold, italic, underline and links.</td>
+    <td width="50%"><img src="docs/images/new-task.png" alt="New task with a formatted description"><br><b>New task</b> with bold, italic, bullets and links.</td>
     <td width="50%"><img src="docs/images/main-dark.png" alt="Main window in dark mode"><br><b>Dark mode</b>, following the system or set in Settings.</td>
   </tr>
   <tr>

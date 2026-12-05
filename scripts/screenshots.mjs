@@ -85,7 +85,7 @@ try {
     // New task with formatted description.
     await page.click('#addBtn');
     await page.fill('#fTitle', 'Plan the summer trip');
-    await page.evaluate(() => { document.querySelector('#fNotes').innerHTML = 'Ask <b>Jordan</b> about dates. Ideas: <i>coast</i> or <u>mountains</u>, see <a href="https://example.com">the cabin list</a>.'; });
+    await page.evaluate(() => { document.querySelector('#fNotes').innerHTML = 'Ask <b>Jordan</b> about dates. Ideas: <i>coast</i> or <i>mountains</i>, see <a href="https://example.com">the cabin list</a>.'; });
     await shot(page, `new-task${sfx}.png`);
     await page.click('#cancel');
 

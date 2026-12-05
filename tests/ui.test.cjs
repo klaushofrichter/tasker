@@ -42,6 +42,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $('#cfAllGoogle').click(); $('#cfApply').click(); await sleep(100);
   check(T.S.tasks.find(t => t.id === other.id).title === 'Theirs edit', 'use Google applied');
   check(T.S.sampleStore.some(t => t.title === 'Local only task') === false, 'refresh never pushes');
+  // descriptions written in Google survive Tasker's editor
+  {
+    const plainNotes = 'See https://example.com/a for info\n\n\n• one\n  * two\n[old](https://example.com/b) <u>u</u>  \nend';
+    const g = T.S.sampleStore.find(t => t.listId === 'a' && t.status !== 'completed' && !T.S.records[t.id]);
+    g.notes = plainNotes; await T.refresh('auto'); await sleep(100);
+    const key = T.S.tasks.find(t => t.id === g.id).key;
+    const openEdit = async () => { d.querySelector(`.row[data-key="${key}"]`).click(); await sleep(20); $('#dEdit').click(); await sleep(20); };
+    const save = async () => { $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(50); };
+    await openEdit(); $('#fTitle').value = 'Only the title changed'; await save();
+    check(T.S.tasks.find(t => t.key === key).notes === plainNotes, 'editing only the title keeps the description exactly as written in Google');
+    await openEdit(); const line = d.createElement('div'); line.textContent = 'added'; $('#fNotes').append(line);
+    const a = d.createElement('a'); a.href = 'https://example.com/c'; a.textContent = 'a page'; line.append(' ', a); await save();
+    check(T.S.tasks.find(t => t.key === key).notes === 'See https://example.com/a for info\n\n\n• one\n  * two\nold (https://example.com/b) u\nend\nadded a page (https://example.com/c)',
+      'an edited description keeps bare links, blank lines and bullet markers; links read "text (address)"; no underline');
+    check(!d.querySelector('[data-c="underline"]'), 'no underline button');
+  }
   // settings + discard dialog
   $('#settingsBtn').click(); await sleep(50);
   check($('#ssheet').classList.contains('open') && $('#sTray').options.length === 3, 'settings sheet opens');

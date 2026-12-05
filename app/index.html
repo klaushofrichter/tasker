@@ -344,7 +344,6 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
       <div class="tb" role="toolbar" aria-label="Formatting">
         <button type="button" data-c="bold" title="Bold (⌘B)"><b>B</b></button>
         <button type="button" data-c="italic" title="Italic (⌘I)"><i>I</i></button>
-        <button type="button" data-c="underline" title="Underline (⌘U)"><u>U</u></button>
         <button type="button" data-c="insertUnorderedList" title="Bulleted list">•≡</button>
         <button type="button" id="lkBtn" title="Link (⌘K)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
       </div>
@@ -680,17 +679,21 @@ function toMd(node) {
     const wrap = (a, b = a) => inner.trim() ? a + inner + b : inner;
     if (tag === 'b' || tag === 'strong') s += wrap('**');
     else if (tag === 'i' || tag === 'em') s += wrap('*');
-    else if (tag === 'u') s += wrap('<u>', '</u>');
-    else if (tag === 'a') { const h = n.getAttribute('href') || ''; s += /^https?:\/\//.test(h) ? `[${inner || h}](${h})` : inner; }
+    else if (tag === 'a') {
+      // Written so it reads well in Google's plain-text views: a bare address, or "text (address)".
+      const h = n.getAttribute('href') || '', t = inner.trim();
+      s += !/^https?:\/\//.test(h) ? inner : !t || t === h ? h : `${inner} (${h})`;
+    }
     else if (tag === 'br') s += '\n';
-    else if (tag === 'li') s += '- ' + inner.trim() + '\n';
+    else if (tag === 'li') s += (n.dataset.m ?? '- ') + inner.trim() + '\n';
     else if (tag === 'ul' || tag === 'ol') s += (s && !s.endsWith('\n') ? '\n' : '') + inner;
+    // A div is one line (the editor's own lines); an empty one, <div><br></div>, is a blank line.
     else if (tag === 'div' || tag === 'p') s += (s && !s.endsWith('\n') ? '\n' : '') + inner + (inner.endsWith('\n') ? '' : '\n');
     else s += inner;
   }
   return s;
 }
-const cleanMd = s => s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+const cleanMd = s => s.replace(/[ \t]+\n/g, '\n').replace(/^\n+|\s+$/g, '');
 
 function inline(s) {
   return esc(s)
@@ -700,14 +703,17 @@ function inline(s) {
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
     .replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/g, '<u>$1</u>');
 }
-function mdToHtml(md) {
+/* For display (paragraphs), or for the editor (lines = true: one div per line, as the editor makes
+   them, so toMd gives back the same text: blank lines, line breaks and bullet markers included). */
+function mdToHtml(md, lines = false) {
   const out = []; let ul = null, para = [];
   const flushP = () => { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
   for (const line of String(md || '').split('\n')) {
-    const m = line.match(/^\s*[-*•]\s+(.*)$/);
-    if (m) { flushP(); (ul ||= []).push('<li>' + inline(m[1]) + '</li>'); continue; }
+    const m = line.match(/^(\s*[-*•]\s+)(.*)$/);
+    if (m) { flushP(); (ul ||= []).push(`<li${m[1] === '- ' ? '' : ` data-m="${esc(m[1])}"`}>` + inline(m[2]) + '</li>'); continue; }
     if (ul) { out.push('<ul>' + ul.join('') + '</ul>'); ul = null; }
-    if (!line.trim()) flushP(); else para.push(line);
+    if (lines) out.push('<div>' + (line.trim() ? inline(line) : '<br>') + '</div>');
+    else if (!line.trim()) flushP(); else para.push(line);
   }
   if (ul) out.push('<ul>' + ul.join('') + '</ul>');
   flushP();
@@ -1006,7 +1012,8 @@ function openSheet(t) {
   $('#fList').innerHTML = lists.map(l => `<option value="${esc(l.id)}">${esc(lname(l))}</option>`).join('');
   const f = curF();
   $('#fList').value = t?.listId || (f.lists.length === 1 ? f.lists[0] : (lists.find(l => lname(l) === 'Current') || lists[0])?.id) || '';
-  $('#fNotes').innerHTML = t?.notes ? mdToHtml(t.notes) : '';
+  $('#fNotes').innerHTML = t?.notes ? mdToHtml(t.notes, true) : '';
+  S.notesShown = $('#fNotes').innerHTML;
   $('#fMsg').textContent = isLocal() ? `Saved on ${here()}.` : `Saved on ${here()}. Sync writes it to Google.`;
   $('#lk').classList.remove('open');
   $('#sheet').classList.add('open');
@@ -1031,7 +1038,7 @@ function applyLink() {
 }
 $('#form').addEventListener('submit', e => {
   e.preventDefault();
-  const next = { title: $('#fTitle').value.trim(), due: $('#fDue').value || null, listId: $('#fList').value, notes: cleanMd(toMd($('#fNotes'))) };
+  const next = { title: $('#fTitle').value.trim(), due: $('#fDue').value || null, listId: $('#fList').value, notes: S.editing && $('#fNotes').innerHTML === S.notesShown ? (S.editing.notes || '') : cleanMd(toMd($('#fNotes'))) };
   if (!next.title) return;
   if (!next.listId) { $('#fMsg').textContent = 'No task list is loaded yet.'; return; }
   let key;
@@ -1046,7 +1053,10 @@ document.querySelectorAll('.tb [data-c]').forEach(b => b.addEventListener('mouse
 $('#lkBtn').addEventListener('mousedown', e => { e.preventDefault(); showLink(); });
 $('#lkOk').onclick = applyLink;
 $('#lkUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } if (e.key === 'Escape') { e.stopPropagation(); $('#lk').classList.remove('open'); $('#fNotes').focus(); } });
-$('#fNotes').addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); showLink(); } });
+$('#fNotes').addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); showLink(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'u') e.preventDefault();   // no underline: Google's apps show plain text
+});
 $('#fNotes').addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
 
 /* ---------- filter editor ---------- */
@@ -1730,7 +1740,7 @@ function sampleData() {
   const lists = [{ id: 'a', title: 'Current' }, { id: 'b', title: 'Home Projects' }, { id: 'c', title: 'Work' }, { id: 'd', title: 'Errands' }];
   const tasks = [
     ['Send quarterly invoice to Northwind', -2, 'a', 'Use the **new template** and attach the timesheet.\nCopy [accounting](https://example.com/accounting) on the email.'],
-    ['Review the Tasker release notes', 0, 'a', '- check the *menu bar* list\n- try the <u>No date</u> filter\n- export a backup'],
+    ['Review the Tasker release notes', 0, 'a', '- check the *menu bar* list\n- try the *No date* filter\n- export a backup'],
     ['Call Dr. Patel\'s office to confirm Tuesday', 0, 'a', 'Ask whether the **lab results** are in.'],
     ['Book flights for the March conference', 1, 'a', 'Compare **nonstop** options first. Hotel block closes on the 15th.'],
     ['Renew car registration', 2, 'a', 'Online at https://example.com/dmv, needs the insurance card.'],

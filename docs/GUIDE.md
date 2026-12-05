@@ -62,8 +62,11 @@ Tasker follows the system appearance unless you pick Light or Dark in Settings:
 ![New task](images/new-task.png)
 
 **+ New task** (⌘N) opens the editor with today as the due date. Choose **No date** for a task
-without one. The description supports bold, italic, underline, bullets and links. Google Tasks
-stores plain text, so Tasker saves the formatting as light Markdown and shows it formatted.
+without one. The description supports bold, italic, bullets and links. Google Tasks
+stores plain text, so Tasker saves the formatting the way people write it in plain text
+(`**bold**`, `*italic*`, `- item`, and a link as `its text (https://…)`), which reads naturally in
+Gmail and the Google Tasks apps, and shows it formatted. A description written in Google is saved
+exactly as it was unless you change it in Tasker.
 
 ## Filters
 
@@ -166,7 +169,7 @@ their own folder).
 | View | Your first nine filters (⌘1 to ⌘9) · Load… ⌘L · Edit Filters… |
 | Help | About Tasker · Tasker on GitHub · Setting up Google sync |
 
-In the description editor, ⌘B, ⌘I, ⌘U and ⌘K add bold, italic, underline and a link. Esc closes
+In the description editor, ⌘B, ⌘I and ⌘K add bold, italic and a link. Esc closes
 dialogs (not confirmation questions) and the detail pane; the arrow keys move the focused divider. The Dock icon shows how many
 tasks are due today or overdue.
 
