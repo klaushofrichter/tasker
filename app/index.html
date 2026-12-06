@@ -34,7 +34,9 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .chip.late .n,.chip.late[aria-pressed=true] .n{background:#c2410c;color:#fff}
 .ib{border:0;background:transparent;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--mute);flex:none}
 .ib:hover{background:var(--hover);color:var(--ink)}
-.ib:focus-visible,.chip:focus-visible,.row:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.ib:focus-visible,.chip:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+/* A focused row (Tab) gets a frame inside its edges (outside, the list would clip it); a selected row has its background instead. */
+.row:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}.row.on:focus-visible{outline:none}
 .add{background:var(--acc);color:#fff;width:auto;padding:0 12px 0 9px;gap:4px;display:flex;align-items:center;font-size:13px;font-weight:600}
 .add:hover{background:#ec4c12;color:#fff}
 .sync{display:none;align-items:center;gap:6px}
@@ -477,7 +479,7 @@ const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter
   gen: 0, googleAhead: false, checkedAt: 0, checkError: null,   // background check (gen counts finished reads)
   offerLocal: false, newFields: null, failedRecords: null,
   trying: false, firstRun: false,   // trying: sample tasks in their own folder; firstRun: no Tasker files yet
-  doneRepeats: [], upcoming: [], mcp: null };   // completed occurrences of repeating tasks, next occurrences shown for them (E.upcoming), the MCP server's state
+  doneRepeats: [], upcoming: [], mcp: null, picked: new Set() };   // picked: tasks selected together (⌘-click, Shift-click)   // completed occurrences of repeating tasks, next occurrences shown for them (E.upcoming), the MCP server's state
 const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google', briefing: true, briefModel: 'sonnet', briefEffort: 'medium' };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
@@ -966,7 +968,7 @@ function rowHtml(t, ck) {
   const qa = moves.length ? `<span class="qa">${moves.map(([label, k]) => `<button type="button" data-mv="${esc(k)}" title="Move to ${esc(fmtLong(k))}">${label}</button>`).join('')}</span>` : '';
   const dl = (t.deadline ? `<span class="dl${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline: ${esc(fmtLong(t.deadline))}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
   const day = dueOf(t) || 'none', drag = !t.virtual && t.status !== 'completed';
-  return `<div class="row${t.key === S.sel ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
+  return `<div class="row${t.key === S.sel || S.picked.has(t.key) ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
     ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
     <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}${dl}</div>
     <div class="l">${qa}${curF().lists.length !== 1 && S.lists.length > 1 ? `<span>${esc(listName(t.listId))}</span>` : ''}</div>
@@ -1235,6 +1237,13 @@ function previewSample(prompt) {
 
 const dayLabel = k => dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k));   // "Tomorrow · Dec 6"
 function renderDetail() {
+  if (S.picked.size > 1) {
+    $('#main').classList.remove('nodetail');
+    const n = [...S.picked].filter(k => findTask(k)).length;
+    $('#detail').innerHTML = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <h3>${plural(n, 'task')} selected</h3><p class="vnote">Drag one of them onto another day to move them all there. ${isMac() ? '⌘-click' : 'Ctrl-click'} adds or removes a task, Shift-click selects a range; Esc clears the selection.</p>`;
+    return;
+  }
   const t = findTask(S.sel);
   $('#main').classList.toggle('nodetail', !t);
   if (!t) { $('#detail').innerHTML = ''; return; }
@@ -1281,10 +1290,10 @@ const googleBusy = () => !isLocal() && (S.syncRun || S.syncing);
 const rowEl = key => key && document.querySelector(`.row[data-key="${CSS.escape(key)}"]`);
 function showSel() {
   for (const r of document.querySelectorAll('.row.on')) r.classList.remove('on');
-  rowEl(S.sel)?.classList.add('on');
+  for (const k of [S.sel, ...S.picked]) rowEl(k)?.classList.add('on');
   renderDetail();
 }
-function select(key) { S.sel = key; showSel(); rowEl(key)?.scrollIntoView?.({ block: 'nearest' }); }
+function select(key) { S.sel = key; S.picked.clear(); showSel(); rowEl(key)?.scrollIntoView?.({ block: 'nearest' }); }
 function setFilter(f) { S.filter = f; try { localStorage.setItem('tasker.filter', f); } catch {} render(); }
 /* Selects a task, first switching to a filter that shows it if the current one doesn't. */
 function reveal(key) {
@@ -2019,26 +2028,31 @@ $('#addBtn').onclick = () => openSheet();
 $('#refresh').onclick = () => refresh('manual');
 /* Drag a task onto another day (its heading or one of its tasks) to move it there. "Without Due
    Date" removes the date, except from a repeating task, which keeps one. */
-let dragKey = null;
+let dragKeys = [];
+const dragged = () => dragKeys.map(k => S.tasks.find(x => x.key === k)).filter(t => t && t.status !== 'completed');
+/* The day under the pointer, if at least one dragged task can move there. */
 const dropDay = e => {
-  const el = e.target.closest?.('[data-day]'), t = dragKey && S.tasks.find(x => x.key === dragKey);
-  if (!el || !t) return null;
+  const el = e.target.closest?.('[data-day]'), ts = dragged();
+  if (!el || !ts.length) return null;
   const k = el.dataset.day;
-  return k === (dueOf(t) || 'none') || (k === 'none' && t.repeat) ? null : k;
+  return ts.some(t => k !== (dueOf(t) || 'none') && !(k === 'none' && t.repeat)) ? k : null;
 };
 const markDrop = k => { for (const el of document.querySelectorAll('#list .drop')) el.classList.remove('drop'); if (k) for (const el of document.querySelectorAll(`#list [data-day="${k}"]`)) el.classList.add('drop'); };
 $('#list').addEventListener('dragstart', e => {
   const r = e.target.closest?.('.row[draggable]'); if (!r) return;
-  dragKey = r.dataset.key; r.classList.add('dragging');
+  dragKeys = S.picked.has(r.dataset.key) ? [...S.picked] : [r.dataset.key];
+  for (const k of dragKeys) rowEl(k)?.classList.add('dragging');
   if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.querySelector('.t')?.textContent || ''); }
 });
 $('#list').addEventListener('dragover', e => { const k = dropDay(e); if (k) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; } markDrop(k); });
 $('#list').addEventListener('drop', e => {
-  const k = dropDay(e), t = k && S.tasks.find(x => x.key === dragKey);
-  e.preventDefault(); markDrop(null);
-  if (t) setDue(t, k === 'none' ? null : k);
+  const k = dropDay(e); e.preventDefault(); markDrop(null);
+  if (!k) return;
+  let recs = S.records;   // all of them as one change of the records (a repeating task keeps a date)
+  for (const t of dragged()) if (k !== (dueOf(t) || 'none') && !(k === 'none' && t.repeat)) recs = E.edit(recs, t, { ...t, due: k === 'none' ? null : k, ...(k === 'none' && { time: null }) });
+  setRecords(recs);
 });
-$('#list').addEventListener('dragend', () => { dragKey = null; markDrop(null); document.querySelector('#list .dragging')?.classList.remove('dragging'); });
+$('#list').addEventListener('dragend', () => { dragKeys = []; markDrop(null); for (const r of document.querySelectorAll('#list .dragging')) r.classList.remove('dragging'); });
 $('#list').addEventListener('click', e => {
   const ckb = e.target.closest('[data-ck]');
   if (ckb) { const t = S.tasks.find(x => x.key === ckb.dataset.ck); if (t) setDone(t, ckb.checked); return; }
@@ -2053,12 +2067,24 @@ $('#list').addEventListener('click', e => {
   const st = e.target.closest('[data-start]'); if (st) return startWith(st.dataset.start);
   if (e.target.id === 'review') return openConflicts(false);
   if (e.target.id === 'grant') return grant();
-  const r = e.target.closest('.row'); if (r) select(r.dataset.key);
+  const r = e.target.closest('.row'); if (!r) return;
+  /* ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task; Shift-click selects a range. */
+  const k = r.dataset.key, keys = [...document.querySelectorAll('#list .row')].map(x => x.dataset.key);
+  if (e.shiftKey && S.sel && keys.includes(S.sel)) {
+    const [a, b] = [keys.indexOf(S.sel), keys.indexOf(k)].sort((x, y) => x - y);
+    S.picked = new Set(keys.slice(a, b + 1)); S.sel = k;
+  } else if (e.metaKey || e.ctrlKey) {
+    if (!S.picked.size && S.sel) S.picked.add(S.sel);
+    if (S.picked.has(k)) S.picked.delete(k); else S.picked.add(k);
+    S.sel = S.picked.has(k) ? k : [...S.picked].at(-1) || null;
+  } else return select(k);
+  if (S.picked.size < 2) S.picked.clear();
+  showSel();
 });
 $('#list').addEventListener('keydown', e => { const r = e.target.closest('.row'); if (r && (e.key === 'Enter' || e.key === ' ') && !e.target.matches('input')) { e.preventDefault(); select(r.dataset.key); } });
 $('#detail').addEventListener('click', e => {
   const t = S.tasks.find(x => x.key === S.sel), v = S.upcoming.find(x => x.key === S.sel);
-  if (e.target.closest('#close')) { S.sel = null; showSel(); }
+  if (e.target.closest('#close')) { S.sel = null; S.picked.clear(); showSel(); }
   else if (v && e.target.closest('#dLast')) { const last = S.tasks.find(x => x.id === v.of); if (last) reveal(last.key); else { S.info = `The last "${v.title}" was completed on ${fmtShort(dueOf(S.doneRepeats.find(d => d.id === v.of)) || v.due)}; completed tasks aren't shown.`; render(); } }
   else if (t && e.target.closest('#dDone')) setDone(t, t.status !== 'completed');
   else if (t && e.target.closest('#dEdit')) openSheet(t);
@@ -2072,7 +2098,7 @@ document.addEventListener('keydown', e => {
     const open = $('#asheet.open') || $('#csheet.open') || $('.modal.open');   // the topmost one
     if (open?.id === 'asheet') return;
     if (open) return open.classList.remove('open');
-    if (S.sel) { S.sel = null; showSel(); }
+    if (S.sel || S.picked.size) { S.sel = null; S.picked.clear(); showSel(); }
   }
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (desktop?.fs && isMac())) return;   // on the Mac the menu bar has them
   const k = e.key.toLowerCase(), app = !!desktop?.fs;   // the browser preview keeps the browser's own reload and tab keys

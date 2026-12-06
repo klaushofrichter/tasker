@@ -41,6 +41,8 @@ own tasks wait untouched, unsynced changes included.
 - **Move a date quickly:** an overdue task has **Today** and **Tomorrow** buttons on the right, a
   task due today **+1**, **+2** and **+7**. Or **drag** a task onto another day's heading or tasks;
   onto **Without Due Date** removes its date (not for a repeating task, which keeps one).
+- **Several tasks at once:** ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task,
+  Shift-click selects a range. Drag one of them and they all move; Esc clears the selection.
 - **Repeating tasks** have a repeat icon before the title; hover over it to see the rule.
 - **Tick the circle** to mark a task done. With Google sync on, like every edit, it stays on your
   Mac until you sync (the orange dot marks unsynced changes); with sync off it is saved at once.

@@ -392,6 +392,33 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!d.querySelector('.row.virt[draggable]'), 'the next-time rows can\'t be dragged');
     T.setRecords(T.E.revert(SS.records, t.key)); await sleep(20);
   }
+  // several tasks: ⌘-click and Shift-click select them, and dragging one moves them all
+  {
+    const SS = T.S, tk = T.todayKey(), ev = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
+    const click = (el, o = {}) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, ...o }));
+    let recs = SS.records; const keys = [];
+    for (const n of ['Multi A', 'Multi B', 'Multi C']) { const m = T.E.create(recs, { title: n, notes: '', due: tk, status: 'needsAction', listId: SS.lists[0].id }); recs = m.records; keys.push(m.key); }
+    T.setRecords(recs); await sleep(20);
+    const row = k => d.querySelector(`.row[data-key="${k}"]`);
+    click(row(keys[0])); click(row(keys[2]), { metaKey: true });
+    check(row(keys[0]).classList.contains('on') && row(keys[2]).classList.contains('on') && !row(keys[1]).classList.contains('on'), '⌘-click adds a second task to the selection');
+    check(/2 tasks selected/.test($('#detail h3')?.textContent || ''), 'the details say how many are selected');
+    click(row(keys[2]), { metaKey: true });
+    check(!row(keys[2]).classList.contains('on') && SS.picked.size === 0 && SS.sel === keys[0], '⌘-click again removes it (back to one task)');
+    click(row(keys[0])); click(row(keys[2]), { shiftKey: true });
+    const between = [...d.querySelectorAll('#list .row')].map(x => x.dataset.key);
+    const span = between.slice(between.indexOf(keys[0]), between.indexOf(keys[2]) + 1);
+    check(span.every(k => row(k).classList.contains('on')) && SS.picked.size === span.length, `Shift-click selects the range (${span.length})`);
+    click(row(keys[0])); click(row(keys[1]), { metaKey: true }); click(row(keys[2]), { metaKey: true });
+    const other = [...d.querySelectorAll('.day[data-day]')].find(h => h.dataset.day > tk);
+    ev(row(keys[1]), 'dragstart');
+    check(keys.every(k => row(k).classList.contains('dragging')), 'dragging one of them drags all three');
+    check(!ev(other, 'dragover'), 'another day accepts them'); ev(other, 'drop'); ev(row(keys[1]) || other, 'dragend'); await sleep(20);
+    check(keys.every(k => SS.tasks.find(t => t.key === k).due.slice(0, 10) === other.dataset.day), 'all three move to that day');
+    click(row(keys[0])); check(SS.picked.size === 0, 'a plain click selects one task again');
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    let r2 = SS.records; for (const k of keys) r2 = T.E.revert(r2, k); T.setRecords(r2); await sleep(20);
+  }
   // unsynced changes in the details: what changed (was → now), dots on the fields, Undo changes
   {
     const SS = T.S, tk = T.todayKey();
