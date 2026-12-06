@@ -273,6 +273,16 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .ck.nx{border:1.5px dashed light-dark(#b9b7b2,#5d5d62);color:var(--mute);cursor:default}
 .pill svg{vertical-align:-1px}
 .vnote{color:var(--mute);font-size:14px;margin:0 0 16px}
+/* Unsynced changes in the details: an orange dot on each changed field, and a box with was → now. */
+.chg::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
+.notes.chg{border-left:2px solid var(--acc);padding-left:10px}.notes.chg::after{display:none}
+.unsync{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:13px}
+.unsync b{display:block;font-size:12px;letter-spacing:.02em;text-transform:uppercase;color:var(--acc-ink);margin-bottom:6px}
+.unsync table{border-collapse:collapse;width:100%}
+.unsync th{text-align:left;font-weight:500;color:var(--mute);padding:3px 12px 3px 0;white-space:nowrap;vertical-align:top;width:1%}
+.unsync td{padding:3px 0;overflow-wrap:anywhere}
+.unsync .was{color:var(--mute);text-decoration:line-through}
+.unsync .ub{display:flex;justify-content:flex-end;margin-top:8px}
 .datebox,.fld>.datebox{display:flex;gap:6px;align-items:center;margin:0;font-size:inherit;color:inherit;font-weight:inherit}
 .datebox .in{flex:1;min-width:0}.datebox .btn{white-space:nowrap}
 .datebox .clr{flex:none;width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--mute);cursor:pointer;font-size:16px;line-height:1}
@@ -1237,16 +1247,31 @@ function renderDetail() {
       <div class="dbar"><button class="btn" id="dLast">Show the last one</button></div>`;
     return;
   }
+  /* What changed here and isn't in Google yet: each field's value in Google (was) and now. */
+  const rec = t.pending ? S.records[t.key] : null, was = rec?.base || {};
+  const changed = rec && !t.isNew ? E.F.filter(f => (was[f] ?? null) !== (t[f] ?? null)) : [];
+  const moved = rec && !t.isNew && rec.changes.listId && rec.changes.listId !== rec.listId;
+  const dot = (...fs) => fs.some(f => changed.includes(f)) ? ' chg' : '';
+  const chars = v => plural(plain(v || '').length, 'character');
+  const lines = [...changed.map(f => f === 'notes'
+      ? [FN.notes, `changed (${chars(was.notes)} → ${chars(t.notes)})`]
+      : [FN[f], `<span class="was">${esc(fv(f, was[f]))}</span> → ${esc(fv(f, t[f]))}`]),
+    ...(moved ? [['List', `<span class="was">${esc(listName(rec.listId))}</span> → ${esc(listName(t.listId))}`]] : [])]
+    .map(([n, v]) => `<tr><th>${esc(n)}</th><td>${v}</td></tr>`).join('');
+  const where = isLocal() ? 'saved' : 'synced';
+  const unsync = !t.pending ? '' : t.isNew
+    ? `<div class="unsync"><b>New task, not ${isLocal() ? 'saved' : 'in Google'} yet</b><div class="ub"><button type="button" class="btn" id="dRevert">Delete draft</button></div></div>`
+    : `<div class="unsync"><b>Not ${where} yet</b>${lines ? `<table>${lines}</table>` : ''}<div class="ub"><button type="button" class="btn" id="dRevert" title="Back to the version in ${isLocal() ? 'the saved file' : 'Google'}">Undo changes</button></div></div>`;
   const dueText = k ? esc(dayLabel(k)) + (t.time ? ' · ' + esc(fmtTime(t.time)) : '') + (k < tk ? ' · overdue' : '') : 'No date';
-  const extraPills = (t.repeat ? `<span class="pill" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '')
-    + (t.deadline ? `<span class="pill${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline">${FLAG_ICON} Deadline ${esc(fmtShort(t.deadline))}</span>` : '');
+  const extraPills = (t.repeat ? `<span class="pill${dot('repeat')}" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '')
+    + (t.deadline ? `<span class="pill${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}${dot('deadline')}" title="Deadline">${FLAG_ICON} Deadline ${esc(fmtShort(t.deadline))}</span>` : '');
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
   $('#detail').innerHTML = `${close}
-    <h3>${esc(t.title || '(untitled)')}</h3>
-    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}<span class="pill">${esc(listName(t.listId))}</span>${t.status === 'completed' ? '<span class="pill">Done</span>' : ''}${t.pending ? `<span class="pill hot">${t.isNew ? 'New, not synced' : 'Not synced'}</span>` : ''}</div>
-    <div class="notes">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
+    <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>
+    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}<span class="pill${moved ? ' chg' : ''}">${esc(listName(t.listId))}</span>${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}</div>
+    ${unsync}<div class="notes${dot('notes')}">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
     ${files}${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}
-    <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.pending ? `<button class="btn" id="dRevert">${t.isNew ? 'Delete draft' : 'Revert'}</button>` : ''}${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}</div>`;
+    <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}</div>`;
 }
 
 const spin = on => $('#refresh').classList.toggle('spin', on);

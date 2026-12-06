@@ -392,6 +392,30 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!d.querySelector('.row.virt[draggable]'), 'the next-time rows can\'t be dragged');
     T.setRecords(T.E.revert(SS.records, t.key)); await sleep(20);
   }
+  // unsynced changes in the details: what changed (was → now), dots on the fields, Undo changes
+  {
+    const SS = T.S, tk = T.todayKey();
+    const t0 = SS.tasks.find(t => !t.pending && t.status !== 'completed' && t.due && !t.repeat && t.notes && d.querySelector(`.row[data-key="${t.key}"]`));
+    const later = new Date(tk); later.setDate(later.getDate() + 9); const k9 = later.toISOString().slice(0, 10);
+    T.setRecords(T.E.edit(SS.records, t0, { ...t0, title: t0.title + ' (edited)', due: k9, notes: t0.notes + ' More words here.' }));
+    T.select(t0.key); await sleep(20);
+    const box = $('#detail .unsync'), rows = box ? [...box.querySelectorAll('tr')].map(r => r.textContent) : [];
+    check(!!box && /Not synced yet/.test(box.textContent), 'a changed task shows "Not synced yet" in its details');
+    check(rows.some(r => r.startsWith('Title') && r.includes(t0.title + ' → ' + t0.title + ' (edited)')), 'the title: was → now');
+    check(rows.some(r => r.startsWith('Due') && r.includes('→')), 'the due date: was → now');
+    check(rows.some(r => /^Description\s*changed \(\d+ characters → \d+ characters\)/.test(r)), 'a description: only its length, not both texts');
+    check(rows.length === 3, 'only the changed fields are listed (' + rows.length + ')');
+    check($('#detail h3').classList.contains('chg') && $('#dDue').classList.contains('chg') && $('#detail .notes').classList.contains('chg'), 'the changed fields are marked');
+    check(![...d.querySelectorAll('#detail .meta .pill')].some(p => /not synced/i.test(p.textContent)), 'no "Not synced" pill any more');
+    $('#dRevert').click(); await sleep(20);
+    const back = SS.tasks.find(t => t.key === t0.key);
+    check(back.title === t0.title && back.due === t0.due && back.notes === t0.notes && !back.pending && !$('#detail .unsync'), 'Undo changes brings all of it back, and the box goes');
+    const made = T.E.create(SS.records, { title: 'Draft check', notes: '', due: tk, status: 'needsAction', listId: SS.lists[0].id });
+    T.setRecords(made.records); T.select(made.key); await sleep(20);
+    check(/New task, not in Google yet/.test($('#detail .unsync')?.textContent || '') && $('#dRevert').textContent === 'Delete draft', 'a new task: "New task, not in Google yet" and Delete draft');
+    $('#dRevert').click(); await sleep(20);
+    check(!SS.tasks.some(t => t.title === 'Draft check'), 'Delete draft removes it');
+  }
   // times, repeats and deadlines: shown, edited, and synced (with Google's rules)
   {
     const SS = T.S, tk = T.todayKey(), byT = title => SS.tasks.find(t => t.title === title), rowOf = t => d.querySelector(`.row[data-key="${t.key}"]`);

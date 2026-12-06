@@ -44,6 +44,9 @@ own tasks wait untouched, unsynced changes included.
 - **Repeating tasks** have a repeat icon before the title; hover over it to see the rule.
 - **Tick the circle** to mark a task done. With Google sync on, like every edit, it stays on your
   Mac until you sync (the orange dot marks unsynced changes); with sync off it is saved at once.
+  A changed task's details show **Not synced yet**: each changed field with its value in Google
+  and its new one (a description only by its length), a dot on those fields, and **Undo changes**,
+  which brings the task back as Google has it. A new task shows **Delete draft** instead.
 - **Tasks from Gmail** (added with Gmail's *Add to Tasks*) show a small envelope after the title;
   the details have **Open in Gmail** with the email's subject. Tasks assigned to you in Google Docs
   or Chat get a link icon and **Open in Google Docs** or **Open in Google Chat**. Tasker keeps these

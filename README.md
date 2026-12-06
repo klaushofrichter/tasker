@@ -129,7 +129,8 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
   apps too (`**bold**`, `*italic*`, `- item`, `the cabin list (https://…)`), and shows them
   formatted. A description written elsewhere is kept exactly as it is unless you change it.
 - **Local-first editing** (with Google sync): new tasks, edits, list moves and ticking tasks done
-  all stay on your Mac (orange dot) until you sync. Revert one change or discard them all.
+  all stay on your Mac (orange dot) until you sync. A changed task's details show what changed
+  (was → now) with **Undo changes**; **Discard** drops them all.
 - **Conflict resolution:** when a task changed both in Google and in Tasker, a dialog shows the two
   versions side by side and you choose per task: keep yours or use Google's. Keeping yours only
   overrides the fields you changed; Google's other changes are kept.
