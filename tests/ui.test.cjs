@@ -485,6 +485,21 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(nf === 30 && $('#feNew').disabled, `no more than 30 filters (${nf})`);
     $('#feCancel').click(); await sleep(20);
   }
+  // the filter row can be dragged sideways with the mouse; a drag isn't a click
+  {
+    const f = $('#filters'), was = T.S.filter; let left = 0;
+    Object.defineProperty(f, 'scrollWidth', { configurable: true, get: () => 900 });
+    Object.defineProperty(f, 'clientWidth', { configurable: true, get: () => 300 });
+    Object.defineProperty(f, 'scrollLeft', { configurable: true, get: () => left, set: v => { left = Math.max(0, Math.min(600, v)); } });
+    const chip = [...f.querySelectorAll('.chip')].find(c => c.dataset.f !== was);
+    const pe = (type, x) => chip.dispatchEvent(new w.PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, pointerType: 'mouse', button: 0, pointerId: 1 }));
+    pe('pointerdown', 200); pe('pointermove', 180); pe('pointermove', 120); pe('pointerup', 120); chip.click(); await sleep(10);
+    check(left === 80 && T.S.filter === was, 'dragging the filter row with the mouse scrolls it, without picking a filter');
+    pe('pointerdown', 200); pe('pointermove', 202); pe('pointerup', 202); chip.click(); await sleep(10);
+    check(left === 80 && T.S.filter === chip.dataset.f, 'a click (a little wobble included) still picks a filter');
+    delete f.scrollWidth; delete f.clientWidth; delete f.scrollLeft;
+    T.S.filter = was; w.eval('render()');
+  }
   // dragging near the list's bottom or top edge scrolls it
   {
     const l = $('#list'), row = d.querySelector('#list .row[draggable]');

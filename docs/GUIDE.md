@@ -35,7 +35,9 @@ own tasks wait untouched, unsynced changes included.
 
 - **Filters** run across the top. The selected one is filled. The badge counts tasks due today or
   overdue; it is dark orange when any are overdue and hidden when there are none. Hover over a
-  filter for a summary of its lists and counts. ⌘1 to ⌘9 switch filters.
+  filter for a summary of its lists and counts. ⌘1 to ⌘9 switch filters. When they don't all fit,
+  the row scrolls sideways: drag it with the mouse, or use the wheel or a touchpad (a fade marks
+  the side with more).
 - **Rows by day:** overdue days first (in orange, with how many days late), then Today, Tomorrow
   and the following days; tasks without a date last, under **Without Due Date**.
 - **Move a date quickly:** an overdue task has **+0** (today), **+1**, **+2** and **+7** buttons on

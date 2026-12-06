@@ -29,6 +29,7 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .filters{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;min-width:0}
 .filters::-webkit-scrollbar{display:none}
 .filters .chip{flex:none}
+.filters.more-l,.filters.more-r{cursor:grab}.filters.dragging,.filters.dragging .chip{cursor:grabbing;user-select:none}
 .filters.more-r{mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
 .filters.more-l{mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent)}
 .filters.more-l.more-r{mask-image:linear-gradient(to right,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
@@ -2167,7 +2168,27 @@ $('#discard').onclick = async () => {
   const v = await ask('Discard unsynced changes?', `${plural(n, 'change')} made in Tasker will be thrown away. Google Tasks is not touched.`, [{ label: 'Cancel', value: false }, { label: 'Discard', value: true, pri: true }]);
   if (v) { S.conflicts = []; setRecords({}); }
 };
-$('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f); });
+$('#filters').addEventListener('click', e => {
+  if (fDrag.moved) { fDrag.moved = false; return; }   // the end of a drag, not a click
+  const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f);
+});
+/* The row can also be dragged sideways with the mouse (a touchpad and touch scroll it natively). */
+const fDrag = { x: 0, left: 0, on: false, moved: false };
+$('#filters').addEventListener('pointerdown', e => {
+  const f = $('#filters');
+  if (e.pointerType !== 'mouse' || e.button !== 0 || f.scrollWidth <= f.clientWidth) return;
+  Object.assign(fDrag, { x: e.clientX, left: f.scrollLeft, on: true, moved: false });
+});
+$('#filters').addEventListener('pointermove', e => {
+  if (!fDrag.on) return;
+  const f = $('#filters'), dx = e.clientX - fDrag.x;
+  if (!fDrag.moved && Math.abs(dx) < 5) return;   // a little wobble is still a click
+  if (!fDrag.moved) { fDrag.moved = true; f.setPointerCapture?.(e.pointerId); f.classList.add('dragging'); }
+  f.scrollLeft = fDrag.left - dx;
+});
+const fDragEnd = () => { fDrag.on = false; $('#filters').classList.remove('dragging'); };
+$('#filters').addEventListener('pointerup', fDragEnd);
+$('#filters').addEventListener('pointercancel', () => { fDragEnd(); fDrag.moved = false; });
 function filterEdges() {
   const f = $('#filters'), more = f.scrollWidth - f.clientWidth;
   f.classList.toggle('more-l', more > 1 && f.scrollLeft > 1);
