@@ -961,11 +961,20 @@ function toMd(node) {
 }
 const cleanMd = s => s.replace(/[ \t]+\n/g, '\n').replace(/^\n+|\s+$/g, '');
 
-function inline(s) {
+/* A long bare address, shown shortened ("https://www.google.com/maps/place/Ru…"); the link and its
+   tooltip keep all of it. `url` is escaped already, so it is unescaped to be cut, then escaped again. */
+const LINK_SHOWN = 36;
+const unesc = s => s.replace(/&(amp|lt|gt|quot|#39);/g, (m, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
+function shortUrl(url) { const raw = unesc(url); return raw.length > LINK_SHOWN + 4 ? esc(raw.slice(0, LINK_SHOWN)) + '…' : url; }
+/* short: shorten long bare addresses (for display; the editor shows them whole, so it saves them as they are). */
+function inline(s, short = false) {
   /* [text](url) and bare URLs in one pass, so a URL in a link's text is not linked again inside it. */
   return esc(s)
-    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, text, href, pre, url) =>
-      text ? `<a href="${href}" target="_blank" rel="noopener">${text}</a>` : `${pre}<a href="${url}" target="_blank" rel="noopener">${url}</a>`)
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, text, href, pre, url) => {
+      if (text) return `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+      const shown = short ? shortUrl(url) : url;
+      return `${pre}<a href="${url}"${shown !== url ? ` title="${url}"` : ''} target="_blank" rel="noopener">${shown}</a>`;
+    })
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
     .replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/g, '<u>$1</u>');
@@ -974,10 +983,10 @@ function inline(s) {
    them, so toMd gives back the same text: blank lines, line breaks and bullet markers included). */
 function mdToHtml(md, lines = false) {
   const out = []; let ul = null, para = [];
-  const flushP = () => { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
+  const flushP = () => { if (para.length) { out.push('<p>' + para.map(l => inline(l, true)).join('<br>') + '</p>'); para = []; } };
   for (const line of String(md || '').split('\n')) {
     const m = line.match(/^(\s*[-*•]\s+)(.*)$/);
-    if (m) { flushP(); (ul ||= []).push(`<li${m[1] === '- ' ? '' : ` data-m="${esc(m[1])}"`}>` + inline(m[2]) + '</li>'); continue; }
+    if (m) { flushP(); (ul ||= []).push(`<li${m[1] === '- ' ? '' : ` data-m="${esc(m[1])}"`}>` + inline(m[2], !lines) + '</li>'); continue; }
     if (ul) { out.push('<ul>' + ul.join('') + '</ul>'); ul = null; }
     if (lines) out.push('<div>' + (line.trim() ? inline(line) : '<br>') + '</div>');
     else if (!line.trim()) flushP(); else para.push(line);
@@ -2775,7 +2784,7 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

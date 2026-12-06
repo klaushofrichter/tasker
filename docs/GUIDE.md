@@ -114,7 +114,9 @@ without one. The description supports bold, italic, bullets and links. Google Ta
 stores plain text, so Tasker saves the formatting the way people write it in plain text
 (`**bold**`, `*italic*`, `- item`, and a link as `its text (https://…)`), which reads naturally in
 Gmail and the Google Tasks apps, and shows it formatted. A description written in Google is saved
-exactly as it was unless you change it in Tasker.
+exactly as it was unless you change it in Tasker. A long web address shows shortened in the details
+(`https://www.google.com/maps/place/Ru…`), still a link to all of it; hover over it to see it whole.
+The editor shows it whole.
 
 **File → New List…** makes a list (with Google sync on, in Google at the next sync). **File →
 Delete List…** deletes a list **and its tasks**, open and completed, as Google Tasks does; the

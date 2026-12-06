@@ -214,6 +214,13 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const h = T.inline('[see https://a.example](https://b.example) and https://c.example');
     check(h === '<a href="https://b.example" target="_blank" rel="noopener">see https://a.example</a> and <a href="https://c.example" target="_blank" rel="noopener">https://c.example</a>', 'notes: a URL in a link\'s text is not a second link inside it: ' + h);
+    const long = 'https://www.google.com/maps/place/Rudy+%26+Paco/@29.30,-94.79,16z/data=!4m6&entry=ttu';
+    const shown = T.mdToHtml('Dinner: ' + long + '\n- also ' + long);
+    check((shown.match(/<a href="https:\/\/www\.google\.com\/maps\/place\/Rudy\+%26\+Paco\/@29\.30,-94\.79,16z\/data=!4m6&amp;entry=ttu" title="[^"]+" target="_blank" rel="noopener">https:\/\/www\.google\.com\/maps\/place\/Ru…<\/a>/g) || []).length === 2,
+      'a long address shows shortened, the link and tooltip whole: ' + shown);
+    check(T.mdToHtml('https://c.example/short').includes('>https://c.example/short</a>'), 'a short address shows whole');
+    const ed = T.mdToHtml('See ' + long, true);
+    check(ed.includes('>' + long.replace(/&/g, '&amp;') + '</a>'), 'the editor shows a long address whole, so it is saved unchanged');
   }
   await T.openRestore(); await T.previewRestore(JSON.stringify(edited), 'Tasker test.json');
   check($('#rsheet').classList.contains('open') && !$('#rsGo').disabled && /3 filters/.test($('#rsPrev').textContent), 'restore previews the file');
