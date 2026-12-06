@@ -1,7 +1,7 @@
 # Tasker: tour, script
 
 A feature tour with a short "why". Recorded from the browser preview's sample tasks by
-`npm run video`, which writes `dist/video/tasker-tour.mp4` (1920×1080, 30 fps, about 2:00) and
+`npm run video`, which writes `dist/video/tasker-tour.mp4` (1920×1080, 30 fps, about 1:55) and
 `dist/video/tasker-tour-thumbnail.png`. The dates come from the day of recording. The
 narration is one file per scene in `scripts/video/vo/` (FLAC), made with Higgsfield (model `seed_audio`, preset
 voice **Nadine**). Each scene lasts as long as its line and its actions, whichever is longer, plus a short hold on a few scenes.
@@ -44,6 +44,6 @@ voice **Nadine**). Each scene lasts as long as its line and its actions, whichev
 
 **Chapters:** 0:00 Intro · 0:10 Filters, not lists · 0:22 Days at a glance · 0:27 Rescheduling ·
 0:37 Times, repeats, deadlines · 0:45 The next time · 0:52 Simple formatting · 1:04 Load ·
-1:18 Briefing · 1:26 Menu bar · 1:33 Local first, then synced · 1:43 Compatible and open source
+1:13 Briefing · 1:22 Menu bar · 1:28 Local first, then synced · 1:39 Compatible and open source
 
 (The chapter times are from the first recording; `make.mjs` prints each scene's start.)
