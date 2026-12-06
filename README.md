@@ -97,53 +97,72 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
 
 ## Features
 
-- **Menu bar:** the ten nearest tasks with a due date (overdue first), a count of what is due, and
-  quick actions to add a task, open Tasker, refresh, and sync (when there are unsynced changes).
-- **Filters:** a row of filters across the top of the window. Each picks its lists, optional
-  words to look for in the title or description (`Car, very urgent` finds tasks with either),
-  whether tasks need a due date, and optionally only repeating tasks; tasks show in rows by day,
-  those without a date last. Move a date with a click (+0 for today, +1, +2, +7) or by
-  dragging tasks (several at once, with ⌘- or Shift-click) to another day. Edit them with the filter editor.
-  A filter shows how many of its tasks are due today or overdue, in a dark orange badge when any
-  are overdue; hover over it for a summary of its lists and counts.
-- **Task details** open beside the list, with **Open in Google** for tasks synced with Google. Drag the divider to resize (double-click resets it to
-  50:50); Tasker remembers the position. Clicking the date opens a window with
-  quick choices (today, tomorrow, in 3 days, in a week, in a month) and a two-month calendar.
-- **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
-  overdue tasks as their own column and weekends shaded. The title says how many tasks are shown
-  and how many fall outside (due later, or without a date). Hover over a day to list its tasks;
-  click a day to keep it (it gets a frame; click again to let go), and click a task to open it.
+What sets Tasker apart from Google Tasks comes first; the rest follows.
+
+- **Filters, not lists:** Google Tasks shows one list at a time. In Tasker the window shows a
+  filter, and a task's list is just one thing a filter can pick by. Each filter picks its lists,
+  optional words to look for in the title or description (`Car, very urgent` finds tasks with
+  either), whether tasks need a due date, and optionally only repeating tasks. Tasks show in rows
+  by day, with "N days overdue" on past days and tasks without a date last. A filter shows how
+  many of its tasks are due today or overdue, in a dark orange badge when any are overdue; hover
+  over it for a summary. The filter row scrolls sideways when there are many.
+- **Your changes, then sync** (with Google sync): new tasks, edits, list moves and ticking tasks
+  done all stay on your computer (orange dot) until you sync. A changed task's details show what
+  changed (was → now) with **Undo changes**; **Discard** drops them all. When a task changed both
+  in Google and in Tasker, a dialog shows the two versions side by side and you choose per task;
+  keeping yours only overrides the fields you changed.
 - **Briefing** (the sparkle button, or View → Briefing…): Claude sums up what is overdue, due today
   and coming up in the next 7 days, suggests what to start with, and adds a note to each group. The
   task lists in it come from Tasker; only the words are Claude's. It uses Sonnet with medium effort
   unless you choose another model or effort in Settings, where you can also turn it off. Each
   briefing sends those tasks' titles, lists, dates and the start of their descriptions to Claude
   and uses some of your Claude usage; nothing else in Tasker uses Claude.
-- **Times, repeats and deadlines:** a time of day, a repeat (daily, weekdays, weekly on chosen
-  days, monthly by day or weekday, yearly, any interval, with an end date or count) and a
-  deadline, as in Google Tasks. When you complete a repeating task, its next time shows as Google
-  Tasks shows it.
-- **Dates** show the year when it isn't this year.
-- **Rich descriptions:** bold, italic, bullets and links. Google Tasks stores plain text, so
+- **Simple formatting:** bold, italic, bullets and links. Google Tasks stores plain text, so
   Tasker saves them as plain-text conventions that read naturally in Gmail and the Google Tasks
   apps too (`**bold**`, `*italic*`, `- item`, `the cabin list (https://…)`), and shows them
-  formatted. A description written elsewhere is kept exactly as it is unless you change it.
-- **Local-first editing** (with Google sync): new tasks, edits, list moves and ticking tasks done
-  all stay on your Mac (orange dot) until you sync. A changed task's details show what changed
-  (was → now) with **Undo changes**; **Discard** drops them all.
-- **Conflict resolution:** when a task changed both in Google and in Tasker, a dialog shows the two
-  versions side by side and you choose per task: keep yours or use Google's. Keeping yours only
-  overrides the fields you changed; Google's other changes are kept.
+  formatted. Click a description in the details to edit it in place. A description written
+  elsewhere is kept exactly as it is unless you change it.
+- **Quick rescheduling:** +0 (today), +1, +2 and +7 on overdue tasks (+1, +2, +7 on today's), in
+  the list and in the details; drag tasks to another day, several at once with ⌘- or Shift-click
+  (the list scrolls when you drag near its edge); or click the date for quick choices (today,
+  tomorrow, in 2 days, in a week, in a month) and a two-month calendar.
+- **The next time, right away:** times of day, repeats (daily, weekdays, weekly on chosen days,
+  monthly by day or weekday, yearly, any interval, with an end date or count) and deadlines, as in
+  Google Tasks. When you complete a repeating task, Tasker shows its next time at once, as a faded
+  row; Gmail's Tasks panel and Google's APIs list it only on its date.
+- **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
+  overdue tasks as their own column and weekends shaded. The title says how many tasks are shown
+  and how many fall outside (due later, or without a date). Hover over a day to list its tasks;
+  click a day to keep it (it gets a frame; click again to let go), and click a task to open it.
+- **Menu bar:** the ten nearest tasks with a due date (overdue first), a count of what is due, and
+  quick actions to add a task, open Tasker, refresh, and sync (when there are unsynced changes);
+  a tray icon on Windows and Linux.
+- **Task details** open beside the list, with **Open in Google** for tasks synced with Google, and
+  **Open in Gmail** for tasks made from an email. Drag the divider to resize (double-click resets
+  it to 50:50).
+- **Lists:** File → New List… and Delete List…, or a new list right from the edit window. Deleting
+  a list deletes its tasks, as in Google Tasks.
+- **With or without Google:** use Tasker on its own, with tasks only on your computer, or synced
+  with Google Tasks. **Export and restore** everything: tasks, lists, filters and settings (see
+  below).
 - **Settings** (File → Tasker Settings…): Google sync on or off, appearance (System, Light or
   Dark), what the menu bar shows, the days shown in Load, how often to check Google Tasks for
   changes, Briefing (on or off, model and effort), a confirmation when quitting with unsynced
   changes, and hiding the development lists.
   The footer shows the version, as does **About Tasker** (Help menu, or the top of the **≡** menu on Windows and Linux).
-- **Export and restore** of everything: tasks, lists, filters and settings (see below).
+- **No server, open source:** Tasker talks to Google from your computer; the code is MIT-licensed.
 
 ## Screenshots
 
 <table>
+  <tr>
+    <td width="50%"><img src="docs/images/changes.png" alt="Details of a changed task: was and now, with Undo changes"><br><b>Not synced yet:</b> what changed, was → now, with Undo changes.</td>
+    <td width="50%"><img src="docs/images/next-time-dark.png" alt="The next time of a repeating task, shown as a faded row, dark mode"><br><b>The next time</b> of a repeating task, shown as soon as one is done.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/multi-select-dark.png" alt="Three tasks selected, dark mode"><br><b>Several tasks</b> selected, to drag to another day together.</td>
+    <td width="50%"><img src="docs/images/briefing-dark.png" alt="Briefing written by Claude, dark mode"><br><b>Briefing:</b> Claude sums up overdue, today and coming up; the lists are Tasker's.</td>
+  </tr>
   <tr>
     <td width="50%"><img src="docs/images/load-dark.png" alt="Load: open tasks per day for the next two weeks, dark mode"><br><b>Load:</b> open tasks per day, weekends shaded; the picked day is framed.</td>
     <td width="50%"><img src="docs/images/conflict.png" alt="Resolve changes dialog"><br><b>Conflicts:</b> a task changed in Google and in Tasker, side by side.</td>
@@ -153,16 +172,12 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
     <td width="50%"><img src="docs/images/main-dark.png" alt="Main window in dark mode"><br><b>Dark mode</b>, following the system or set in Settings.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/filters-dark.png" alt="Filter editor, dark mode"><br><b>Filters:</b> pick lists, due-date rule and layout.</td>
+    <td width="50%"><img src="docs/images/filters-dark.png" alt="Filter editor, dark mode"><br><b>Filters:</b> lists, words, due dates and repeats.</td>
     <td width="50%"><img src="docs/images/settings.png" alt="Tasker Settings"><br><b>Settings</b>, in the File menu.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/menu-bar.png" alt="Tasker's menu in the macOS menu bar"><br><b>Menu bar:</b> the nearest due tasks and quick actions (an illustration drawn from the same items Tasker gives macOS).</td>
     <td width="50%"><img src="docs/images/due-date-dark.png" alt="Due date window, dark mode"><br><b>Due date:</b> quick choices and a two-month calendar.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/briefing-dark.png" alt="Briefing written by Claude, dark mode"><br><b>Briefing:</b> Claude sums up overdue, today and coming up; the lists are Tasker's.</td>
-    <td width="50%"></td>
   </tr>
 </table>
 

@@ -55,6 +55,28 @@ try {
     await row(page, 'Review the Tasker release notes').locator('.ck').click();
     await row(page, 'Send quarterly invoice').click();
     await shot(page, `main${sfx}.png`);
+
+    // What changed and isn't synced yet: was → now, orange dots, Undo changes.
+    await page.evaluate(() => {
+      const T = window.__taskerSample, t = T.S.tasks.find(x => x.title.startsWith('Send quarterly invoice'));
+      T.setRecords(T.E.edit(T.S.records, t, { ...t, due: T.addDays(T.todayKey(), 1), notes: t.notes + '\nAsk **Sam** to approve it first.' }));
+      T.select(t.key);
+    });
+    await shot(page, `changes${sfx}.png`);
+    await page.click('#dRevert');
+
+    // A repeating task done: its next time is shown at once (Home filter, faded row).
+    await page.click('#filters [data-f="home"]');
+    await page.locator('.row.virt', { hasText: 'Water the plants' }).first().click();
+    await shot(page, `next-time${sfx}.png`);
+    await page.click('#filters [data-f="default"]');
+
+    // Several tasks selected (⌘-click), to drag to another day together.
+    const movable = page.locator('#list .row[draggable]');
+    await movable.nth(1).click(); await movable.nth(2).click({ modifiers: ['Meta'] }); await movable.nth(3).click({ modifiers: ['Meta'] });
+    await shot(page, `multi-select${sfx}.png`);
+    await page.keyboard.press('Escape');
+    await row(page, 'Send quarterly invoice').click();
     // Menu-bar menu (light only). macOS draws the real one, so this is a picture of it, made from the same items,
     // icon and count that Tasker hands to macOS (trayModel in app/index.html).
     if (scheme === 'light') {

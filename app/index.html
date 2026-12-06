@@ -1307,7 +1307,7 @@ function renderDetail() {
   const k = dueOf(t), tk = todayKey();
   if (t.virtual) {
     $('#detail').innerHTML = `${CLOSE_BTN}<h3>${esc(t.title || '(untitled)')}</h3>
-      <div class="meta"><span class="pill">${esc(dayLabel(k))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</span><span class="pill">${REPEAT_ICON} ${esc(repeatText(t.repeat))}</span><span class="pill">${esc(listName(t.listId))}</span></div>
+      <div class="meta"><span class="pill">${esc(dayLabel(k))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</span><span class="pill">${REPEAT_ICON} ${esc(repeatText(t.repeat))}</span></div>
       <p class="vnote">The next time this repeating task comes up. ${isLocal() ? '' : 'Google makes it a task of its own on its date; then it can be changed and completed here too.'}</p>
       <div class="dbar"><button class="btn" id="dLast">Show the last one</button></div>`;
     return;

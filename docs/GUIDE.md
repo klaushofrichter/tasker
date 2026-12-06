@@ -8,6 +8,13 @@ The guide describes the Mac. On **Windows and Linux** the **File**, **View** and
 in the **≡** button in the toolbar, shortcuts use **Ctrl** instead of ⌘, and the menu-bar list is a
 tray icon.
 
+How Tasker differs from Google Tasks, in short: **filters** decide what the window shows (a
+task's list is one thing a filter picks by, next to due dates, words and repeats); your
+**changes stay on your computer** until you sync, where you can see and undo them; a **briefing**
+from Claude; **simple formatting** in descriptions that still reads well as plain text in Gmail;
+one-click **rescheduling**; the **next time** of a repeating task shown right away; and the
+**menu bar**.
+
 ## First start and sample tasks
 
 ![Welcome screen](images/welcome.png)
@@ -46,12 +53,16 @@ own tasks wait untouched, unsynced changes included.
   onto **Without Due Date** removes its date (not for a repeating task, which keeps one).
 - **Several tasks at once:** ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task,
   Shift-click selects a range. Drag one of them and they all move; Esc clears the selection.
+
+  ![Three tasks selected](images/multi-select.png)
 - **Repeating tasks** have a repeat icon before the title; hover over it to see the rule.
 - **Tick the circle** to mark a task done. With Google sync on, like every edit, it stays on your
   Mac until you sync (the orange dot marks unsynced changes); with sync off it is saved at once.
   A changed task's details show **Not synced yet**: each changed field with its value in Google
   and its new one (a description only by its length), a dot on those fields, and **Undo changes**,
   which brings the task back as Google has it. A new task shows **Delete draft** instead.
+
+  ![A changed task's details: Not synced yet, with Undo changes](images/changes.png)
 - **Tasks from Gmail** (added with Gmail's *Add to Tasks*) show a small envelope after the title;
   the details have **Open in Gmail** with the email's subject. Tasks assigned to you in Google Docs
   or Chat get a link icon and **Open in Google Docs** or **Open in Google Chat**. Tasker keeps these
@@ -120,8 +131,8 @@ Below the date, the editor has three more fields:
 What these do in Google Tasks:
 
 - **Completing a repeating task** keeps the series going. The next time comes up as a faded row with
-  a repeat icon instead of a checkbox, as it does in Google Tasks. Once Google lists it as a task of
-  its own, Tasker shows that task at the next refresh, and it can be changed and ticked off like any
+  a repeat icon instead of a checkbox, right away (Gmail's Tasks panel shows it only on its date).
+  Once Google lists it as a task of its own, Tasker shows that task at the next refresh, and it can be changed and ticked off like any
   task.
 - **Changing the repeat or time** of a repeating task changes it for every coming occurrence. The
   date and title change only this one.
@@ -130,6 +141,8 @@ What these do in Google Tasks:
   task with a new repeating one. If the task came from an email, the new one loses that link, and
   the editor tells you before you save.
 - With Google sync off, Tasker makes the next occurrence itself when you complete one.
+
+![The next time of a repeating task, as a faded row](images/next-time.png)
 
 These fields come from Google's Tasks MCP server (see [SETUP.md](SETUP.md)). If it can't be
 reached, they are greyed out with the reason, and everything else keeps working.
