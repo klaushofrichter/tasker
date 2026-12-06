@@ -23,19 +23,24 @@ voice **Nadine**). Each scene lasts as long as its line and its actions, whichev
 
 ## For YouTube
 
-**Title:** Tasker: Google Tasks as a real desktop app (60-second tour)
+**Title:** Tasker: Google Tasks as a desktop app, with filters, a Claude briefing and more (tour)
 
 **Description:**
 
-> Tasker gives Google Tasks a window of its own: your week day by day, filters across lists, times,
-> repeats and deadlines, a load chart, a briefing from Claude, and local-first editing with conflict
-> resolution. In the menu bar, on Mac, Windows and Linux. Google sync is optional.
+> Tasker is a desktop app for Google Tasks that stays fully compatible with it. Filters instead of
+> lists (by list, due date, words and repeats), rescheduling in one click or by dragging several
+> tasks at once, times, repeats and deadlines, the next time of a repeating task right away, simple
+> formatting that still reads well in Gmail, a load chart, a briefing from Claude, a menu-bar list,
+> and local-first editing: see and undo your changes, and choose when a task changed in both places.
+> On Mac, Windows and Linux; Google sync is optional.
 >
-> Free and open source (MIT): https://github.com/klaushofrichter/tasker
+> Free and open source (MIT), so a change with Claude takes minutes, with automatic tests:
+> https://github.com/klaushofrichter/tasker
 >
 > The tasks in this video are sample data. Narration: AI voice.
 
-**Chapters:** 0:00 Intro · 0:05 Why Tasker · 0:12 Days and filters · 0:20 Times, repeats, deadlines ·
-0:28 Next occurrence · 0:33 Load · 0:37 Briefing · 0:42 Sync and conflicts · 0:50 Menu bar · 0:57 Get it
+**Chapters:** 0:00 Intro · 0:09 Filters, not lists · 0:22 Days at a glance · 0:26 Rescheduling ·
+0:36 Times, repeats, deadlines · 0:44 The next time · 0:51 Simple formatting · 1:02 Load ·
+1:07 Briefing · 1:13 Menu bar · 1:19 Local first, then synced · 1:29 Compatible and open source
 
 (The chapter times are from the first recording; `make.mjs` prints each scene's start.)

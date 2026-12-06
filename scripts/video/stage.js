@@ -24,6 +24,23 @@
       const r = document.createElement('div'); r.className = 'ring'; r.style.left = px + 'px'; r.style.top = py + 'px'; document.body.append(r); setTimeout(() => r.remove(), 700);
       elOf(sel).click(); await sleep(250);
     },
+    /* ⌘-click (Ctrl-click elsewhere): adds a task to the selection. */
+    async mclick(sel) {
+      await this.point(sel);
+      const r = document.createElement('div'); r.className = 'ring'; r.style.left = px + 'px'; r.style.top = py + 'px'; document.body.append(r); setTimeout(() => r.remove(), 700);
+      elOf(sel).dispatchEvent(new (app().MouseEvent)('click', { bubbles: true, metaKey: true, ctrlKey: true })); await sleep(250);
+    },
+    /* Drags an element onto another, the pointer gliding between them (HTML drag and drop events). */
+    async drag(from, to) {
+      const a = elOf(from), b = elOf(to), W = app(), dt = new W.DataTransfer();
+      await this.point(a);
+      a.dispatchEvent(new W.DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      const [x, y] = this.where(b); $('#ptr').style.transition = 'transform 1.1s ease,opacity .3s'; $('#ptr').style.transform = `translate(${x - 6}px,${y - 4}px)`; px = x; py = y;
+      for (let i = 0; i < 6; i++) { b.dispatchEvent(new W.DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt })); await sleep(200); }
+      b.dispatchEvent(new W.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      a.dispatchEvent(new W.DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+      await sleep(300); $('#ptr').style.transition = '';
+    },
     hidePtr() { $('#ptr').classList.remove('on'); },
     async type(sel, text, ms = 55) { const el = doc().querySelector(sel); el.focus(); el.value = ''; for (const ch of text) { el.value += ch; el.dispatchEvent(new (app().Event)('input', { bubbles: true })); await sleep(ms); } },
     set(sel, v) { const el = doc().querySelector(sel); el.value = v; el.dispatchEvent(new (app().Event)('input', { bubbles: true })); el.dispatchEvent(new (app().Event)('change', { bubbles: true })); },
