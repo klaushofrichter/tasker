@@ -1,4 +1,4 @@
-// The product video: a tour of Tasker, about 1:48, recorded from the browser preview's sample tasks.
+// The product video: a tour of Tasker, about 2:00, recorded from the browser preview's sample tasks.
 //   npm run video        writes dist/video/tasker-tour.mp4 (1920×1080, 30 fps, H.264, AAC) and a thumbnail
 // Needs ffmpeg and Playwright's Chromium. The narration is one file per scene in scripts/video/vo/
 // (01.flac … 12.flac; see scripts/video/script.md for the text); a scene lasts as long as its line
@@ -22,7 +22,7 @@ await scene(0, async () => {
 // 2. Filters, not lists
 await scene(1, async () => {
   await S(() => { stage.card(''); stage.blur(false); });
-  await cap('Filters, not lists', 'A list is one thing a filter picks by, next to due dates, words and repeats');
+  await cap('Filters, not lists', 'Filters work across lists: a list is one thing a filter picks by, next to words and due dates');
   await S(() => stage.click('.chip[data-f="home"]')); await wait(700);
   await S(() => stage.click('.chip[data-f="work"]')); await wait(700);
   await S(() => stage.click('#editF')); await wait(500);
@@ -41,7 +41,7 @@ await scene(2, async () => {
 });
 // 4. Quick rescheduling, drag, several at once
 await scene(3, async () => {
-  await cap('Reschedule in one click', '+0, +1, +2, +7, or drag tasks (several at once) to another day');
+  await cap('Reschedule in one click', 'One or two days, or a week; or drag tasks (several at once) to another day');
   await S(() => stage.click(stage.find('#list .row', 'Send quarterly invoice').querySelectorAll('[data-mv]')[1])); await wait(900);   // +1 (after +0)
   await S(() => stage.click(stage.find('#list .row', 'Weekly review'))); await wait(300);
   await S(() => stage.mclick(stage.find('#list .row', 'Book flights'))); await wait(500);
@@ -52,7 +52,7 @@ await scene(3, async () => {
 // 5. Times, repeats, deadlines
 await scene(4, async () => {
   await S(() => stage.hidePtr());
-  await cap('Times, repeats and deadlines', 'As in Google Tasks, like every other Thursday');
+  await cap('Times, repeats and deadlines', 'As in Google Tasks: every other Thursday, say');
   await S(() => stage.click('#addBtn')); await wait(400);
   await S(() => stage.type('#fTitle', 'Take out the trash', 35));
   const thu = await S(() => { const T = stage.T; let k = T.addDays(T.todayKey(), 1); while (new Date(k + 'T12:00').getDay() !== 4) k = T.addDays(k, 1); return k; });
@@ -64,10 +64,9 @@ await scene(4, async () => {
 });
 // 6. The next time, right away
 await scene(5, async () => {
-  await cap('Done? The next one is already there', 'Tasker shows the next time of a repeating task right away');
-  await S(() => stage.click('.chip[data-f="home"]')); await wait(500);
-  await S(() => stage.click(stage.find('#list .row', 'Take out the recycling').querySelector('[data-ck]'))); await wait(900);
-  await S(() => stage.click([...document.querySelector('#app').contentDocument.querySelectorAll('#list .row.virt')].find(r => r.textContent.includes('recycling'))));
+  await cap('Done? The next one is already there', 'Thursday in two weeks shows up right away');
+  await S(() => stage.click(stage.find('#list .row', 'Take out the trash').querySelector('[data-ck]'))); await wait(900);
+  await S(() => stage.click([...document.querySelector('#app').contentDocument.querySelectorAll('#list .row.virt')].find(r => r.textContent.includes('trash'))));
   await wait(600);
 }, 1.5);
 // 7. Simple formatting, edited in place
@@ -83,19 +82,26 @@ await scene(6, async () => {
   await wait(900);
   await inApp(d => d.querySelector('#detail .notes').blur()); await wait(400);
 });
-// 8. Load
+// 8. Load, evened out right there. The moves are taken back after it (out of sight), so the briefing,
+// written for the sample tasks as they were, still fits.
+let beforeLoad = null;
 await scene(7, async () => {
   await S(() => stage.hidePtr());
-  await cap('See the load ahead', 'Open tasks per day, overdue first');
+  beforeLoad = await S(() => stage.T.S.records);
+  await cap('See the load ahead, and even it out', 'Open tasks per day; move one a day back or forward in one click');
   await S(() => stage.click('#loadBtn')); await wait(1300);
-  await S(() => { const cols = [...document.querySelector('#app').contentDocument.querySelectorAll('#ldChart .lcol')].filter(c => c.dataset.k !== 'late'); return stage.click(cols.sort((a, b) => (+b.textContent || 0) - (+a.textContent || 0))[0]); });
-  await wait(900);
+  await S(() => { const tk = stage.T.todayKey(), cols = [...document.querySelector('#app').contentDocument.querySelectorAll('#ldChart .lcol')].filter(c => c.dataset.k !== 'late' && c.dataset.k > tk); return stage.click(cols.sort((a, b) => (+b.textContent || 0) - (+a.textContent || 0))[0]); });
+  await wait(1000);
+  const move = (label, i) => S(([label, i]) => { const li = document.querySelector('#app').contentDocument.querySelectorAll('#ldDay li')[i]; const b = li && [...li.querySelectorAll('.qa button')].find(x => x.textContent === label); return b ? stage.click(b) : null; }, [label, i]);
+  await move('+1', 1); await wait(1400);   // the second task: a day later
+  await move('−1', 0); await wait(1400);   // the first: a day earlier
 });
 // 9. Briefing. The browser preview has no Claude, and its stand-in writes one plain line; for the
 // video, a briefing written by Claude for these sample tasks (as they are by this scene), after the
 // same short wait as in the app.
 await scene(8, async () => {
   await S(() => stage.click('#ldClose')); await wait(200);
+  await S(r => stage.T.setRecords(r), beforeLoad);
   await cap('A briefing from Claude', 'What is overdue, what is today, and where to start');
   await S(brief => { stage.T.SAMPLE = async prompt => {
     const data = JSON.parse(prompt.slice(prompt.lastIndexOf('Tasks:\n') + 7)), all = [...data.overdue, ...data.today, ...data.upcoming];

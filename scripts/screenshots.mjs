@@ -87,7 +87,19 @@ try {
     await bar.close();
     }
 
-    // Briefing (the preview's stand-in for Claude writes the words).
+    // Briefing. The preview has no Claude, and its stand-in writes one plain line; as in the tour
+    // video, a briefing written by Claude for these sample tasks (as they are here) stands in.
+    await page.evaluate(brief => { window.__taskerSample.SAMPLE = async prompt => {
+      const data = JSON.parse(prompt.slice(prompt.lastIndexOf('Tasks:\n') + 7)), all = [...data.overdue, ...data.today, ...data.upcoming];
+      const ref = start => all.find(t => t.title.startsWith(start))?.ref;
+      return { text: JSON.stringify({ ...brief, focus: brief.focus.map(([t, why]) => ({ ref: ref(t), why })).filter(f => f.ref) }), modelApplied: 'claude-sonnet-5-5' };
+    }; }, {
+      summary: "Two things are late and today holds a single call, so this is a good day to catch up. Tomorrow is the crowded one: the stand-up, the hiring plan with Sam, the weekly review and the flights all land together, so clear the overdue pair today.",
+      focus: [['Send quarterly invoice', 'Two days late, and accounting is waiting for it.'], ['Call the plumber', 'The boiler already clicks twice before starting; book the visit now.'], ['Book flights', 'The hotel block closes on the 15th; compare nonstop options first.']],
+      overdue: 'The Northwind invoice is two days late: use the new template and copy accounting. The plumber call slipped from yesterday.',
+      today: "Just one: confirm Tuesday with Dr. Patel's office at 9:30, and ask whether the lab results are in.",
+      upcoming: 'Tomorrow is full: stand-up, the hiring plan with Sam, the weekly review, the flights and the dry cleaning. Then it eases: the car registration (deadline on the 15th) and the API proposal, the offsite slides midweek.',
+    });
     await page.click('#briefBtn');
     await page.waitForSelector('#bsheet.open .bfocus');
     await shot(page, `briefing${sfx}.png`);
@@ -111,6 +123,19 @@ try {
     await page.click('#feList [data-fid="home"]');
     await shot(page, `filters${sfx}.png`);
     await page.click('#feCancel');
+
+    // A file dropped on a task: uploaded to Google Drive, a link in the description (the drop
+    // outline shows where files go).
+    // As synced already (in the sample store), so the details show only the description.
+    const keep = await page.evaluate(async () => {
+      const T = window.__taskerSample, g = T.S.sampleStore.find(x => x.title.startsWith('Prepare slides for the team offsite')), was = g.notes;
+      g.notes = (was ? was + '\n' : '') + 'Agenda: offsite-agenda.pdf (https://drive.google.com/file/d/1aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT/view)';
+      await T.refresh('auto'); T.select(T.S.tasks.find(x => x.id === g.id).key); document.querySelector('#detail').classList.add('dropf');
+      return was ?? null;
+    });
+    await shot(page, `attachments${sfx}.png`);
+    await page.evaluate(async was => { const T = window.__taskerSample, g = T.S.sampleStore.find(x => x.title.startsWith('Prepare slides for the team offsite')); g.notes = was ?? undefined; if (was == null) delete g.notes; document.querySelector('#detail').classList.remove('dropf'); await T.refresh('auto'); }, keep);
+    await row(page, 'Send quarterly invoice').click();
 
     // Load view, a busy day picked.
     await page.click('#loadBtn');
