@@ -274,7 +274,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .qa button{font:inherit;font-size:12px;color:var(--mute);background:none;border:1px solid var(--line);border-radius:6px;padding:0 7px;line-height:20px;cursor:pointer}
 .qa button:hover{color:var(--ink);border-color:var(--mute)}
 /* While a sync with Google runs, tasks can't be changed (see setRecords): the controls rest. */
-body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar{opacity:.4;pointer-events:none}
+body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #detail .qa,body.gsync #detail .notes{opacity:.4;pointer-events:none}
 .row .dl{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 6px;margin-left:8px;vertical-align:2px}
 .row .dl.hot{color:var(--acc-ink);border-color:var(--acc)}
 .row.virt{opacity:.62}.row.virt .t{font-style:italic}
@@ -283,6 +283,8 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar{opacity:.4;po
 .vnote{color:var(--mute);font-size:14px;margin:0 0 16px}
 /* Unsynced changes in the details: an orange dot on each changed field, and a box with was → now. */
 .chg::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
+.notes:not(.inl){cursor:text;border-radius:6px;margin:-4px -6px;padding:4px 6px}.notes:not(.inl):hover{background:var(--hover)}
+.notes.inl{min-height:90px;max-height:none;border-radius:8px}
 .notes.chg{border-left:2px solid var(--acc);padding-left:10px}.notes.chg::after{display:none}
 .unsync{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:13px}
 .unsync b{display:block;font-size:12px;letter-spacing:.02em;text-transform:uppercase;color:var(--acc-ink);margin-bottom:6px}
@@ -973,17 +975,18 @@ const MAIL_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" s
 const LINK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
 /* What every row of one render shares: today, whether rows name their list, the quick-move buttons. */
 function rowCtx(ck) {
-  const tk = todayKey(), btns = moves => `<span class="qa">${moves.map(([label, k]) => `<button type="button" data-mv="${k}" title="Move to ${esc(fmtLong(k))}">${label}</button>`).join('')}</span>`;
+  const tk = todayKey(), btns = days => `<span class="qa">${days.map(n => { const k = addDays(tk, n); return `<button type="button" data-mv="${k}" title="Move to ${esc(fmtLong(k))}">+${n}</button>`; }).join('')}</span>`;
   return { ck, tk, lists: curF().lists.length !== 1 && S.lists.length > 1,
     /* Quick moves, counted from today: an overdue task +0 (today), +1, +2 or +7; one due today the same without +0. */
-    late: btns([0, 1, 2, 7].map(n => ['+' + n, addDays(tk, n)])), today: btns([1, 2, 7].map(n => ['+' + n, addDays(tk, n)])) };
+    late: btns([0, 1, 2, 7]), today: btns([1, 2, 7]) };
 }
+/* A task's quick-move buttons (in its row and its details), if it has any. */
+const quickMoves = (t, due, c) => !movable(t) || !due ? '' : due < c.tk ? c.late : due === c.tk ? c.today : '';
 function rowHtml(t, c) {
   const sub = plain(t.notes), tk = c.tk, rt = t.repeat && repeats(t) ? repeatText(t.repeat) : '';
   const tags = (t.time ? `<span class="tm">${esc(fmtTime(t.time))}</span>` : '')
     + (rt ? `<span class="rpi" data-tip="Repeats ${esc(rt.replace(/^./, ch => ch.toLowerCase()))}" aria-label="Repeats: ${esc(rt)}">${REPEAT_ICON}</span>` : '');
-  const due = dueOf(t), drag = movable(t);
-  const qa = !drag || !due ? '' : due < tk ? c.late : due === tk ? c.today : '';
+  const due = dueOf(t), drag = movable(t), qa = quickMoves(t, due, c);
   const dl = (t.deadline ? `<span class="dl${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline: ${esc(fmtLong(t.deadline))}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
   const day = due || 'none', ck = c.ck;
   return `<div class="row${t.key === S.sel || S.picked.has(t.key) ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
@@ -1067,7 +1070,7 @@ const addMonths = (k, n) => { const d = keyDate(k), day = d.getDate(); d.setDate
 const DUE_SHORTCUTS = [
   ['today', 'Today', () => todayKey()],
   ['tomorrow', 'Tomorrow', () => addDays(todayKey(), 1)],
-  ['3d', 'In 3 days', () => addDays(todayKey(), 3)],
+  ['2d', 'In 2 days', () => addDays(todayKey(), 2)],   // as the +2 quick move
   ['week', 'In a week', () => addDays(todayKey(), 7)],
   ['month', 'In a month', () => addMonths(todayKey(), 1)],
 ];
@@ -1263,6 +1266,7 @@ function previewSample(prompt) {
 const dayLabel = k => dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k));   // "Tomorrow · Dec 6"
 const CLOSE_BTN = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 function renderDetail() {
+  if (notesEd && document.activeElement?.matches?.('#detail .notes')) return;   // being typed in: left as it is
   if (S.picked.size > 1) {
     $('#main').classList.remove('nodetail');
     const n = [...S.picked].filter(k => findTask(k)).length;
@@ -1302,8 +1306,8 @@ function renderDetail() {
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
   $('#detail').innerHTML = `${CLOSE_BTN}
     <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>
-    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}<span class="pill${moved ? ' chg' : ''}">${esc(listName(t.listId))}</span>${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}</div>
-    ${unsync}<div class="notes${dot('notes')}">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
+    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${quickMoves(t, k, rowCtx(new Set()))}${extraPills}<span class="pill${moved ? ' chg' : ''}">${esc(listName(t.listId))}</span>${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}</div>
+    ${unsync}<div class="notes${dot('notes')}" title="Click to edit the description">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
     ${files}${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}
     <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}</div>`;
 }
@@ -2153,7 +2157,34 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dEdit')) openSheet(t);
   else if (t && e.target.closest('#dRevert')) revert(t);
   else if (t && e.target.closest('#dDue')) openDue(t);
+  else if (t && e.target.closest('#detail .qa [data-mv]')) setDue(t, e.target.closest('[data-mv]').dataset.mv);
+  else if (t && !notesEd && e.target.closest('#detail .notes') && !e.target.closest('a')) startNotes(e);
 });
+/* The description, edited in place: a click makes it an editor (as in the edit window); leaving it
+   keeps the text, as one change (Undo changes takes it back); Esc leaves it as it was. */
+let notesEd = null;   // { key, shown } while the description is edited in place
+function startNotes(e) {
+  const el = $('#detail .notes'), t = findTask(S.sel);
+  if (!el || !t || t.virtual || googleBusy()) return;
+  el.innerHTML = t.notes ? mdToHtml(t.notes, true) : '';
+  notesEd = { key: t.key, shown: el.innerHTML };
+  el.setAttribute('contenteditable', 'true'); el.tabIndex = -1; el.classList.add('ed', 'inl'); el.dataset.ph = 'Add a description…'; el.removeAttribute('title');
+  el.focus();
+  const r = document.caretRangeFromPoint?.(e.clientX, e.clientY);   // the caret where it was clicked
+  if (r && el.contains(r.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+}
+function endNotes(keep) {
+  const ed = notesEd, el = $('#detail .notes'); if (!ed) return;
+  notesEd = null;
+  const t = S.tasks.find(x => x.key === ed.key);
+  if (keep && el && t && el.innerHTML !== ed.shown) {
+    const notes = cleanMd(toMd(el));
+    if (notes !== (t.notes || '') && setRecords(E.edit(S.records, t, { ...t, notes })) !== false) return;
+  }
+  renderDetail();
+}
+$('#detail').addEventListener('focusout', e => { if (notesEd && e.target.matches('.notes')) endNotes(true); });
+$('#detail').addEventListener('keydown', e => { if (notesEd && e.key === 'Escape') { e.stopPropagation(); endNotes(false); } });
 // clicking the backdrop closes a dialog (not the ask and conflict dialogs: they need an answer)
 for (const m of document.querySelectorAll('.modal')) if (m.id !== 'asheet' && m.id !== 'csheet') m.addEventListener('mousedown', e => { if (e.target === m) closeModal(m); });
 document.addEventListener('keydown', e => {

@@ -55,10 +55,14 @@ own tasks wait untouched, unsynced changes included.
   links, also when you move the task to another list, but never creates new ones.
 - **Task details** open on the right. Drag the divider to resize; double-click it to go back to
   50:50. Click the **date** under the title (for example
-  "Today · Fri, Dec 4") to change it: a window offers **Today**, **Tomorrow**, **In 3 days**,
+  "Today · Fri, Dec 4") to change it: a window offers **Today**, **Tomorrow**, **In 2 days**,
   **In a week** and **In a month**, and a calendar of this month and next. A click sets the date and
   closes the window; past days can't be picked. **No date** removes the date, **Cancel** (or Esc)
   leaves it as it is.
+  Next to the date are the same quick moves as in the list (**+0**, **+1**, **+2**, **+7**).
+  Click the **description** (or "No description") to edit it in place; clicking anywhere else
+  keeps it, as a change like one made in the edit window (**Undo changes** takes it back), and Esc
+  leaves it as it was.
 
   ![Due date window](images/due-date.png)
 - The toolbar, left to right: **Briefing** (the sparkle), the filter editor, **Discard** (when there

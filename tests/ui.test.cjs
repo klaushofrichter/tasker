@@ -125,8 +125,8 @@ const { sleep, check, boot } = require('./helpers.cjs');
   check($('#dsheet').classList.contains('open') && d.querySelectorAll('#dsQuick [data-due]').length === 5 && d.querySelectorAll('#dsCals .cal').length === 2, 'date window: five quick choices and two months');
   const days = [...d.querySelectorAll('#dsCals [data-day]')], tk = plus(0);
   check(days.filter(b => b.dataset.day < tk).every(b => b.disabled) && days.filter(b => b.dataset.day >= tk).every(b => !b.disabled) && days.find(b => b.dataset.day === tk)?.classList.contains('today'), 'past days disabled, today and later can be picked');
-  $('#dsQuick [data-due="3d"]').click(); await sleep(30);
-  check(!$('#dsheet').classList.contains('open') && due() === plus(3) && T.S.tasks.find(t => t.key === sel.key).pending, 'In 3 days sets the date locally and closes the window');
+  $('#dsQuick [data-due="2d"]').click(); await sleep(30);
+  check(!$('#dsheet').classList.contains('open') && due() === plus(2) && T.S.tasks.find(t => t.key === sel.key).pending, 'In 2 days sets the date locally and closes the window');
   $('#dDue').click(); $('#dsQuick [data-due="week"]').click(); await sleep(30);
   check(due() === plus(7), 'In a week');
   $('#dDue').click(); $('#dsQuick [data-due="month"]').click(); await sleep(30);
@@ -477,6 +477,37 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check([...SS.picked].every(k => rowOf(k)?.draggable), 'a range picks only tasks a drag can move (not completed or next-time rows)');
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await dropTasks(...keys);
+  }
+  // the details: quick moves next to the date; the description edited in place
+  {
+    const SS = T.S, tk = T.todayKey(), t = await addTask('Details check', T.addDays(tk, -2));
+    T.select(t.key); await sleep(20);
+    const qd = () => [...d.querySelectorAll('#detail .qa button')].map(b => b.textContent).join(',');
+    check(qd() === '+0,+1,+2,+7', 'an overdue task\'s details have the quick moves too: +0, +1, +2, +7');
+    d.querySelector('#detail .qa [data-mv]:nth-child(3)').click(); await sleep(20);
+    check(SS.tasks.find(x => x.key === t.key).due.slice(0, 10) === T.addDays(tk, 2) && SS.sel === t.key && qd() === '', '+2 there moves it two days on (later tasks have none), and it stays selected');
+    const notes = () => $('#detail .notes');
+    check(/No description/.test(notes().textContent), 'no description yet');
+    notes().querySelector('p').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await sleep(10);
+    check((notes().getAttribute('contenteditable') === 'true') && d.activeElement === notes() && notes().textContent === '', 'a click on it makes it an editor in place (empty, with a hint)');
+    notes().innerHTML = '<div>First line</div><div>Second line</div>';
+    w.eval('render()'); check((notes()?.getAttribute('contenteditable') === 'true') && /Second line/.test(notes().textContent), 'a redraw while typing leaves the editor alone');
+    notes().dispatchEvent(new w.FocusEvent('focusout', { bubbles: true })); await sleep(20);
+    const after = SS.tasks.find(x => x.key === t.key);
+    check(after.notes === 'First line\nSecond line' && !(notes().getAttribute('contenteditable') === 'true') && /Second line/.test(notes().textContent), 'leaving it keeps the text as the description');
+    notes().dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await sleep(10);
+    notes().innerHTML = '<div>Thrown away</div>';
+    notes().dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
+    check(SS.tasks.find(x => x.key === t.key).notes === 'First line\nSecond line' && SS.sel === t.key && !(notes().getAttribute('contenteditable') === 'true'), 'Esc leaves it as it was (and keeps the task selected)');
+    await dropTasks(t.key);
+    const t2 = SS.tasks.find(x => !x.pending && x.status !== 'completed' && x.notes && !x.repeat && rowOf(x));
+    T.select(t2.key); await sleep(20);
+    notes().dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await sleep(10);
+    notes().innerHTML += '<div>Added in place</div>';
+    notes().dispatchEvent(new w.FocusEvent('focusout', { bubbles: true })); await sleep(20);
+    check(SS.tasks.find(x => x.key === t2.key).pending && /Added in place/.test(SS.tasks.find(x => x.key === t2.key).notes) && $('#dRevert')?.textContent === 'Undo changes', 'an edit in place is a change like any other, with Undo changes');
+    $('#dRevert').click(); await sleep(20);
+    check(SS.tasks.find(x => x.key === t2.key).notes === t2.notes && !SS.tasks.find(x => x.key === t2.key).pending, 'Undo changes brings the description back');
   }
   // unsynced changes in the details: what changed (was → now), dots on the fields, Undo changes
   {
