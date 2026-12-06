@@ -27,10 +27,11 @@ voice **Nadine**). Each scene lasts as long as its line and its actions, whichev
 
 **Description:**
 
-> Tasker is a desktop app for Google Tasks that stays fully compatible with it. Filters instead of
-> lists (by list, due date, words and repeats), rescheduling in one click or by dragging several
-> tasks at once, times, repeats and deadlines, the next time of a repeating task right away, simple
-> formatting that still reads well in Gmail, a load chart, a briefing from Claude, a menu-bar list,
+> Tasker is a desktop app for Google Tasks, with additional task management features, and fully
+> compatible with it. Filters that work across lists (by list, due date and words), rescheduling by a
+> day, two or a week in one click or by dragging several tasks at once, times, repeats and deadlines,
+> the next time of a repeating task right away, simple formatting that still reads well in Gmail, a
+> load chart to even out the coming days, a briefing from Claude, a menu-bar list,
 > and local-first editing: see and undo your changes, and choose when a task changed in both places.
 > On Mac, Windows and Linux; Google sync is optional.
 >
