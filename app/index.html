@@ -1149,8 +1149,10 @@ function fillScope(sel, allLabel, value) {
 let LD = { scope: 'all', day: null };
 function openLoad() {
   fillScope($('#ldScope'), 'All lists', LD.scope);
-  LD.day = null; renderLoad(); $('#lsheet').classList.add('open');
+  /* The left-most day (Late, when there are overdue tasks) starts picked, with its frame. */
+  LD.day = null; renderLoad(); LD.day = firstLoadDay(); showLoadDay(LD.day); $('#lsheet').classList.add('open');
 }
+const firstLoadDay = () => (LD.data ||= loadData()).cols[0].k;
 function loadData() {
   const tk = todayKey(), n = clampDays(SET.loadDays), f = FILTERS.find(x => x.id === LD.scope);
   const open = openDated(f);
@@ -1176,7 +1178,8 @@ function renderLoad() {
     return `<button type="button" role="listitem" class="lcol${c.k === tk ? ' today' : ''}${c.k === 'late' ? ' late' : ''}${we ? ' we' : ''}${c.tasks.length ? '' : ' zero'}${LD.day === c.k ? ' on' : ''}" data-k="${c.k}" aria-label="${esc(c.title)}: ${plural(c.tasks.length, 'task')}"><span class="lv">${c.tasks.length || ''}</span><span class="lb" style="height:${(c.tasks.length / max) * 100}%"></span></button>`;
   }).join('');
   $('#ldAxis').innerHTML = cols.map(c => `<span class="${c.k === tk ? 'today' : ''}${c.k !== 'late' && [0, 6].includes(keyDate(c.k).getDay()) ? ' we' : ''}">${c.k === 'late' ? 'Late' : `${esc(c.wd)}<br>${c.label}`}</span>`).join('');
-  showLoadDay(LD.day || tk);
+  if (LD.day && !cols.some(c => c.k === LD.day)) LD.day = cols[0].k;   // another scope may have no Late column
+  showLoadDay(LD.day || cols[0].k);
 }
 function showLoadDay(k) {
   const c = (LD.data ||= loadData()).cols.find(x => x.k === k); if (!c) return;
@@ -1186,7 +1189,7 @@ function showLoadDay(k) {
 $('#ldChart').addEventListener('mouseover', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
 $('#ldChart').addEventListener('focusin', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
 $('#ldChart').addEventListener('click', e => { const b = e.target.closest('.lcol'); if (b) { LD.day = LD.day === b.dataset.k ? null : b.dataset.k; showLoadDay(b.dataset.k); } });   // a second click lets go
-$('#ldChart').addEventListener('mouseleave', () => showLoadDay(LD.day || todayKey()));
+$('#ldChart').addEventListener('mouseleave', () => showLoadDay(LD.day || firstLoadDay()));
 $('#ldScope').addEventListener('change', e => { LD.scope = e.target.value; renderLoad(); });
 $('#ldClose').onclick = () => $('#lsheet').classList.remove('open');
 $('#ldDay').addEventListener('click', e => {
@@ -2418,8 +2421,12 @@ function trayModel() {
   return { ...icon, title: due ? String(due) : '', toolTip: (due ? `${due} due today or overdue` : 'Nothing due today') + (np ? ` · ${np} unsynced` : ''), menu };
 }
 async function updateTray() {
-  if (!desktop?.tray || !trayOk) return;
-  desktop.tray.set(trayModel()).catch(() => {});
+  if (!desktop?.tray) return;
+  const m = trayModel();
+  if (trayOk) desktop.tray.set(m).catch(() => {});
+  /* The same list on the Dock tile's menu. The desktop app accepts it but doesn't show Dock menus
+     yet (it resolves false); it needs no permission, so it appears once the app does. */
+  if (isMac()) desktop.app?.dock?.setMenu?.(m.menu).catch(() => {});
 }
 function menuTemplate() {
   return [

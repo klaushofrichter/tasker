@@ -97,7 +97,8 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
 
 ## Features
 
-What sets Tasker apart from Google Tasks comes first; the rest follows.
+What sets Tasker apart from Google Tasks comes first; the rest follows. Everything Tasker adds stays
+compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the phone apps expect.
 
 - **Filters, not lists:** Google Tasks shows one list at a time. In Tasker the window shows a
   filter, and a task's list is just one thing a filter can pick by. Each filter picks its lists,
@@ -106,11 +107,6 @@ What sets Tasker apart from Google Tasks comes first; the rest follows.
   by day, with "N days overdue" on past days and tasks without a date last. A filter shows how
   many of its tasks are due today or overdue, in a dark orange badge when any are overdue; hover
   over it for a summary. The filter row scrolls sideways when there are many.
-- **Your changes, then sync** (with Google sync): new tasks, edits, list moves and ticking tasks
-  done all stay on your computer (orange dot) until you sync. A changed task's details show what
-  changed (was → now) with **Undo changes**; **Discard** drops them all. When a task changed both
-  in Google and in Tasker, a dialog shows the two versions side by side and you choose per task;
-  keeping yours only overrides the fields you changed.
 - **Briefing** (the sparkle button, or View → Briefing…): Claude sums up what is overdue, due today
   and coming up in the next 7 days, suggests what to start with, and adds a note to each group. The
   task lists in it come from Tasker; only the words are Claude's. It uses Sonnet with medium effort
@@ -130,6 +126,11 @@ What sets Tasker apart from Google Tasks comes first; the rest follows.
   monthly by day or weekday, yearly, any interval, with an end date or count) and deadlines, as in
   Google Tasks. When you complete a repeating task, Tasker shows its next time at once, as a faded
   row; Gmail's Tasks panel and Google's APIs list it only on its date.
+- **Your changes are local first, then synced** (with Google sync): new tasks, edits, list moves and ticking tasks
+  done all stay on your computer (orange dot) until you sync. A changed task's details show what
+  changed (was → now) with **Undo changes**; **Discard** drops them all. When a task changed both
+  in Google and in Tasker, a dialog shows the two versions side by side and you choose per task;
+  keeping yours only overrides the fields you changed.
 - **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
   overdue tasks as their own column and weekends shaded. The title says how many tasks are shown
   and how many fall outside (due later, or without a date). Hover over a day to list its tasks;

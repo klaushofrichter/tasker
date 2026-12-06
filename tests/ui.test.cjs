@@ -147,6 +147,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   $('#loadBtn').click(); await sleep(30);
   const cols = d.querySelectorAll('#ldChart .lcol');
   check($('#lsheet').classList.contains('open') && cols.length === 15 && cols[0].dataset.k === 'late', 'load view: overdue column + 14 days');
+  check(cols[0].classList.contains('locked') && d.querySelectorAll('#ldChart .lcol.locked').length === 1 && /Overdue/.test($('#ldDay h5').textContent), 'Load opens with the left-most day picked and framed');
   const todayCol = [...cols].find(c => c.classList.contains('today'));
   todayCol.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true })); await sleep(20);
   check(/2 tasks/.test($('#ldDay h5').textContent) && $('#ldDay li'), 'hover lists the day\'s tasks');
