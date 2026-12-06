@@ -68,6 +68,12 @@ own tasks wait untouched, unsynced changes included.
   or Chat get a link icon and **Open in Google Docs** or **Open in Google Chat**. Tasker keeps these
   links, also when you move the task to another list, but never creates new ones. Files attached in
   Google (Drive) show as **Attached file** links in the details.
+- **Files:** drop files on a task's details (not on the list, so they never land on the wrong
+  task). Tasker asks first, then uploads them to your Google Drive, into the folder named in
+  **Settings** (a folder "Tasker" in My Drive by default, made the first time), and adds a line
+  per file to the description: its name and a link. The upload happens at once; the description
+  change waits for Sync. It needs Google sync, the Google Drive API in your Cloud project, and a
+  sign-in that includes Drive (see the [setup guide](SETUP.md)). Up to 100 MB per file.
 - **Task details** open on the right. Drag the divider to resize; double-click it to go back to
   50:50. Click the **date** under the title (for example
   "Today · Fri, Dec 4") to change it: a window offers **Today**, **Tomorrow**, **In 2 days**,

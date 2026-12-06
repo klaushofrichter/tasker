@@ -119,6 +119,9 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
   apps too (`**bold**`, `*italic*`, `- item`, `the cabin list (https://…)`), and shows them
   formatted. Click a description in the details to edit it in place. A description written
   elsewhere is kept exactly as it is unless you change it.
+- **Files to Google Drive:** drop files on a task's details; after you confirm, Tasker uploads them
+  to a Drive folder of your choice ("Tasker" by default) and adds a link to each to the description.
+  It asks only for access to the files it makes itself (`drive.file`).
 - **Quick rescheduling:** +0 (today), +1, +2 and +7 on overdue tasks (+1, +2, +7 on today's), in
   the list and in the details; drag tasks to another day, several at once with ⌘- or Shift-click
   (the list scrolls when you drag near its edge); or click the date for quick choices (today,

@@ -605,6 +605,34 @@ const { sleep, check, boot } = require('./helpers.cjs');
     $('#dRevert').click(); await sleep(20);
     check(SS.tasks.find(x => x.key === t2.key).notes === t2.notes && !SS.tasks.find(x => x.key === t2.key).pending, 'Undo changes brings the description back');
   }
+  // files dropped on the details: a confirmation, then a link per file in the description
+  {
+    const SS = T.S, t = await addTask('Drop check', T.todayKey());
+    const up = [];
+    T.UPLOAD = async f => { up.push(f.name); return { id: 'D' + up.length, name: f.name, url: 'https://drive.google.com/file/d/D' + up.length + '/view' }; };
+    const file = name => new w.File(['x'], name);
+    const answer = async yes => { for (let i = 0; i < 20 && !$('#asheet').classList.contains('open'); i++) await sleep(5); d.querySelector(yes ? '#askB .pri' : '#askB .btn:not(.pri)').click(); };
+    T.S.sel = null; T.S.picked.clear();
+    await T.dropFiles([file('a.pdf')]); await sleep(10);
+    check(!$('#asheet').classList.contains('open') && !up.length, 'with no task selected, a drop asks nothing and uploads nothing');
+    T.select(t.key); await sleep(20);
+    let p = T.dropFiles([file('plan.pdf')]); await answer(false); await p;
+    check(!up.length && !SS.tasks.find(x => x.key === t.key).notes, 'Cancel uploads nothing');
+    p = T.dropFiles([file('plan.pdf'), file('photo 1.jpg')]);
+    await sleep(5); check(/2 files/.test($('#askT').textContent) && /Drop check/.test($('#askX').textContent), 'the confirmation names the files and the task');
+    await answer(true); await p; await sleep(20);
+    const after = SS.tasks.find(x => x.key === t.key);
+    check(up.join() === 'plan.pdf,photo 1.jpg' && after.notes === 'plan.pdf (https://drive.google.com/file/d/D1/view)\nphoto 1.jpg (https://drive.google.com/file/d/D2/view)' && after.pending, 'Upload: each file goes up, and the description gets a link to each, as an unsynced change');
+    check(d.querySelectorAll('#detail .notes a[href^="https://drive.google.com/"]').length === 2, 'the links show in the details');
+    const big = new w.File(['x'], 'huge.mov'); Object.defineProperty(big, 'size', { value: 200 * 1024 * 1024 });
+    await T.dropFiles([big]);
+    check(up.length === 2 && !$('#asheet').classList.contains('open'), 'a file over 100 MB is refused before asking');
+    T.UPLOAD = async () => { throw new Error('Request had insufficient authentication scopes. 403'); };
+    p = T.dropFiles([file('x.txt')]); await answer(true); await p; await sleep(10);
+    check(/Google Drive access/.test(SS.error || '') && !/x\.txt/.test(SS.tasks.find(x => x.key === t.key).notes), 'without Drive access, it says to sign in again, and the description is unchanged');
+    SS.error = null; T.UPLOAD = null;
+    await dropTasks(t.key);
+  }
   // unsynced changes in the details: what changed (was → now), dots on the fields, Undo changes
   {
     const SS = T.S, tk = T.todayKey();

@@ -37,10 +37,13 @@ that holds your tasks**, then:
    Enable the **Tasks MCP API** in the same place as well. Tasker uses it for times of day,
    repeats and deadlines, which the Tasks API doesn't carry. It uses the same sign-in and scope.
    Without it, Tasker works but can't show or change those three.
+   For files dropped on a task, also enable the **Google Drive API**. Tasker asks only for
+   `drive.file`: it sees the folder and files it made itself, nothing else in your Drive.
 3. **Set up the consent screen:** Google Auth Platform (APIs & Services → OAuth consent screen).
    - App name: Tasker. Support and developer contact: your own email address.
    - **Audience: External.**
-   - Data access: add the scope `https://www.googleapis.com/auth/tasks`.
+   - Data access: add the scopes `https://www.googleapis.com/auth/tasks` and
+     `https://www.googleapis.com/auth/drive.file`.
 4. **Publish the app:** Audience → **Publish app**, so its status is *In production*.
    - Leaving it in *Testing* works only for accounts listed as test users, and Google ends those
      sign-ins after **7 days**, so Tasker would stop working every week.
@@ -67,7 +70,7 @@ and opens the sign-in page. In a terminal, the same thing is:
 ```sh
 GOOGLE_WORKSPACE_CLI_CONFIG_DIR=~/.config/gws-tasker \
 GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file \
-gws auth login --scopes https://www.googleapis.com/auth/tasks
+gws auth login --scopes https://www.googleapis.com/auth/tasks,https://www.googleapis.com/auth/drive.file
 ```
 
 In the browser, choose the account that holds your tasks. Google warns *"Google hasn't verified
@@ -106,6 +109,7 @@ fine if that is the account with your tasks and it has the Tasks scope.
 | "The gws command was not found" | Install it (step 1). Tasker looks in `/opt/homebrew/bin`, `/usr/local/bin`, `~/.cargo/bin` and your login shell's `PATH`. |
 | `Request body failed schema validation` | You are using an old Tasker build. Update to the latest release. |
 | Settings says Google's Tasks MCP server didn't list some tasks of a list | The two Google interfaces disagree about that list. Refresh (⌘R); if the warning stays, please report it with the list's name. |
+| Dropping a file says it needs Google Drive access | Enable the *Google Drive API* in the Cloud project (step 2.2), then **Sign in again…** in Settings. Sign-ins from before uploads existed don't include Drive. |
 | Settings says Google's Tasks MCP server can't be reached; Time, Repeat and Deadline are greyed out | Enable the *Tasks MCP API* in the Cloud project (step 2.2), check the network, then Refresh (⌘R). Everything else keeps working. |
 
 ## Removing it

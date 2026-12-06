@@ -17,6 +17,9 @@
    Returns an engine backend (engine.js, "backends") plus:
      recentRepeats(listIds) -> completed occurrences of repeating tasks (for E.upcoming)
      mcpState() -> { ok: true|false|null, error }
+     driveFolder(name) -> the id of Tasker's folder of that name in My Drive, made if missing
+     upload(path, name, folderId) -> { id, name, url }: a file uploaded to Google Drive
+   Drive access is `drive.file`: Tasker sees only the folders and files it made itself.
    Ids: a REST id is the MCP id in base64 (lists and tasks alike), so the two are joined without
    a lookup; the one exception is the default list (listToMcp). */
 (function (root) {
@@ -31,6 +34,7 @@
   const listToMcp = id => { const m = toMcp(id); return m && /^\d+:\d+:\d+$/.test(m) ? '~default' : m; };
 
   /* ---- gws output ---- */
+  const FOLDER = 'application/vnd.google-apps.folder';
   const pages = out => out.split('\n').filter(l => l.trim().startsWith('{')).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   /* A patch for a REST-style transport { get, patch, update } (Google's REST API, through gws; the tests' fake too). A
      patch that removes a value (due: null, or reopening, which drops `completed`) can't be sent as
@@ -218,6 +222,18 @@
       async insertList(title) { return one(await gws(['tasks', 'tasklists', 'insert', '--json', P({ title })])); },
       /* Google deletes the list's tasks with it. */
       async deleteList(id) { await gws(['tasks', 'tasklists', 'delete', '--params', P({ tasklist: id })]); },
+      /* Files dropped on a task go to Google Drive, into a folder Tasker made (drive.file access
+         sees nothing else), and the task gets a link to each. */
+      async driveFolder(name) {
+        const q = `name = '${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType = '${FOLDER}' and 'root' in parents and trashed = false`;
+        const found = one(await gws(['drive', 'files', 'list', '--params', P({ q, fields: 'files(id)', pageSize: 1 })]))?.files?.[0];
+        return found ? found.id : one(await gws(['drive', 'files', 'create', '--json', P({ name, mimeType: FOLDER, parents: ['root'] })])).id;
+      },
+      async upload(path, name, folderId) {
+        const f = one(await gws(['drive', '+upload', path, '--parent', folderId, '--name', name]));
+        if (!f?.id) throw new Error('Google Drive did not return the file');
+        return { id: f.id, name: f.name || name, url: `https://drive.google.com/file/d/${f.id}/view` };
+      },
     };
     return api;
   }
