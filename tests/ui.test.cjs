@@ -363,6 +363,35 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!d.querySelector('#feGroup'), 'the filter editor has no layout choice');
     T.FILTERS.pop(); SS.filter = 'default'; w.eval('render()');
   }
+  // the filter editor: name first, then lists; "Only repeating tasks"
+  {
+    const SS = T.S, fe = $('#fform'), order = [...fe.querySelectorAll('.fld > span')].map(x => x.textContent);
+    check(order[0] === 'Name' && order[1] === 'Lists', 'filter editor: the name first, then the lists');
+    check(!!$('#feRep'), 'filter editor: an "Only repeating tasks" checkbox');
+    T.FILTERS.push({ id: 'repx', name: 'Rep', lists: [], dates: 'any', repeating: true });
+    SS.filter = 'repx'; w.eval('render()');
+    const keys = [...d.querySelectorAll('.row')].map(r => r.dataset.key), shown = [...SS.tasks, ...SS.upcoming].filter(t => keys.includes(t.key));
+    check(shown.length > 0 && shown.every(t => t.repeat), `a repeating-only filter shows only repeating tasks (${shown.length})`);
+    T.FILTERS.pop(); SS.filter = 'default'; w.eval('render()');
+  }
+  // drag a task onto another day
+  {
+    const SS = T.S, tk = T.todayKey(), ev = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
+    const made = T.E.create(SS.records, { title: 'Drag me', notes: '', due: tk, status: 'needsAction', listId: SS.lists[0].id });
+    T.setRecords(made.records); await sleep(20);
+    const t = SS.tasks.find(x => x.title === 'Drag me'), row = d.querySelector(`.row[data-key="${t.key}"]`);
+    check(row?.getAttribute('draggable') === 'true', 'an open task can be dragged');
+    const other = [...d.querySelectorAll('.day[data-day]')].find(h => h.dataset.day !== tk && h.dataset.day !== 'none');
+    ev(row, 'dragstart'); const ok = !ev(other, 'dragover');
+    check(ok && other.classList.contains('drop'), 'another day accepts it, and is marked');
+    ev(other, 'drop'); ev(row, 'dragend'); await sleep(20);
+    check(SS.tasks.find(x => x.key === t.key).due.slice(0, 10) === other.dataset.day && !d.querySelector('#list .drop'), 'dropped: the task moves to that day');
+    const rep = SS.tasks.find(x => x.repeat && x.due && x.status !== 'completed' && d.querySelector(`.row[data-key="${x.key}"]`));
+    const none = d.querySelector('.day[data-day="none"]');
+    if (rep && none) { ev(d.querySelector(`.row[data-key="${rep.key}"]`), 'dragstart'); check(ev(none, 'dragover'), 'a repeating task can\'t be dropped on "Without Due Date"'); ev(none, 'dragend'); }
+    check(!d.querySelector('.row.virt[draggable]'), 'the next-time rows can\'t be dragged');
+    T.setRecords(T.E.revert(SS.records, t.key)); await sleep(20);
+  }
   // times, repeats and deadlines: shown, edited, and synced (with Google's rules)
   {
     const SS = T.S, tk = T.todayKey(), byT = title => SS.tasks.find(t => t.title === title), rowOf = t => d.querySelector(`.row[data-key="${t.key}"]`);

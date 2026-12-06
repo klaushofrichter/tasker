@@ -129,6 +129,10 @@ body.resizing{cursor:col-resize;user-select:none}
 .day{padding:18px 20px 4px;display:flex;align-items:baseline;gap:10px;position:sticky;top:-6px;background:var(--bg);z-index:1}
 .day h2{margin:0;font-size:22px;line-height:1.1;font-weight:750;letter-spacing:-.02em}
 .day span{color:var(--mute);font-size:13px}
+/* Dragging a task to another day: the day under the pointer is marked. */
+.row.dragging{opacity:.45}
+.day.drop h2{text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:3px;text-underline-offset:5px}
+.row.drop{background:var(--sel)}
 .day.today h2{color:var(--acc-ink)}
 .day.past h2{color:var(--acc-ink);opacity:.75}
 .row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 8px;align-items:start;padding:9px 20px 9px 16px;cursor:pointer;border-bottom:1px solid var(--line);margin-left:20px;padding-left:0}
@@ -311,13 +315,14 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
     <div class="fe">
       <nav class="fl" id="feList" aria-label="Filters"></nav>
       <div>
-        <div class="fld"><span>Lists</span><div class="opts" id="feLists"></div></div>
         <label class="fld"><span>Name</span><input class="in" id="feName" autocomplete="off" required></label>
+        <div class="fld"><span>Lists</span><div class="opts" id="feLists"></div></div>
         <label class="fld"><span>Words in the title or description</span><input class="in" id="feWords" autocomplete="off" spellcheck="false" title="Shows only tasks whose title or description contains one of these words or phrases.&#10;• Separate them with commas: Car, very urgent finds tasks with “car” or with “very urgent”.&#10;• Whole words, any case: “car” finds “Car wash” and “car’s”, not “cars” or “scary”.&#10;• Works together with the lists and due-date choice below.&#10;• Leave it empty to include every task." placeholder="Any task. Or, for example: Car, very urgent"><small class="hint">Separate words or phrases with commas; a task needs any one of them, as a whole word. Empty: every task.</small></label>
         <div class="fld"><span>Due date</span><div class="seg" id="feDates">
           <label><input type="radio" name="feDates" value="any"> All tasks</label>
           <label><input type="radio" name="feDates" value="dated"> With a date</label>
           <label><input type="radio" name="feDates" value="none"> Without a date</label></div></div>
+        <label class="chk"><input type="checkbox" id="feRep"><span>Only repeating tasks<small>Tasks with a repeat rule, and the next time each one comes up.</small></span></label>
         <div class="fmove"><button type="button" class="btn" id="feUp">Move left</button><button type="button" class="btn" id="feDown">Move right</button><button type="button" class="btn" id="feDel">Delete filter</button></div>
       </div>
     </div>
@@ -527,7 +532,7 @@ function wordsRe(words) {
   return WORDS.get(words);
 }
 const matchWords = (f, t) => { const re = f.words ? wordsRe(f.words) : null; return !re || re.test(`${t.title || ''}\n${t.notes || ''}`); };
-const matchF = (f, t) => matchWords(f, t) && !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t));
+const matchF = (f, t) => matchWords(f, t) && !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t)) && (!f.repeating || !!t.repeat);
 const curF = () => FILTERS.find(f => f.id === S.filter) || FILTERS[0];
 const ALL = { lists: [], dates: 'any' };   // every list (still minus hidden test lists)
 const openDated = f => S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && matchF(f || ALL, t));
@@ -950,7 +955,8 @@ function rowHtml(t, ck) {
   const moves = !open || !due ? [] : due < tk ? [['Today', tk], ['Tomorrow', addDays(tk, 1)]] : due === tk ? [['+1', addDays(tk, 1)], ['+2', addDays(tk, 2)], ['+7', addDays(tk, 7)]] : [];
   const qa = moves.length ? `<span class="qa">${moves.map(([label, k]) => `<button type="button" data-mv="${esc(k)}" title="Move to ${esc(fmtLong(k))}">${label}</button>`).join('')}</span>` : '';
   const dl = (t.deadline ? `<span class="dl${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline: ${esc(fmtLong(t.deadline))}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
-  return `<div class="row${t.key === S.sel ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
+  const day = dueOf(t) || 'none', drag = !t.virtual && t.status !== 'completed';
+  return `<div class="row${t.key === S.sel ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
     ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
     <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}${dl}</div>
     <div class="l">${qa}${curF().lists.length !== 1 && S.lists.length > 1 ? `<span>${esc(listName(t.listId))}</span>` : ''}</div>
@@ -1002,7 +1008,7 @@ function render() {
   for (const [k, ts] of groups) {
     const cls = k === tk ? ' today' : (k !== 'none' && k < tk ? ' past' : '');
     const sub = k === 'none' ? plural(ts.length, 'task') : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · ' + plural(Math.round((keyDate(tk) - keyDate(k)) / 864e5), 'day') + ' overdue' : '');
-    html += `<div class="day${cls}"><h2>${esc(k === 'none' ? 'Without Due Date' : dayName(k))}</h2><span>${esc(sub)}</span></div>` + ts.map(t => rowHtml(t, ck)).join('');
+    html += `<div class="day${cls}" data-day="${k}"><h2>${esc(k === 'none' ? 'Without Due Date' : dayName(k))}</h2><span>${esc(sub)}</span></div>` + ts.map(t => rowHtml(t, ck)).join('');
   }
   $('#list').innerHTML = html;
   renderDetail();
@@ -1020,7 +1026,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function filterTip(f, c) {
   const lists = f.lists.length ? f.lists.map(id => listName(id) || '(missing list)').join(', ') : (SET.hideTesting ? 'All lists except the Tasker Testing lists' : 'All lists');
   const dates = { any: 'With or without a due date', dated: 'Only tasks with a due date', none: 'Only tasks without a due date' }[f.dates] || '';
-  return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates,
+  return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates, f.repeating && 'Only repeating tasks',
     `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`].filter(Boolean).join('\n');
 }
 
@@ -1227,7 +1233,7 @@ function renderDetail() {
   if (t.virtual) {
     $('#detail').innerHTML = `${close}<h3>${esc(t.title || '(untitled)')}</h3>
       <div class="meta"><span class="pill">${esc(dayLabel(k))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</span><span class="pill">${REPEAT_ICON} ${esc(repeatText(t.repeat))}</span><span class="pill">${esc(listName(t.listId))}</span></div>
-      <p class="vnote">The next time this repeating task comes up. ${isLocal() ? '' : 'Google Tasks shows it already; once Google lists it as a task of its own, it can be changed and completed here too.'}</p>
+      <p class="vnote">The next time this repeating task comes up. ${isLocal() ? '' : 'Google makes it a task of its own on its date; then it can be changed and completed here too.'}</p>
       <div class="dbar"><button class="btn" id="dLast">Show the last one</button></div>`;
     return;
   }
@@ -1497,7 +1503,8 @@ function feRender() {
     (lists.length ? '' : '<small style="color:var(--mute)">Lists appear once tasks have loaded.</small>');
   $('#feName').value = f.name;
   $('#feWords').value = f.words || '';
-  for (const g of ['Dates', 'Group']) for (const r of document.querySelectorAll(`[name=fe${g}]`)) r.checked = r.value === f[g.toLowerCase()];
+  for (const r of document.querySelectorAll('[name=feDates]')) r.checked = r.value === f.dates;
+  $('#feRep').checked = !!f.repeating;
   $('#feDel').disabled = FD.length < 2;
   $('#feMsg').textContent = inFiles() ? `Saved on ${here()} in ${shownPath('filters.json')}` : 'Saved in this browser.';
 }
@@ -1513,6 +1520,7 @@ $('#feLists').addEventListener('change', e => {
 });
 $('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; });
 $('#feWords').addEventListener('input', e => { feCur().words = e.target.value; });
+$('#feRep').addEventListener('change', e => { const f = feCur(); if (e.target.checked) f.repeating = true; else delete f.repeating; });
 $('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; });
 const feMove = d => { const i = FD.findIndex(f => f.id === FSel), j = i + d; if (j < 0 || j >= FD.length) return; [FD[i], FD[j]] = [FD[j], FD[i]]; feRender(); };
 $('#feUp').onclick = () => feMove(-1);
@@ -1984,6 +1992,28 @@ $('#discard').onclick = async () => {
 $('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f); });
 $('#addBtn').onclick = () => openSheet();
 $('#refresh').onclick = () => refresh('manual');
+/* Drag a task onto another day (its heading or one of its tasks) to move it there. "Without Due
+   Date" removes the date, except from a repeating task, which keeps one. */
+let dragKey = null;
+const dropDay = e => {
+  const el = e.target.closest?.('[data-day]'), t = dragKey && S.tasks.find(x => x.key === dragKey);
+  if (!el || !t) return null;
+  const k = el.dataset.day;
+  return k === (dueOf(t) || 'none') || (k === 'none' && t.repeat) ? null : k;
+};
+const markDrop = k => { for (const el of document.querySelectorAll('#list .drop')) el.classList.remove('drop'); if (k) for (const el of document.querySelectorAll(`#list [data-day="${k}"]`)) el.classList.add('drop'); };
+$('#list').addEventListener('dragstart', e => {
+  const r = e.target.closest?.('.row[draggable]'); if (!r) return;
+  dragKey = r.dataset.key; r.classList.add('dragging');
+  if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.querySelector('.t')?.textContent || ''); }
+});
+$('#list').addEventListener('dragover', e => { const k = dropDay(e); if (k) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; } markDrop(k); });
+$('#list').addEventListener('drop', e => {
+  const k = dropDay(e), t = k && S.tasks.find(x => x.key === dragKey);
+  e.preventDefault(); markDrop(null);
+  if (t) setDue(t, k === 'none' ? null : k);
+});
+$('#list').addEventListener('dragend', () => { dragKey = null; markDrop(null); document.querySelector('#list .dragging')?.classList.remove('dragging'); });
 $('#list').addEventListener('click', e => {
   const ckb = e.target.closest('[data-ck]');
   if (ckb) { const t = S.tasks.find(x => x.key === ckb.dataset.ck); if (t) setDone(t, ckb.checked); return; }

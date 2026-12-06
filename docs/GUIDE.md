@@ -36,7 +36,12 @@ own tasks wait untouched, unsynced changes included.
 - **Filters** run across the top. The selected one is filled. The badge counts tasks due today or
   overdue; it is dark orange when any are overdue and hidden when there are none. Hover over a
   filter for a summary of its lists and counts. ⌘1 to ⌘9 switch filters.
-- **Rows by day:** overdue days first (in orange), then Today, Tomorrow and the following days.
+- **Rows by day:** overdue days first (in orange, with how many days late), then Today, Tomorrow
+  and the following days; tasks without a date last, under **Without Due Date**.
+- **Move a date quickly:** an overdue task has **Today** and **Tomorrow** buttons on the right, a
+  task due today **+1**, **+2** and **+7**. Or **drag** a task onto another day's heading or tasks;
+  onto **Without Due Date** removes its date (not for a repeating task, which keeps one).
+- **Repeating tasks** have a repeat icon before the title; hover over it to see the rule.
 - **Tick the circle** to mark a task done. With Google sync on, like every edit, it stays on your
   Mac until you sync (the orange dot marks unsynced changes); with sync off it is saved at once.
 - **Tasks from Gmail** (added with Gmail's *Add to Tasks*) show a small envelope after the title;
@@ -111,11 +116,13 @@ reached, they are greyed out with the reason, and everything else keeps working.
 
 The sliders button (or **View → Edit Filters…**) opens the filter editor. For each filter choose:
 
+- **Name:** what the filter bar shows.
 - **Lists:** one or more of your lists, or all of them.
 - **Words in the title or description:** words or phrases separated by commas, for example
   `Car, very urgent`. A task must contain any one of them, as a whole word and in any case
   ("car" finds "Car wash" but not "cars"). Leave it empty to include every task. Hover over the field for a reminder.
 - **Due date:** all tasks, only tasks with a date, or only tasks without one.
+- **Only repeating tasks:** tasks with a repeat rule, and the next time each comes up.
 
 Every filter shows its tasks in rows by day, with tasks without a date last, under **Without Due Date**.
 **+ New filter** adds one; **Move left / Move right** change the order in the filter bar.
