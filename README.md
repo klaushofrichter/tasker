@@ -294,8 +294,12 @@ tasks are kept in the file for reference but not restored.
   [docs/SETUP.md](docs/SETUP.md)). Without it they can't be shown or changed; everything else works.
 - Google Tasks can't make an existing task repeat, so Tasker replaces it with a new repeating task
   (an email link on the old task is lost). A repeating task can't have a deadline.
-- The next occurrence of a completed repeating task is shown, but can be edited only once Google's
-  APIs list it as a task (Google's own apps show it earlier).
+- The next occurrence of a completed repeating task is shown at once, but can be edited only once
+  Google makes it a task, on its date (Gmail doesn't show it before then either).
+- **Stars** (Google's "Starred" tasks) aren't supported: neither of Google's public APIs (REST nor
+  the Tasks MCP server) exposes them, so Tasker can't read, set or filter by them. Gmail and Google's
+  own apps use internal interfaces that work only with a browser's Google login; Tasker doesn't use
+  those, as they are undocumented, may change at any time, and are outside Google's terms for apps.
 - Completed tasks disappear from Tasker's lists after the next sync or refresh, as in Google Tasks.
 - Subtasks are shown as ordinary tasks. Turning sync on adds tasks from this Mac to Google as
   ordinary tasks.

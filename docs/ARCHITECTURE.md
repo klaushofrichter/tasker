@@ -175,7 +175,10 @@ the offline tests hold the code to them.
 - MCP `delete_task` with `deleteSeries` is refused (`ACTION_BLOCKED`, "Permanently deleting
   resources is not allowed"). A series is ended by its rule (`endDate`), never deleted.
 - Completing a repeating occurrence keeps the rule. The next occurrence is **not listed** by REST
-  or the MCP server until later (presumably its date), but Google's apps show it at once.
+  or the MCP server until later (presumably its date), and Gmail's Tasks panel doesn't show it either.
+- **Stars** are in neither API: a starred task has no extra field in REST or MCP, and no MCP tool
+  mentions them. Google's apps reach them through internal, cookie-authenticated interfaces, which
+  Tasker deliberately doesn't use. (Google's issue tracker has an open request for API support.)
 - The MCP server has a per-user, per-minute quota for writes ("Quota exceeded for quota metric
   'Write requests'").
 
