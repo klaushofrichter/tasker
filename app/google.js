@@ -32,6 +32,20 @@
 
   /* ---- gws output ---- */
   const pages = out => out.split('\n').filter(l => l.trim().startsWith('{')).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  /* A patch for a REST-style transport { get, patch, update } (Google's REST API, through gws; the tests' fake too). A
+     patch that removes a value (due: null, or reopening, which drops `completed`) can't be sent as
+     a patch there: REST refuses nulls and keeps what a patch leaves out. So it becomes a full update
+     of the current task. */
+  async function restPatch(rest, listId, id, body) {
+    const undate = 'due' in body && !body.due, reopen = body.status === 'needsAction';
+    if (!undate && !reopen) return rest.patch(listId, id, body);
+    const cur = await rest.get(listId, id);
+    if (!cur || cur.deleted) throw new Error('The task no longer exists in Google');
+    const full = { ...cur, ...body };
+    if (undate) delete full.due;
+    if (reopen) delete full.completed;
+    return rest.update(listId, id, full);
+  }
   const one = out => { const i = out.indexOf('{'); return i < 0 ? null : JSON.parse(out.slice(i)); };
   const P = o => JSON.stringify(o);
   const notFound = e => /404|not ?found/i.test(e.message);
@@ -178,7 +192,7 @@
               taskId = (await call('update_task', series)).id || taskId;   // the series may answer with another occurrence's id
             } else if (has('repeat') && x.repeat) throw new Error("Google can't make an existing task repeat.");
             const inst = { taskId };
-            if (due !== undefined && due) inst.scheduledDate = due;
+            if (due) inst.scheduledDate = due;
             if (has('time') && !rule) inst.scheduledTime = timeArg(x.time);
             if (has('deadline') && !rule) inst.deadlineDate = x.deadline || '';
             if (Object.keys(inst).length > 1) await call('update_task', { ...inst, timeZone: tz() });
@@ -188,15 +202,14 @@
             if (due) delete b.due;                                        // done; REST would drop the time
           } catch (e) {
             if (!e.unavailable) throw e;
-            if (has('repeat') || has('time') || has('deadline')) throw needMcp(e);
-            /* Removing a date: one set through the MCP server isn't in REST, so without the server
-               it would stay while the change counts as synced. It waits for the next sync. */
-            if (due === null) throw needMcp(e);
-            /* Setting a date: REST can do that (a time, if the task has one, is lost). */
+            /* Without the server the change waits for the next sync: times, repeats and deadlines, and
+               removing a date (one set through the MCP server isn't in REST, so it would stay while
+               the change counts as synced). Setting a date goes on through REST (a time is lost). */
+            if (has('repeat') || has('time') || has('deadline') || due === null) throw needMcp(e);
           }
         }
         /* The rest through REST: reopening, or a date removed there, becomes a full update. */
-        if (Object.keys(b).length) await E.restPatch(rest, listId, id, b);
+        if (Object.keys(b).length) await restPatch(rest, listId, id, b);
         return { id, ...b, extra: x };   // as written; a refresh reads Google's own view
       },
       async del(listId, id) { await gws(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]); },
@@ -207,7 +220,7 @@
     return api;
   }
 
-  const api = { googleBackend, toMcp, toRest, listToMcp, one };
+  const api = { googleBackend, toMcp, toRest, listToMcp, one, restPatch };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerGoogle = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

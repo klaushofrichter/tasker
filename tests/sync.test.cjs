@@ -13,7 +13,7 @@ const TEST_LIST2 = 'Tasker Testing 2';     // created for the move scenarios, de
 const TEST_LIST3 = 'Tasker Testing New';   // created by a push in the new-list scenario, deleted right after
 let LIST = null, LIST2 = null, LIST3 = null;
 const guard = id => { if (!id || (id !== LIST && id !== LIST2 && id !== LIST3)) throw new Error(`GUARD: refused call on list ${id}`); };
-const { one } = require('../app/google.js');
+const { one, restPatch } = require('../app/google.js');
 
 /* ---- live backend: gws with the Tasker profile ---- */
 const { liveGws: gws } = require('./live-gws.cjs');
@@ -67,7 +67,7 @@ const api = {
   calls: 0,
   async get(listId, id) { guard(listId); this.calls++; try { return await B.get(listId, id); } catch (e) { if (/404|not ?found/i.test(e.message)) return null; throw e; } },
   async insert(listId, body) { guard(listId); this.calls++; return B.insert(listId, body); },
-  async patch(listId, id, body) { guard(listId); this.calls++; return E.restPatch(B, listId, id, body); },   // as google.js does for REST
+  async patch(listId, id, body) { guard(listId); this.calls++; return restPatch(B, listId, id, body); },   // as google.js does for REST
   async del(listId, id) { guard(listId); this.calls++; return B.del(listId, id); },
   async move(listId, id, dest) { guard(listId); guard(dest); this.calls++; return B.move(listId, id, dest); },
   /* Reading the list names is harmless; reading tasks goes through the guard. */

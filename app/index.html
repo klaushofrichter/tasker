@@ -484,7 +484,7 @@ const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter
   gen: 0, googleAhead: false, checkedAt: 0, checkError: null,   // background check (gen counts finished reads)
   offerLocal: false, newFields: null, failedRecords: null,
   trying: false, firstRun: false,   // trying: sample tasks in their own folder; firstRun: no Tasker files yet
-  doneRepeats: [], upcoming: [], mcp: null, picked: new Set() };   // picked: tasks selected together (⌘-click, Shift-click)   // completed occurrences of repeating tasks, next occurrences shown for them (E.upcoming), the MCP server's state
+  doneRepeats: [], upcoming: [], mcp: null, picked: new Set() };   // doneRepeats: completed occurrences of repeating tasks; upcoming: their next ones (E.upcoming); mcp: the MCP server's state; picked: tasks selected together (⌘-click, Shift-click)
 const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google', briefing: true, briefModel: 'sonnet', briefEffort: 'medium' };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
@@ -542,6 +542,7 @@ const isTesting = id => isTestName(listName(id));
 const WORDS = new Map();
 function wordsRe(words) {
   if (!WORDS.has(words)) {
+    if (WORDS.size > 200) WORDS.clear();   // typing in the filter editor makes one per keystroke
     const parts = words.split(',').map(w => w.trim()).filter(Boolean)
       .map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
     WORDS.set(words, parts.length ? new RegExp(`(?<![\\p{L}\\p{N}_])(?:${parts.join('|')})(?![\\p{L}\\p{N}_])`, 'iu') : null);
@@ -550,14 +551,17 @@ function wordsRe(words) {
 }
 const matchWords = (f, t) => { const re = f.words ? wordsRe(f.words) : null; return !re || re.test(`${t.title || ''}\n${t.notes || ''}`); };
 const matchF = (f, t) => matchWords(f, t) && !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t)) && (!f.repeating || !!t.repeat);
-const curF = () => FILTERS.find(f => f.id === S.filter) || FILTERS[0];
+/* The filters the window shows: the saved ones, or the filter editor's draft while it is open (a
+   preview). Only the window reads the draft; the tray, menus and files keep the saved filters. */
+const shownFilters = () => feOpen ? { list: FD, id: FSel } : { list: FILTERS, id: S.filter };
+const curF = () => { const s = shownFilters(); return s.list.find(f => f.id === s.id) || s.list[0]; };
 const ALL = { lists: [], dates: 'any' };   // every list (still minus hidden test lists)
 const openDated = f => S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && matchF(f || ALL, t));
 const dueNow = () => openDated().filter(t => dueOf(t) <= todayKey()).length;
 function resolveFilters() {
   let changed = false;
   for (const f of FILTERS) f.lists = f.lists.map(x => { if (!x.startsWith('title:')) return x; const l = S.lists.find(l => lname(l) === x.slice(6)); if (l) { changed = true; return l.id; } return x; });
-  if (changed && !feWas) saveFilters().catch(() => {});   // not the editor's draft: Save does that
+  if (changed) saveFilters().catch(() => {});
 }
 const nPending = () => Object.keys(S.records).length;
 function recompute() {
@@ -660,11 +664,7 @@ const sapi = {
   async insert(listId, body) { const t = { id: 's' + Date.now() + Math.random().toString(36).slice(2, 5), status: 'needsAction', ...body, listId, position: String(S.sampleStore.length).padStart(5, '0') }; S.sampleStore.push(t); return t; },
   async patch(listId, id, body) {
     const t = await this.get(listId, id); if (!t) throw new Error('404 not found');
-    const { extra, ...b } = body; Object.assign(t, b);
-    if (extra) { t.extra = { ...t.extra, ...extra }; for (const k in t.extra) if (t.extra[k] == null) delete t.extra[k]; }
-    if ('due' in b && !b.due) { delete t.due; if (t.extra) delete t.extra.date; }   // no date
-    if (b.status === 'needsAction') delete t.completed;                            // reopened
-    return t;
+    return E.applyPatch(t, body);
   },
   async move(listId, id, dest) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); t.listId = dest; t.position = '0'; return t; },
   async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
@@ -825,7 +825,8 @@ async function sync() {
   /* Nothing to send: only a refresh, but it shows on the Google button (Sync was pressed). */
   if (!nPending()) {
     if (S.needsAccess) return false;
-    toast('Nothing to sync', $('#syncBtn').hidden ? $('#refresh') : $('#syncBtn')); S.syncRun = true; render();
+    if (!isLocal()) toast('Nothing to sync', $('#syncBtn'));
+    S.syncRun = true; render();
     try { return await refresh('manual'); } finally { S.syncRun = false; render(); }
   }
   S.syncRun = true; render();
@@ -964,20 +965,25 @@ function sources(t) {
 }
 const MAIL_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
 const LINK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
-function rowHtml(t, ck) {
-  const sub = plain(t.notes), tk = todayKey();
+/* What every row of one render shares: today, whether rows name their list, the quick-move buttons. */
+function rowCtx(ck) {
+  const tk = todayKey(), btns = moves => `<span class="qa">${moves.map(([label, k]) => `<button type="button" data-mv="${k}" title="Move to ${esc(fmtLong(k))}">${label}</button>`).join('')}</span>`;
+  return { ck, tk, lists: curF().lists.length !== 1 && S.lists.length > 1,
+    /* Quick moves: an overdue task to today or tomorrow, one due today a day, two or a week on. */
+    late: btns([['Today', tk], ['Tomorrow', addDays(tk, 1)]]), today: btns([['+1', addDays(tk, 1)], ['+2', addDays(tk, 2)], ['+7', addDays(tk, 7)]]) };
+}
+function rowHtml(t, c) {
+  const sub = plain(t.notes), tk = c.tk, rt = t.repeat && repeats(t) ? repeatText(t.repeat) : '';
   const tags = (t.time ? `<span class="tm">${esc(fmtTime(t.time))}</span>` : '')
-    + (t.repeat && repeats(t) ? `<span class="rpi" data-tip="Repeats ${esc(repeatText(t.repeat).replace(/^./, c => c.toLowerCase()))}" aria-label="Repeats: ${esc(repeatText(t.repeat))}">${REPEAT_ICON}</span>` : '');
-  /* Quick moves: an overdue task to today or tomorrow, one due today a day, two or a week on. */
-  const due = dueOf(t), open = !t.virtual && t.status !== 'completed';
-  const moves = !open || !due ? [] : due < tk ? [['Today', tk], ['Tomorrow', addDays(tk, 1)]] : due === tk ? [['+1', addDays(tk, 1)], ['+2', addDays(tk, 2)], ['+7', addDays(tk, 7)]] : [];
-  const qa = moves.length ? `<span class="qa">${moves.map(([label, k]) => `<button type="button" data-mv="${esc(k)}" title="Move to ${esc(fmtLong(k))}">${label}</button>`).join('')}</span>` : '';
+    + (rt ? `<span class="rpi" data-tip="Repeats ${esc(rt.replace(/^./, ch => ch.toLowerCase()))}" aria-label="Repeats: ${esc(rt)}">${REPEAT_ICON}</span>` : '');
+  const due = dueOf(t), drag = movable(t);
+  const qa = !drag || !due ? '' : due < tk ? c.late : due === tk ? c.today : '';
   const dl = (t.deadline ? `<span class="dl${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline: ${esc(fmtLong(t.deadline))}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
-  const day = dueOf(t) || 'none', drag = !t.virtual && t.status !== 'completed';
+  const day = due || 'none', ck = c.ck;
   return `<div class="row${t.key === S.sel || S.picked.has(t.key) ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
     ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
     <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}${dl}</div>
-    <div class="l">${qa}${curF().lists.length !== 1 && S.lists.length > 1 ? `<span>${esc(listName(t.listId))}</span>` : ''}</div>
+    <div class="l">${qa}${c.lists ? `<span>${esc(listName(t.listId))}</span>` : ''}</div>
     ${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
 }
 
@@ -985,8 +991,8 @@ function render() {
   document.body.classList.toggle('first', S.firstRun && !S.needsAccess);
   $('#acct').textContent = S.trying ? 'Sample tasks' : S.firstRun ? '' : isLocal() ? `Tasks on ${here()}` : S.account || '';
   $('#refresh').title = isLocal() ? `Reload tasks from ${here()} (${keyName('R')})` : `Refresh: get the latest from Google Tasks (${keyName('R')}).\nOnly reads: your changes here stay unsent until you Sync.`;
-  const F = curF(); S.filter = F.id;
-  $('#filters').innerHTML = FILTERS.map(f => {
+  const F = curF(); if (!feOpen) S.filter = F.id;
+  $('#filters').innerHTML = shownFilters().list.map(f => {
     const c = filterCounts(f);
     return `<button class="chip${c.overdue ? ' late' : ''}" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}" title="${esc(filterTip(f, c))}">${esc(f.name)}${c.due ? `<span class="n" aria-label="${c.due} due">${c.due}</span>` : ''}</button>`;
   }).join('');
@@ -1021,12 +1027,13 @@ function render() {
     <button type="button" class="wopt" data-start="sample"><b>Try it with sample tasks</b><span>Look around with made-up tasks first. When you're done, choose where your own tasks live.</span></button></div>`;
   if (!items.length && !S.loading && !S.needsAccess && !S.firstRun) html += `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
   /* Rows by day (byDue sorts them), and tasks without a date last, under "Without Due Date". */
+  const rc = rowCtx(ck);
   const groups = new Map();
   for (const t of items) { const k = dueOf(t) || 'none'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
   for (const [k, ts] of groups) {
     const cls = k === tk ? ' today' : (k !== 'none' && k < tk ? ' past' : '');
     const sub = k === 'none' ? plural(ts.length, 'task') : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · ' + plural(Math.round((keyDate(tk) - keyDate(k)) / 864e5), 'day') + ' overdue' : '');
-    html += `<div class="day${cls}" data-day="${k}"><h2>${esc(k === 'none' ? 'Without Due Date' : dayName(k))}</h2><span>${esc(sub)}</span></div>` + ts.map(t => rowHtml(t, ck)).join('');
+    html += `<div class="day${cls}" data-day="${k}"><h2>${esc(k === 'none' ? 'Without Due Date' : dayName(k))}</h2><span>${esc(sub)}</span></div>` + ts.map(t => rowHtml(t, rc)).join('');
   }
   $('#list').innerHTML = html;
   renderDetail();
@@ -1057,7 +1064,12 @@ const DUE_SHORTCUTS = [
   ['week', 'In a week', () => addDays(todayKey(), 7)],
   ['month', 'In a month', () => addMonths(todayKey(), 1)],
 ];
-function setDue(t, k) { setRecords(E.edit(S.records, t, { ...t, due: k, ...(!k && { time: null }) })); }
+/* A new due date (k, or null: none; a time goes with the date). One rule for the date window, the
+   quick moves and dragging: no past days, and a repeating task keeps a date (Google needs one). */
+const dueEdit = (recs, t, k) => E.edit(recs, t, { ...t, due: k, ...(!k && { time: null }) });
+const canMoveTo = (t, k) => k !== (dueOf(t) || 'none') && (k === 'none' ? !t.repeat : k >= todayKey());
+const movable = t => !t.virtual && t.status !== 'completed';   // can be dragged, picked and quick-moved
+function setDue(t, k) { setRecords(dueEdit(S.records, t, k)); }
 /* The due-date window: quick choices and this month and next, from today on (no past dates). */
 let DUE_FOR = null;
 const WEEK_START = (() => { try { const d = new Intl.Locale(navigator.language).getWeekInfo?.() || new Intl.Locale(navigator.language).weekInfo; return (d?.firstDay ?? 7) % 7; } catch { return 0; } })();   // 0 = Sunday
@@ -1088,7 +1100,7 @@ function pickDue(k) {
 $('#dsQuick').addEventListener('click', e => { const b = e.target.closest('[data-due]'); if (b) pickDue(DUE_SHORTCUTS.find(x => x[0] === b.dataset.due)[2]()); });
 $('#dsCals').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b && !b.disabled) pickDue(b.dataset.day); });
 $('#dsClear').onclick = () => pickDue(null);
-$('#dsCancel').onclick = () => { $('#dsheet').classList.remove('open'); DUE_FOR = null; };
+$('#dsCancel').onclick = () => closeModal($('#dsheet'));
 const clampDays = v => Math.min(30, Math.max(3, Math.round(+v) || 14));
 
 /* A menu of "everything" and the filters, set to `value` if that filter still exists. */
@@ -1223,7 +1235,7 @@ function renderBrief(g, out) {
     + `<div class="bgrid">${sec('late', 'Overdue', '', g.overdue, out.overdue)}${sec('', 'Today', '', g.today, out.today)}${sec('', 'Coming up', `next ${BRIEF_DAYS} days`, g.upcoming, out.upcoming)}</div>`;
 }
 $('#briefBtn').onclick = () => openBrief();
-$('#bClose').onclick = () => { BR.abort?.abort(); BR.run++; $('#bsheet').classList.remove('open'); };
+$('#bClose').onclick = () => closeModal($('#bsheet'));
 $('#bAgain').onclick = () => writeBrief(false);
 $('#bScope').addEventListener('change', e => { BR.scope = e.target.value; writeBrief(true); });
 $('#bBody').addEventListener('click', e => { const b = e.target.closest('[data-tk]'); if (!b) return; $('#bClose').click(); reveal(b.dataset.tk); });
@@ -1242,11 +1254,12 @@ function previewSample(prompt) {
 }
 
 const dayLabel = k => dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k));   // "Tomorrow · Dec 6"
+const CLOSE_BTN = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 function renderDetail() {
   if (S.picked.size > 1) {
     $('#main').classList.remove('nodetail');
     const n = [...S.picked].filter(k => findTask(k)).length;
-    $('#detail').innerHTML = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    $('#detail').innerHTML = `${CLOSE_BTN}
       <h3>${plural(n, 'task')} selected</h3><p class="vnote">Drag one of them onto another day to move them all there. ${isMac() ? '⌘-click' : 'Ctrl-click'} adds or removes a task, Shift-click selects a range; Esc clears the selection.</p>`;
     return;
   }
@@ -1254,9 +1267,8 @@ function renderDetail() {
   $('#main').classList.toggle('nodetail', !t);
   if (!t) { $('#detail').innerHTML = ''; return; }
   const k = dueOf(t), tk = todayKey();
-  const close = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   if (t.virtual) {
-    $('#detail').innerHTML = `${close}<h3>${esc(t.title || '(untitled)')}</h3>
+    $('#detail').innerHTML = `${CLOSE_BTN}<h3>${esc(t.title || '(untitled)')}</h3>
       <div class="meta"><span class="pill">${esc(dayLabel(k))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</span><span class="pill">${REPEAT_ICON} ${esc(repeatText(t.repeat))}</span><span class="pill">${esc(listName(t.listId))}</span></div>
       <p class="vnote">The next time this repeating task comes up. ${isLocal() ? '' : 'Google makes it a task of its own on its date; then it can be changed and completed here too.'}</p>
       <div class="dbar"><button class="btn" id="dLast">Show the last one</button></div>`;
@@ -1281,7 +1293,7 @@ function renderDetail() {
   const extraPills = (t.repeat ? `<span class="pill${dot('repeat')}" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '')
     + (t.deadline ? `<span class="pill${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}${dot('deadline')}" title="Deadline">${FLAG_ICON} Deadline ${esc(fmtShort(t.deadline))}</span>` : '');
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
-  $('#detail').innerHTML = `${close}
+  $('#detail').innerHTML = `${CLOSE_BTN}
     <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>
     <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}<span class="pill${moved ? ' chg' : ''}">${esc(listName(t.listId))}</span>${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}</div>
     ${unsync}<div class="notes${dot('notes')}">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
@@ -1290,8 +1302,17 @@ function renderDetail() {
 }
 
 const spin = on => $('#refresh').classList.toggle('spin', on);
+/* Closing a dialog without its OK (Cancel, Esc, a click outside) undoes what it previewed or started. */
+const ON_CLOSE = {
+  fsheet: () => { clearTimeout(feTimer); feOpen = false; render(); },   // back to the saved filters
+  ssheet: () => applyLook(),                                          // back to the saved look
+  bsheet: () => { BR.abort?.abort(); BR.run++; },                     // stop a briefing being written
+  dsheet: () => { DUE_FOR = null; },
+};
+function closeModal(m) { m.classList.remove('open'); ON_CLOSE[m.id]?.(); }
 /* A short note under a button, gone after two seconds. */
 let toastTimer;
+const TOAST_MS = { show: 2000, fade: 400 };   // the tests shorten them
 function toast(text, by) {
   const el = $('#toast'), r = by?.getBoundingClientRect?.();
   el.textContent = text; el.hidden = false; el.classList.remove('fade');
@@ -1301,7 +1322,7 @@ function toast(text, by) {
     el.style.setProperty('--tip', Math.max(8, innerWidth - right - (r.left + r.width / 2) - 4) + 'px');
   }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.classList.add('fade'); toastTimer = setTimeout(() => { el.hidden = true; }, 400); }, 2000);
+  toastTimer = setTimeout(() => { el.classList.add('fade'); toastTimer = setTimeout(() => { el.hidden = true; }, TOAST_MS.fade); }, TOAST_MS.show);
 }
 /* A sync with Google runs (reading, writing, reading again): the Google button shows it, not Refresh. */
 const googleBusy = () => !isLocal() && (S.syncRun || S.syncing);
@@ -1312,6 +1333,7 @@ function showSel() {
   for (const k of [S.sel, ...S.picked]) rowEl(k)?.classList.add('on');
   renderDetail();
 }
+const clearSel = () => { S.sel = null; S.picked.clear(); showSel(); };
 function select(key) { S.sel = key; S.anchor = key; S.picked.clear(); showSel(); rowEl(key)?.scrollIntoView?.({ block: 'nearest' }); }
 function setFilter(f) { S.filter = f; try { localStorage.setItem('tasker.filter', f); } catch {} render(); }
 /* Selects a task, first switching to a filter that shows it if the current one doesn't. */
@@ -1545,17 +1567,16 @@ $('#fNotes').addEventListener('keydown', e => {
 $('#fNotes').addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
 
 /* ---------- filter editor ---------- */
-let FD = [], FSel = null, feWas = null;
+let FD = [], FSel = null, feOpen = false;   // the editor is open: the window previews its draft
 /* While the editor is open the window shows its draft: the filter being edited, with every change at
    once (a preview). Cancel, Esc or a click outside puts back what was there; Save keeps it. */
 function openFE() {
-  if (feWas) return $('#fsheet').classList.add('open');   // already editing (the menu bar can ask again)
-  feWas = { filters: FILTERS, filter: S.filter }; FD = structuredClone(FILTERS); FSel = curF().id; feRender(); $('#fsheet').classList.add('open'); }
-function fePreview() { if (!feWas) return; FILTERS = FD; S.filter = FSel; render(); }
-function feCancel() {
-  if (feWas) { FILTERS = feWas.filters; S.filter = feWas.filter; feWas = null; render(); updateTray(); appMenu(); }
-  $('#fsheet').classList.remove('open');
+  if (!feOpen) { FD = structuredClone(FILTERS); FSel = curF().id; feOpen = true; feRender(); }   // the menu bar can ask again while open
+  $('#fsheet').classList.add('open');
 }
+/* Typing waits for a pause before the window follows; clicks show at once. */
+let feTimer;
+const fePreview = (typed = false) => { clearTimeout(feTimer); if (typed) feTimer = setTimeout(render, 150); else render(); };
 const feCur = () => FD.find(f => f.id === FSel);
 function feRender() {
   const f = feCur(), lists = shownLists();
@@ -1581,20 +1602,20 @@ $('#feLists').addEventListener('change', e => {
   else f.lists = [...document.querySelectorAll('#feLists [data-lid]:checked')].map(x => x.dataset.lid);
   feRender();
 });
-$('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; fePreview(); });
-$('#feWords').addEventListener('input', e => { feCur().words = e.target.value; fePreview(); });
+$('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; fePreview(true); });
+$('#feWords').addEventListener('input', e => { feCur().words = e.target.value; fePreview(true); });
 $('#feRep').addEventListener('change', e => { const f = feCur(); if (e.target.checked) f.repeating = true; else delete f.repeating; fePreview(); });
 $('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; fePreview(); });
 const feMove = d => { const i = FD.findIndex(f => f.id === FSel), j = i + d; if (j < 0 || j >= FD.length) return; [FD[i], FD[j]] = [FD[j], FD[i]]; feRender(); };
 $('#feUp').onclick = () => feMove(-1);
 $('#feDown').onclick = () => feMove(1);
 $('#feDel').onclick = () => { if (FD.length < 2) return; const i = FD.findIndex(f => f.id === FSel); FD.splice(i, 1); FSel = FD[Math.max(0, i - 1)].id; feRender(); };
-$('#feCancel').onclick = feCancel;
+$('#feCancel').onclick = () => closeModal($('#fsheet'));
 $('#fform').addEventListener('submit', async e => {
   e.preventDefault();
   for (const f of FD) { f.name = f.name.trim() || 'Untitled'; f.words = (f.words || '').split(',').map(w => w.trim()).filter(Boolean).join(', '); if (!f.words) delete f.words; }
   FILTERS = FD; S.filter = FSel;
-  try { await saveFilters(); feWas = null; $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); appMenu(); }
+  try { await saveFilters(); feOpen = false; $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); appMenu(); }
   catch (err) { $('#feMsg').textContent = 'Not saved: ' + err.message; }
 });
 
@@ -1634,7 +1655,7 @@ function settingsAccount() {
 function briefOpts() { for (const id of ['#sBriefModel', '#sBriefEffort']) $(id).disabled = !$('#sBrief').checked || !SAMPLE; }
 $('#sBrief').addEventListener('change', briefOpts);
 $('#sSignIn').onclick = async () => { await signIn(); settingsAccount(); };
-$('#sCancel').onclick = () => { $('#ssheet').classList.remove('open'); applyLook(); };
+$('#sCancel').onclick = () => closeModal($('#ssheet'));
 $('#sTheme').addEventListener('change', e => applyLook(e.target.value));   // preview while the sheet is open
 $('#sform').addEventListener('submit', async e => {
   e.preventDefault();
@@ -2057,32 +2078,31 @@ $('#addBtn').onclick = () => openSheet();
 $('#refresh').onclick = () => refresh('manual');
 /* Drag a task onto another day (its heading or one of its tasks) to move it there. "Without Due
    Date" removes the date, except from a repeating task, which keeps one. */
-let dragKeys = [];
-const dragged = () => dragKeys.map(k => S.tasks.find(x => x.key === k)).filter(t => t && t.status !== 'completed');
+let dragging = [], dropAt = null;   // the dragged tasks (looked up once), the day marked
 /* The day under the pointer, if at least one dragged task can move there. */
 const dropDay = e => {
-  const el = e.target.closest?.('[data-day]'), ts = dragged();
-  if (!el || !ts.length) return null;
-  const k = el.dataset.day;
-  if (k !== 'none' && k < todayKey()) return null;   // no past dates, as in the date window
-  return ts.some(t => k !== (dueOf(t) || 'none') && !(k === 'none' && t.repeat)) ? k : null;
+  const k = e.target.closest?.('[data-day]')?.dataset.day;
+  return k && dragging.some(t => canMoveTo(t, k)) ? k : null;
 };
-const markDrop = k => { for (const el of document.querySelectorAll('#list .drop')) el.classList.remove('drop'); if (k) for (const el of document.querySelectorAll(`#list [data-day="${k}"]`)) el.classList.add('drop'); };
+const markDrop = k => {
+  if (k === dropAt) return; dropAt = k;
+  for (const el of document.querySelectorAll('#list .drop')) el.classList.remove('drop');
+  if (k) for (const el of document.querySelectorAll(`#list [data-day="${k}"]`)) el.classList.add('drop');
+};
 $('#list').addEventListener('dragstart', e => {
   const r = e.target.closest?.('.row[draggable]'); if (!r) return;
-  dragKeys = S.picked.has(r.dataset.key) ? [...S.picked] : [r.dataset.key];
-  for (const k of dragKeys) rowEl(k)?.classList.add('dragging');
+  const keys = S.picked.has(r.dataset.key) ? [...S.picked] : [r.dataset.key];
+  dragging = keys.map(k => S.tasks.find(x => x.key === k)).filter(t => t && movable(t));
+  for (const k of keys) rowEl(k)?.classList.add('dragging');
   if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.querySelector('.t')?.textContent || ''); }
 });
 $('#list').addEventListener('dragover', e => { const k = dropDay(e); if (k) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; } markDrop(k); });
 $('#list').addEventListener('drop', e => {
   const k = dropDay(e); e.preventDefault(); markDrop(null);
   if (!k) return;
-  let recs = S.records;   // all of them as one change of the records (a repeating task keeps a date)
-  for (const t of dragged()) if (k !== (dueOf(t) || 'none') && !(k === 'none' && t.repeat)) recs = E.edit(recs, t, { ...t, due: k === 'none' ? null : k, ...(k === 'none' && { time: null }) });
-  setRecords(recs);
+  setRecords(dragging.filter(t => canMoveTo(t, k)).reduce((recs, t) => dueEdit(recs, t, k === 'none' ? null : k), S.records));   // one change for all
 });
-$('#list').addEventListener('dragend', () => { dragKeys = []; markDrop(null); for (const r of document.querySelectorAll('#list .dragging')) r.classList.remove('dragging'); });
+$('#list').addEventListener('dragend', () => { dragging = []; markDrop(null); for (const r of document.querySelectorAll('#list .dragging')) r.classList.remove('dragging'); });
 $('#list').addEventListener('click', e => {
   const ckb = e.target.closest('[data-ck]');
   if (ckb) { const t = S.tasks.find(x => x.key === ckb.dataset.ck); if (t) setDone(t, ckb.checked); return; }
@@ -2098,28 +2118,28 @@ $('#list').addEventListener('click', e => {
   if (e.target.id === 'review') return openConflicts(false);
   if (e.target.id === 'grant') return grant();
   const r = e.target.closest('.row'); if (!r) return;
-  /* ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task; Shift-click selects a range. */
-  /* Only open tasks can be picked (not completed ones or next-time rows): the ones a drag can move. */
-  const k = r.dataset.key, keys = [...document.querySelectorAll('#list .row')].map(x => x.dataset.key);
-  const movable = x => !!document.querySelector(`#list .row[data-key="${CSS.escape(x)}"][draggable]`);
-  const anchor = S.anchor && keys.includes(S.anchor) ? S.anchor : S.sel;
-  if ((e.shiftKey || e.metaKey || e.ctrlKey) && !movable(k)) return select(k);
-  if (e.shiftKey && anchor && keys.includes(anchor)) {
+  /* ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task; Shift-click selects a range.
+     Only tasks a drag can move are picked (not completed ones or next-time rows). */
+  const k = r.dataset.key;
+  if (!(e.shiftKey || e.metaKey || e.ctrlKey) || !r.draggable) return select(k);
+  const rows = [...document.querySelectorAll('#list .row')], keys = rows.map(x => x.dataset.key);
+  const anchor = keys.includes(S.anchor) ? S.anchor : keys.includes(S.sel) ? S.sel : null;
+  if (e.shiftKey && anchor) {
     const [a, b] = [keys.indexOf(anchor), keys.indexOf(k)].sort((x, y) => x - y);
-    S.picked = new Set(keys.slice(a, b + 1).filter(movable)); S.sel = k; S.anchor = anchor;
-  } else if (e.metaKey || e.ctrlKey) {
+    S.picked = new Set(rows.slice(a, b + 1).filter(x => x.draggable).map(x => x.dataset.key)); S.sel = k; S.anchor = anchor;
+  } else {
     S.anchor = k;
     if (!S.picked.size && S.sel) S.picked.add(S.sel);
     if (S.picked.has(k)) S.picked.delete(k); else S.picked.add(k);
     S.sel = S.picked.has(k) ? k : [...S.picked].at(-1) || null;
-  } else return select(k);
+  }
   if (S.picked.size < 2) S.picked.clear();
   showSel();
 });
 $('#list').addEventListener('keydown', e => { const r = e.target.closest('.row'); if (r && (e.key === 'Enter' || e.key === ' ') && !e.target.matches('input, button')) { e.preventDefault(); select(r.dataset.key); } });
 $('#detail').addEventListener('click', e => {
   const t = S.tasks.find(x => x.key === S.sel), v = S.upcoming.find(x => x.key === S.sel);
-  if (e.target.closest('#close')) { S.sel = null; S.picked.clear(); showSel(); }
+  if (e.target.closest('#close')) clearSel();
   else if (v && e.target.closest('#dLast')) { const last = S.tasks.find(x => x.id === v.of); if (last) reveal(last.key); else { S.info = `The last "${v.title}" was completed on ${fmtShort(dueOf(S.doneRepeats.find(d => d.id === v.of)) || v.due)}; completed tasks aren't shown.`; render(); } }
   else if (t && e.target.closest('#dDone')) setDone(t, t.status !== 'completed');
   else if (t && e.target.closest('#dEdit')) openSheet(t);
@@ -2127,13 +2147,13 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dDue')) openDue(t);
 });
 // clicking the backdrop closes a dialog (not the ask and conflict dialogs: they need an answer)
-for (const m of document.querySelectorAll('.modal')) if (m.id !== 'asheet' && m.id !== 'csheet') m.addEventListener('mousedown', e => { if (e.target === m) m.id === 'fsheet' ? feCancel() : m.classList.remove('open'); });
+for (const m of document.querySelectorAll('.modal')) if (m.id !== 'asheet' && m.id !== 'csheet') m.addEventListener('mousedown', e => { if (e.target === m) closeModal(m); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     const open = $('#asheet.open') || $('#csheet.open') || $('.modal.open');   // the topmost one
     if (open?.id === 'asheet') return;
-    if (open) return open.id === 'fsheet' ? feCancel() : open.classList.remove('open');
-    if (S.sel || S.picked.size) { S.sel = null; S.picked.clear(); showSel(); }
+    if (open) return closeModal(open);
+    if (S.sel || S.picked.size) clearSel();
   }
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (desktop?.fs && isMac())) return;   // on the Mac the menu bar has them
   const k = e.key.toLowerCase(), app = !!desktop?.fs;   // the browser preview keeps the browser's own reload and tab keys
@@ -2383,7 +2403,7 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

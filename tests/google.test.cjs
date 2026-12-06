@@ -16,7 +16,7 @@ const TZ = 'America/Chicago';
 let LIST = null, LIST2 = null;
 const allowed = () => [LIST, LIST2].filter(Boolean);
 const D = (n) => { const d = new Date(Date.UTC(2027, 0, 4)); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };   // 2027-01-04 is a Monday
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const { sleep } = require('./helpers.cjs');
 
 /* ---------- transports ---------- */
 let rawGws, rawMcp, fake = null;

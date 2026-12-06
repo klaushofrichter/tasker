@@ -42,7 +42,7 @@ completed tasks are hidden from list results, deleted tasks return 404, and requ
 `destinationTasklist`, which keeps the task (its id and read-only fields such as a Gmail link); the
 fake does the same, and one scenario checks that a mail link survives (offline only: only Gmail can
 set one). That last point is why clearing a due date or un-completing
-a task is written as a full update rather than a patch (see `restPatch` in `engine.js`).
+a task is written as a full update rather than a patch (see `restPatch` in `google.js`).
 
 The backend tests run the engine against the local store (kept in memory) and copy local → Google
 → local with `copyAll`, comparing title, notes, due date, status and the order of the tasks after

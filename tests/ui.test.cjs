@@ -2,6 +2,10 @@ const { sleep, check, boot } = require('./helpers.cjs');
 (async () => {
   const { w, d, T, errors } = await boot();
   const $ = s => d.querySelector(s);
+  const rowOf = x => T.rowEl(x.key ?? x);   // a task's row (a task or its key)
+  /* A test task in the first list (today's date view needs ones of its own), and taking them away. */
+  const addTask = async (title, due = null) => { const m = T.E.create(T.S.records, { title, notes: '', due, status: 'needsAction', listId: T.S.lists[0].id }); T.setRecords(m.records); await sleep(20); return T.S.tasks.find(t => t.key === m.key); };
+  const dropTasks = async (...keys) => { T.setRecords(keys.reduce((r, k) => T.E.revert(r, k), T.S.records)); await sleep(20); };
   check(d.querySelectorAll('.row').length > 0, 'rows render (' + d.querySelectorAll('.row').length + ')');
   check([...d.querySelectorAll('.chip')].map(c => c.firstChild.textContent).join(',') === 'Default,No date', 'filter chips');
   // toggle done locally
@@ -41,7 +45,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const g = T.S.sampleStore.find(t => t.listId === 'a' && t.status !== 'completed' && !T.S.records[t.id]);
     g.notes = plainNotes; await T.refresh('auto'); await sleep(100);
     const key = T.S.tasks.find(t => t.id === g.id).key;
-    const openEdit = async () => { d.querySelector(`.row[data-key="${key}"]`).click(); await sleep(20); $('#dEdit').click(); await sleep(20); };
+    const openEdit = async () => { rowOf(key).click(); await sleep(20); $('#dEdit').click(); await sleep(20); };
     const save = async () => { $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(50); };
     await openEdit(); $('#fTitle').value = 'Only the title changed'; await save();
     check(T.S.tasks.find(t => t.key === key).notes === plainNotes, 'editing only the title keeps the description exactly as written in Google');
@@ -300,7 +304,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     st.links = [{ type: 'email', description: 'Northwind: Q4 invoice and timesheet', link: 'https://mail.google.com/mail/u/0/#inbox/sample' }];
     await T.refresh('auto'); await sleep(50);
     const src = SS.tasks.find(t => t.id === st.id);
-    const row = d.querySelector(`.row[data-key="${src.key}"]`);
+    const row = rowOf(src);
     check(!!row?.querySelector('.src svg') && /From Gmail: Northwind/.test(row.querySelector('.src').title), 'a task from Gmail is marked in the list');
     row.click(); await sleep(20);
     const a = $('#detail a.srcl');
@@ -330,16 +334,15 @@ const { sleep, check, boot } = require('./helpers.cjs');
     await n; await sleep(50);
     check(!$('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'and both are still afterwards');
     check(!$('#toast').hidden && $('#toast').textContent === 'Nothing to sync' && d.querySelectorAll('#list .note').length === listTop, '"Nothing to sync" shows under the Google button, not as a bar above the list');
-    await sleep(2600);
-    check($('#toast').hidden, 'and goes by itself after 2 seconds');
+    check(T.TOAST_MS.show === 2000, 'it shows for 2 seconds');
+    Object.assign(T.TOAST_MS, { show: 30, fade: 10 }); T.sync(); await sleep(100);
+    check($('#toast').hidden, 'and goes by itself');
+    Object.assign(T.TOAST_MS, { show: 2000, fade: 400 });
   }
   // the date view: "N days overdue", the repeat rule on hover, quick moves of the due date
   {
-    const SS = T.S, tk = T.todayKey(), rowOf = t => d.querySelector(`.row[data-key="${t.key}"]`);
-    const ago = new Date(tk); ago.setDate(ago.getDate() - 4);
-    const made = T.E.create(SS.records, { title: 'Quick move check', notes: '', due: ago.toISOString().slice(0, 10), status: 'needsAction', listId: SS.lists[0].id });
-    T.setRecords(made.records); await sleep(20);
-    const late = SS.tasks.find(t => t.title === 'Quick move check'), days = 4;
+    const SS = T.S, tk = T.todayKey(), days = 4;
+    const late = await addTask('Quick move check', T.addDays(tk, -days));
     const heads = [...d.querySelectorAll('.day span')].map(x => x.textContent);
     check(heads.some(h => h.endsWith(`${days} day${days === 1 ? '' : 's'} overdue`)), `overdue days say how late: "${days} day(s) overdue"`);
     check(!heads.some(h => / · overdue$/.test(h)), 'no bare "overdue" left');
@@ -352,13 +355,12 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(moved.due.slice(0, 10) === tk && moved.pending && SS.sel !== late.key, 'Today moves it to today at once (a change to sync), without selecting the row');
     check(qa(rowOf(moved)) === '+1,+2,+7', 'a task due today: +1, +2, +7');
     [...rowOf(moved).querySelectorAll('[data-mv]')].at(-1).click(); await sleep(20);
-    const week = new Date(tk); week.setDate(week.getDate() + 7);
-    check(SS.tasks.find(t => t.key === late.key).due.slice(0, 10) === week.toISOString().slice(0, 10), '+7 moves it a week on');
+    check(SS.tasks.find(t => t.key === late.key).due.slice(0, 10) === T.addDays(tk, 7), '+7 moves it a week on');
     check(!rowOf(SS.tasks.find(t => t.key === late.key)).querySelector('.qa'), 'later tasks have no quick moves');
     { const b = d.querySelector('.qa button'), r = b.closest('.row'), t = SS.tasks.find(x => x.key === r.dataset.key), before = t.due;
       const ev = new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }); b.dispatchEvent(ev);
       check(!ev.defaultPrevented, 'Enter on a quick-move button is the button\'s (the row doesn\'t take it)'); }
-    T.setRecords(T.E.revert(SS.records, late.key)); await sleep(20);
+    await dropTasks(late.key);
   }
   // every filter shows rows by day, and tasks without a date last under "Without Due Date"
   {
@@ -384,26 +386,32 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // drag a task onto another day
   {
     const SS = T.S, tk = T.todayKey(), ev = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
-    const made = T.E.create(SS.records, { title: 'Drag me', notes: '', due: tk, status: 'needsAction', listId: SS.lists[0].id });
-    T.setRecords(made.records); await sleep(20);
-    const t = SS.tasks.find(x => x.title === 'Drag me'), row = d.querySelector(`.row[data-key="${t.key}"]`);
+    const t = await addTask('Drag me', tk), row = rowOf(t);
     check(row?.getAttribute('draggable') === 'true', 'an open task can be dragged');
     const other = [...d.querySelectorAll('.day[data-day]')].find(h => h.dataset.day !== tk && h.dataset.day !== 'none');
     ev(row, 'dragstart'); const ok = !ev(other, 'dragover');
     check(ok && other.classList.contains('drop'), 'another day accepts it, and is marked');
     ev(other, 'drop'); ev(row, 'dragend'); await sleep(20);
     check(SS.tasks.find(x => x.key === t.key).due.slice(0, 10) === other.dataset.day && !d.querySelector('#list .drop'), 'dropped: the task moves to that day');
-    const rep = SS.tasks.find(x => x.repeat && x.due && x.status !== 'completed' && d.querySelector(`.row[data-key="${x.key}"]`));
+    const rep = SS.tasks.find(x => x.repeat && x.due && x.status !== 'completed' && rowOf(x));
     const none = d.querySelector('.day[data-day="none"]');
-    if (rep && none) { ev(d.querySelector(`.row[data-key="${rep.key}"]`), 'dragstart'); check(ev(none, 'dragover'), 'a repeating task can\'t be dropped on "Without Due Date"'); ev(none, 'dragend'); }
+    if (rep && none) { ev(rowOf(rep), 'dragstart'); check(ev(none, 'dragover'), 'a repeating task can\'t be dropped on "Without Due Date"'); ev(none, 'dragend'); }
     check(!d.querySelector('.row.virt[draggable]'), 'the next-time rows can\'t be dragged');
-    { const ago = new Date(tk); ago.setDate(ago.getDate() - 3);
-      const m = T.E.create(SS.records, { title: 'Past day check', notes: '', due: ago.toISOString().slice(0, 10), status: 'needsAction', listId: SS.lists[0].id });
-      T.setRecords(m.records); await sleep(20);
+    { const m = await addTask('Past day check', T.addDays(tk, -3));
       const past = d.querySelector('.day.past[data-day]'), any = [...d.querySelectorAll('.row[draggable]')].find(r => r.dataset.key !== m.key);
       ev(any, 'dragstart'); check(!!past && ev(past, 'dragover'), 'no dropping on a past day (as in the date window)'); ev(any, 'dragend');
-      T.setRecords(T.E.revert(SS.records, m.key)); await sleep(20); }
-    T.setRecords(T.E.revert(SS.records, t.key)); await sleep(20);
+    }
+    await dropTasks(m.key, t.key);
+  }
+  // closing a dialog with Esc undoes its preview, as Cancel does (Settings: the look)
+  {
+    const theme = d.documentElement.dataset.theme;
+    w.eval('openSettings()'); await sleep(20);
+    const other = theme === 'dark' ? 'light' : 'dark';
+    $('#sTheme').value = other; $('#sTheme').dispatchEvent(new w.Event('change', { bubbles: true }));
+    check(d.documentElement.dataset.theme === other, 'Settings previews a theme');
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
+    check(!$('#ssheet').classList.contains('open') && d.documentElement.dataset.theme === theme, 'Esc closes Settings and puts the saved theme back');
   }
   // the filter editor previews in the window: the filter picked, each change at once; Cancel restores
   {
@@ -411,15 +419,15 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const was = chips();
     $('#editF').click(); await sleep(20);
     $('#feNew').click(); await sleep(20);
-    const fid = SS.filter;
-    check(fid !== before && chips().at(-1) === 'New filter', 'a new filter shows in the window at once, as the current one');
+    const pressed = () => d.querySelector('#filters .chip[aria-pressed="true"]')?.firstChild.textContent;
+    check(pressed() === 'New filter' && chips().at(-1) === 'New filter', 'a new filter shows in the window at once, as the current one');
     $('#feRep').click(); await sleep(20);
     const keys = [...d.querySelectorAll('#list .row')].map(r => r.dataset.key), shown = [...SS.tasks, ...SS.upcoming].filter(t => keys.includes(t.key));
     check(shown.length > 0 && shown.every(t => t.repeat), '"Only repeating tasks" applies to the list at once');
     $('#feUp').click(); await sleep(20);
     check(chips().at(-2) === 'New filter', 'Move left moves the chip at once');
     const first = d.querySelector('#feList [data-fid]'); first.click(); await sleep(20);
-    check(SS.filter === first.dataset.fid, 'picking another filter in the editor shows it in the window');
+    check(pressed() === first.textContent, 'picking another filter in the editor shows it in the window');
     $('#editF').click(); await sleep(20);   // asked again while open: the draft isn't taken as the original
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
     check(!$('#fsheet').classList.contains('open') && SS.filter === before && JSON.stringify(chips()) === JSON.stringify(was), 'Esc (or Cancel) puts the window back as it was');
@@ -428,10 +436,8 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const SS = T.S, tk = T.todayKey(), ev = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
     const click = (el, o = {}) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, ...o }));
-    let recs = SS.records; const keys = [];
-    for (const n of ['Multi A', 'Multi B', 'Multi C']) { const m = T.E.create(recs, { title: n, notes: '', due: tk, status: 'needsAction', listId: SS.lists[0].id }); recs = m.records; keys.push(m.key); }
-    T.setRecords(recs); await sleep(20);
-    const row = k => d.querySelector(`.row[data-key="${k}"]`);
+    const keys = []; for (const n of ['Multi A', 'Multi B', 'Multi C']) keys.push((await addTask(n, tk)).key);
+    const row = rowOf;
     click(row(keys[0])); click(row(keys[2]), { metaKey: true });
     check(row(keys[0]).classList.contains('on') && row(keys[2]).classList.contains('on') && !row(keys[1]).classList.contains('on'), '⌘-click adds a second task to the selection');
     check(/2 tasks selected/.test($('#detail h3')?.textContent || ''), 'the details say how many are selected');
@@ -451,15 +457,14 @@ const { sleep, check, boot } = require('./helpers.cjs');
     click(row(keys[0])); click(row(keys[2]), { shiftKey: true }); click(row(keys[1]), { shiftKey: true });
     check(row(keys[0]).classList.contains('on') && row(keys[1]).classList.contains('on') && !row(keys[2]).classList.contains('on'), 'a Shift range keeps its start (A, Shift C, Shift B: A..B)');
     const all = [...d.querySelectorAll('#list .row')]; click(all[0]); click(all.at(-1), { shiftKey: true });
-    check([...SS.picked].every(k => d.querySelector(`.row[data-key="${k}"][draggable]`)), 'a range picks only tasks a drag can move (not completed or next-time rows)');
+    check([...SS.picked].every(k => rowOf(k)?.draggable), 'a range picks only tasks a drag can move (not completed or next-time rows)');
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    let r2 = SS.records; for (const k of keys) r2 = T.E.revert(r2, k); T.setRecords(r2); await sleep(20);
+    await dropTasks(...keys);
   }
   // unsynced changes in the details: what changed (was → now), dots on the fields, Undo changes
   {
     const SS = T.S, tk = T.todayKey();
-    const t0 = SS.tasks.find(t => !t.pending && t.status !== 'completed' && t.due && !t.repeat && t.notes && d.querySelector(`.row[data-key="${t.key}"]`));
-    const later = new Date(tk); later.setDate(later.getDate() + 9); const k9 = later.toISOString().slice(0, 10);
+    const t0 = SS.tasks.find(t => !t.pending && t.status !== 'completed' && t.due && !t.repeat && t.notes && rowOf(t)), k9 = T.addDays(tk, 9);
     T.setRecords(T.E.edit(SS.records, t0, { ...t0, title: t0.title + ' (edited)', due: k9, notes: t0.notes + ' More words here.' }));
     T.select(t0.key); await sleep(20);
     const box = $('#detail .unsync'), rows = box ? [...box.querySelectorAll('tr')].map(r => r.textContent) : [];
@@ -473,15 +478,14 @@ const { sleep, check, boot } = require('./helpers.cjs');
     $('#dRevert').click(); await sleep(20);
     const back = SS.tasks.find(t => t.key === t0.key);
     check(back.title === t0.title && back.due === t0.due && back.notes === t0.notes && !back.pending && !$('#detail .unsync'), 'Undo changes brings all of it back, and the box goes');
-    const made = T.E.create(SS.records, { title: 'Draft check', notes: '', due: tk, status: 'needsAction', listId: SS.lists[0].id });
-    T.setRecords(made.records); T.select(made.key); await sleep(20);
+    const made = await addTask('Draft check', tk); T.select(made.key); await sleep(20);
     check(/New task, not in Google yet/.test($('#detail .unsync')?.textContent || '') && $('#dRevert').textContent === 'Delete draft', 'a new task: "New task, not in Google yet" and Delete draft');
     $('#dRevert').click(); await sleep(20);
     check(!SS.tasks.some(t => t.title === 'Draft check'), 'Delete draft removes it');
   }
   // times, repeats and deadlines: shown, edited, and synced (with Google's rules)
   {
-    const SS = T.S, tk = T.todayKey(), byT = title => SS.tasks.find(t => t.title === title), rowOf = t => d.querySelector(`.row[data-key="${t.key}"]`);
+    const SS = T.S, tk = T.todayKey(), byT = title => SS.tasks.find(t => t.title === title);
     const save = async () => { $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(60); };
     const pick = (sel, v) => { $(sel).value = v; $(sel).dispatchEvent(new w.Event('change', { bubbles: true })); };
     const added = !T.FILTERS.some(f => !f.lists.length && f.dates === 'any');

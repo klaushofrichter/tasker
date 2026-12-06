@@ -9,8 +9,8 @@
    api.insert(listId, body) -> task         (at least its id)
    api.patch(listId, id, body) -> task      (at least its id). The body carries only what changes;
                                             due: null removes the date, status 'needsAction' reopens
-                                            (Google's REST API can do neither as a patch: restPatch
-                                            below turns them into a full update, for a REST backend)
+                                            (Google's REST API can do neither as a patch: google.js's
+                                            restPatch turns them into a full update)
    api.del(listId, id) -> void
    api.move(listId, id, toListId) -> task   (optional: the task itself moves; without it, insert + del)
    api.insertList(title) -> list            (a new list: on push, by copyAll and by restore)
@@ -184,20 +184,20 @@
   function upcoming(rows) {
     const groups = new Map();
     for (const t of rows) {
-      const f = t; if (!f.repeat || !f.due) continue;   // a row has the fields itself
-      const k = t.listId + '\u0000' + seriesKey(f);
+      if (!t.repeat || !t.due) continue;
+      const k = t.listId + '\u0000' + seriesKey(t);
       if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push({ t, f });
+      groups.get(k).push(t);
     }
     const out = [];
     for (const g of groups.values()) {
-      if (g.some(x => x.f.status !== 'completed')) continue;
-      const last = g.reduce((a, b) => (b.f.due > a.f.due ? b : a));
-      const r = R.parse(last.f.repeat);
+      if (g.some(t => t.status !== 'completed')) continue;
+      const last = g.reduce((a, b) => (b.due > a.due ? b : a));
+      const r = R.parse(last.repeat);
       if (!r || (r.count && g.length >= r.count)) continue;   // not a rule Tasker can read
-      const due = R.next(last.f.repeat, last.f.due);
+      const due = R.next(last.repeat, last.due);
       if (!due) continue;
-      out.push({ virtual: true, key: 'next:' + keyOf(last.t.listId, last.t.id), id: null, listId: last.t.listId, title: last.f.title, notes: last.f.notes, due, time: last.f.time, repeat: last.f.repeat, deadline: null, status: 'needsAction', of: last.t.id, pending: false, isNew: false });
+      out.push({ virtual: true, key: 'next:' + keyOf(last.listId, last.id), id: null, listId: last.listId, title: last.title, notes: last.notes, due, time: last.time, repeat: last.repeat, deadline: null, status: 'needsAction', of: last.id, pending: false, isNew: false });
     }
     return out;
   }
@@ -311,20 +311,6 @@
     return b;
   }
   const writeUpdate = (api, rec) => api.patch(rec.listId, rec.id, bodyOf(pickF(rec.changes), false));
-  /* A patch for a REST-style transport { get, patch, update } (Google's REST API, through gws). A
-     patch that removes a value (due: null, or reopening, which drops `completed`) can't be sent as
-     a patch there: REST refuses nulls and keeps what a patch leaves out. So it becomes a full update
-     of the current task. */
-  async function restPatch(rest, listId, id, body) {
-    const undate = 'due' in body && !body.due, reopen = body.status === 'needsAction';
-    if (!undate && !reopen) return rest.patch(listId, id, body);
-    const cur = await rest.get(listId, id);
-    if (!cur || cur.deleted) throw new Error('The task no longer exists in Google');
-    const full = { ...cur, ...body };
-    if (undate) delete full.due;
-    if (reopen) delete full.completed;
-    return rest.update(listId, id, full);
-  }
 
   /* Write every record to Google. Successful ones leave the record set. */
   async function push(records, api) {
@@ -379,6 +365,16 @@
      document yet (it must throw when one exists but can't be read, so nothing overwrites it).
      It behaves like Google Tasks where the engine relies on it: new tasks go on top of their list,
      completing sets `completed`, an unknown task is a 404. */
+  /* A patch applied to a stored task (localStore, and the app's sample backend): extra fields merge,
+     a null removing one; due: null removes the date wherever it was; reopening drops `completed`. */
+  function applyPatch(t, body) {
+    const { extra, ...rest } = body; Object.assign(t, rest);
+    if (extra) { t.extra = { ...t.extra, ...extra }; for (const k in t.extra) if (t.extra[k] == null) delete t.extra[k]; }
+    if ('due' in body && !body.due) { delete t.due; if (t.extra) delete t.extra.date; }
+    if (body.status === 'needsAction') delete t.completed;
+    return t;
+  }
+
   function localStore(io) {
     let data = null, n = 0;
     const load = async () => {
@@ -398,11 +394,6 @@
       if (t.status !== 'completed') { t.status = 'needsAction'; delete t.completed; } else t.completed ||= now();
       if (t.extra) { for (const k of Object.keys(t.extra)) if (t.extra[k] == null) delete t.extra[k]; if (!Object.keys(t.extra).length) delete t.extra; }
       return t;
-    };
-    /* Extra fields merge: a null removes one. */
-    const assign = (t, body) => {
-      const { extra, ...rest } = body; Object.assign(t, rest); if (extra) t.extra = { ...t.extra, ...extra };
-      if ('due' in body && !body.due) { delete t.due; if (t.extra) delete t.extra.date; }   // no date, wherever it was
     };
     /* Completing a repeating task makes its next occurrence (shown at once, as for Google; see
        upcoming). A COUNT is counted down: the next one carries the occurrences left. */
@@ -435,7 +426,6 @@
         n = data.tasks.length; await save();
       },
       async insertList(title) { await load(); const l = { id: nid('L'), title, updated: now() }; data.lists.push(l); await save(); return { ...l }; },
-      async deleteList(id) { await load(); data.lists = data.lists.filter(l => l.id !== id); data.tasks = data.tasks.filter(t => t.listId !== id); await save(); },
       async list(listId, completed) { await load(); return data.tasks.filter(t => t.listId === listId && (completed || t.status !== 'completed')).sort(byPosition).map(out); },
       /* Completed occurrences of repeating tasks (for upcoming). */
       async recentRepeats(listIds) { await load(); return data.tasks.filter(t => listIds.includes(t.listId) && t.status === 'completed' && t.extra?.repeat).map(t => ({ ...out(t), listId: t.listId })); },
@@ -445,7 +435,7 @@
         const t = norm({ title: '', ...JSON.parse(JSON.stringify(body)), id: nid('T'), listId, updated: now(), position: top(listId) });
         data.tasks.push(t); await save(); return out(t);
       },
-      async patch(listId, id, body) { await load(); const t = find(listId, id); if (!t) throw missing(); const was = t.status; assign(t, { ...body, updated: now() }); norm(t); repeatOn(t, was); await save(); return out(t); },
+      async patch(listId, id, body) { await load(); const t = find(listId, id); if (!t) throw missing(); const was = t.status; applyPatch(t, { ...body, updated: now() }); norm(t); repeatOn(t, was); await save(); return out(t); },
       /* Moves the task itself to the top of another list, every field kept. */
       async move(listId, id, dest) {
         await load(); const t = find(listId, id); if (!t) throw missing(); if (!data.lists.some(l => l.id === dest)) throw missing();
@@ -513,7 +503,7 @@
   /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
   const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && k !== 'extra' && !known.includes(k)).sort();
 
-  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, restPatch, localStore, copyAll, R, upcoming };
+  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, applyPatch, localStore, copyAll, R, upcoming };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

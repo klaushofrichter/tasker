@@ -142,8 +142,8 @@ All of it was probed against the real service, and the live tests check it (see 
 | Add a repeat to a one-off task | Google refuses this, so the engine **replaces** the task: a new repeating task (MCP `create_task`), then REST `delete` of the old one. The new task has a new id and loses any Gmail link, and the editor says so. The backend declares this with `canAddRepeat: false`, and `push` in the engine does the replacement |
 | Move to another list | REST `move`. Time and rule go along |
 | Delete | REST `delete`. For a repeating task, this **skips** the occurrence: Google makes the next one at once |
-| Clear the due date (`due: null`) | The MCP part of the patch first (the time cleared), then MCP `update_task` with `scheduledDate: ''` for a one-off task dated through the MCP server (it has no REST `due` to clear), then a REST full update without `due` (`E.restPatch`) |
-| Reopen (`status: 'needsAction'`), maybe with a new date | The new date through the MCP server first, so it keeps the time; then a REST full update without `completed` (`E.restPatch`). REST can't remove a value with a patch: it refuses nulls and keeps what a patch leaves out |
+| Clear the due date (`due: null`) | The MCP part of the patch first (the time cleared), then MCP `update_task` with `scheduledDate: ''` for a one-off task dated through the MCP server (it has no REST `due` to clear), then a REST full update without `due` (`restPatch` in `google.js`) |
+| Reopen (`status: 'needsAction'`), maybe with a new date | The new date through the MCP server first, so it keeps the time; then a REST full update without `completed` (`restPatch` in `google.js`). REST can't remove a value with a patch: it refuses nulls and keeps what a patch leaves out |
 | Turning Google sync on (`copyAll`) | Every task is inserted. Of a repeating task's occurrences, only one carries the rule: the open one, or else the latest. The others are copied as one-off history; with the rule, each would start a series of its own in Google |
 
 ### Google's quirks
@@ -240,7 +240,7 @@ the live tests, a function for the fake.
 | Test | Backend | What it covers |
 | --- | --- | --- |
 | `tests/repeat.test.cjs` | none | the encoding, Google's form both ways, next dates, plain words, `E.upcoming` |
-| `tests/sync.test.cjs` | in-memory REST fake, or live (through `E.restPatch`, as `google.js`) | the sync engine, conflicts, local store, `copyAll` |
+| `tests/sync.test.cjs` | in-memory REST fake, or live (through `google.js`'s `restPatch`) | the sync engine, conflicts, local store, `copyAll` |
 | `tests/google.test.cjs` | **`tests/fake-google.cjs`**, or live with `TASKER_LIVE=1` | `google.js` and the engine together: 25 scenarios for times, repeats, deadlines, series edits, stopping, replacing, completed series and next occurrences, moves, conflicts on the new fields, the MCP server out of reach, and copying Google ⇄ this computer |
 | `tests/ui.test.cjs` | the preview's mock | rows, details, the editor (presets, custom rule, notes, refusals), virtual rows, the MCP-unavailable state |
 
