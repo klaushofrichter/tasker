@@ -683,7 +683,9 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const SS = T.S, pick = label => { for (const b of d.querySelectorAll('#askB button')) if (b.textContent === label) return b.click(); throw new Error('no button ' + label); };
     const waitAsk = async () => { for (let i = 0; i < 20 && !$('#asheet').classList.contains('open'); i++) await sleep(5); };
-    const t = SS.tasks.find(x => !x.pending && !x.repeat && x.status !== 'completed' && !x.virtual);
+    SS.sampleStore.push({ id: 'delme', listId: SS.lists[0].id, title: 'Delete me', notes: '', status: 'needsAction', due: T.todayKey() + 'T00:00:00.000Z', updated: new Date().toISOString(), extra: {} });
+    await T.refresh('auto'); await sleep(20);
+    const t = SS.tasks.find(x => x.id === 'delme');
     T.select(t.key); await sleep(20);
     const del = $('#detail .dbar #dDel');
     check(del && del === $('#detail .dbar').lastElementChild && del.classList.contains('danger') && del.textContent === 'Delete', 'the details have a red Delete button, last in the row with Mark done');
