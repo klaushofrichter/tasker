@@ -679,6 +679,37 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const n0 = fd.all.length; await T.pushRun(); await sleep(20);
     check(fd.all.length === n0, 'without Google sync (no Drive), a sync saves no backup');
   }
+  // Delete in the details: last in the button row, red, after a confirmation; hidden at once, deleted at Sync
+  {
+    const SS = T.S, pick = label => { for (const b of d.querySelectorAll('#askB button')) if (b.textContent === label) return b.click(); throw new Error('no button ' + label); };
+    const waitAsk = async () => { for (let i = 0; i < 20 && !$('#asheet').classList.contains('open'); i++) await sleep(5); };
+    const t = SS.tasks.find(x => !x.pending && !x.repeat && x.status !== 'completed' && !x.virtual);
+    T.select(t.key); await sleep(20);
+    const del = $('#detail .dbar #dDel');
+    check(del && del === $('#detail .dbar').lastElementChild && del.classList.contains('danger') && del.textContent === 'Delete', 'the details have a red Delete button, last in the row with Mark done');
+    let p = T.deleteTask(t); await waitAsk();
+    check($('#askT').textContent === 'Delete this task?' && /next sync/.test($('#askX').textContent) && !$('#askB .pri'), 'it asks first, says when, and no button is the default');
+    pick('Cancel'); await p;
+    check(SS.tasks.some(x => x.key === t.key) && !SS.records[t.key], 'Cancel deletes nothing');
+    p = T.deleteTask(t); await waitAsk(); pick('Delete'); await p; await sleep(20);
+    check(!SS.tasks.some(x => x.key === t.key) && SS.records[t.key]?.kind === 'delete' && SS.sel !== t.key && SS.sampleStore.some(x => x.id === t.id), 'Delete hides it at once, as a change; Google still has it');
+    await T.pushRun(); await sleep(20);
+    check(!SS.sampleStore.some(x => x.id === t.id) && !SS.records[t.key], 'Sync deletes it in Google');
+    const r = SS.tasks.find(x => !x.pending && x.repeat && x.status !== 'completed' && !x.virtual);
+    p = T.deleteTask(r); await waitAsk();
+    check($('#askT').textContent === 'Delete this repeating task?' && [...d.querySelectorAll('#askB button')].map(b => b.textContent).join() === 'Cancel,This one,All', 'a repeating task: this one or all');
+    pick('All'); await p; await sleep(20);
+    check(SS.records[r.key]?.kind === 'delete' && SS.records[r.key].changes.series === true, 'All deletes the series');
+    T.setRecords(T.E.revert(SS.records, r.key)); await sleep(20);
+    p = T.deleteTask(r); await waitAsk(); pick('This one'); await p; await sleep(20);
+    check(SS.records[r.key]?.kind === 'delete' && !SS.records[r.key].changes.series, 'This one deletes only this occurrence');
+    T.setRecords(T.E.revert(SS.records, r.key)); await sleep(20);
+    const n = await addTask('Draft to delete');
+    p = T.deleteTask(n); await waitAsk();
+    check($('#askT').textContent === 'Delete this draft?', 'a new task: a draft to delete');
+    pick('Delete'); await p; await sleep(20);
+    check(!SS.records[n.key] && !SS.tasks.some(x => x.key === n.key), 'a draft just goes');
+  }
   // unsynced changes in the details: what changed (was → now), dots on the fields, Undo changes
   {
     const SS = T.S, tk = T.todayKey();

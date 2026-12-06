@@ -194,11 +194,13 @@ main.nodetail #detail{display:none}
 .notes a,.ed a{color:var(--acc-ink)}
 .notes ul,.ed ul{padding-left:20px;margin:6px 0}
 .notes p{margin:0 0 8px}
-.dbar{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
+.dbar{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}.dbar #dDel{margin-left:auto}
+.btn.danger{color:light-dark(#d70015,#ff6961);border-color:light-dark(#f2b8bd,#6b2b2f)}.btn.danger:hover{background:light-dark(#fff0f1,#3a2023)}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 14px;font-size:13px;font-weight:550;cursor:pointer;min-height:34px}
 .btn:hover{background:var(--hover)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#askB .btn.danger{background:light-dark(#d70015,#c4252b);border-color:transparent;color:#fff}
 .btn.pri:hover{background:#ec4c12}
 .btn:disabled{opacity:.5;cursor:default}
 .x{float:right}
@@ -909,6 +911,26 @@ function setRecords(recs) {
 /* With tasks stored on this Mac there is nobody else to sync with: changes are written straight away. */
 async function saveLocal() { if (isLocal() && nPending() && !S.syncing && !S.loading && S.records !== S.failedRecords) await push(); }
 function setDone(t, done) { setRecords(E.edit(S.records, t, { ...t, status: done ? 'completed' : 'needsAction' })); }
+/* The Delete button in the details, after a confirmation. With Google sync on the task is hidden
+   at once and deleted at the next sync (Discard brings it back until then); a repeating task can
+   lose this occurrence only (Google makes the next one, as a skip) or the whole series. */
+async function deleteTask(t) {
+  if (t.virtual) return;
+  const name = `“${t.title || '(untitled)'}”`, google = !isLocal() && !t.isNew, rep = t.repeat && !t.isNew;
+  const files = google && onGoogle() && /drive\.google\.com\//.test(t.notes || '') ? ' Its attachments go to Google Drive\'s trash after that sync.' : '';
+  const text = t.isNew ? `${name} is new and not ${isLocal() ? 'saved' : 'in Google'} yet; it goes now.`
+    : !google ? `${name} is deleted from ${here()}${rep ? ', and its repeat ends' : ''}. It can't be brought back.`
+    : rep ? `${name} repeats. “This one” deletes this occurrence and Google makes the next one, as if it were skipped; “All” ends the repeat and deletes this one (completed ones stay). It happens at the next sync; until then, Discard brings it back.${files}`
+    : `${name} disappears now and is deleted from Google Tasks at the next sync; until then, Discard brings it back.${files}`;
+  const buttons = google && rep
+    ? [{ label: 'Cancel', value: false }, { label: 'This one', value: 'one', danger: true }, { label: 'All', value: 'all', danger: true }]
+    : [{ label: 'Cancel', value: false }, { label: 'Delete', value: 'all', danger: true }];
+  const how = await ask(t.isNew ? 'Delete this draft?' : rep && google ? 'Delete this repeating task?' : 'Delete this task?', text, buttons);
+  if (!how) return;
+  const cur = findTask(t.key); if (!cur) return;
+  if (setRecords(E.deleteTask(S.records, cur, { series: how === 'all' })) === false) return;
+  if (S.sel === t.key) { S.sel = null; render(); }
+}
 function revert(t) { setRecords(E.revert(S.records, t.key)); if (!findTask(S.sel)) { S.sel = null; render(); } }
 
 /* ---------- Markdown <-> rich text ---------- */
@@ -1353,7 +1375,7 @@ function renderDetail() {
     <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}${quickMoves(t, k, rowCtx(new Set()))}</div>
     ${unsync}<div class="notes${dot('notes')}" title="Click to edit the description">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
     ${files}${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}
-    <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}</div>`;
+    <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}<button class="btn danger" id="dDel">Delete</button></div>`;
 }
 
 const spin = on => $('#refresh').classList.toggle('spin', on);
@@ -1403,7 +1425,7 @@ function ask(title, text, buttons) {
     $('#askT').textContent = title; $('#askX').textContent = text;
     $('#askB').innerHTML = buttons.map((b, i) => b.href
       ? `<a class="btn${b.pri ? ' pri' : ''}" data-i="${i}" href="${esc(b.href)}" target="_blank" rel="noopener">${esc(b.label)}</a>`
-      : `<button type="button" class="btn${b.pri ? ' pri' : ''}" data-i="${i}">${esc(b.label)}</button>`).join('');
+      : `<button type="button" class="btn${b.pri ? ' pri' : ''}${b.danger ? ' danger' : ''}" data-i="${i}">${esc(b.label)}</button>`).join('');
     $('#askB').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; $('#asheet').classList.remove('open'); res(buttons[+b.dataset.i].value); };
     $('#asheet').classList.add('open');
     $('#askB .pri')?.focus();
@@ -2308,6 +2330,7 @@ $('#detail').addEventListener('click', e => {
   if (e.target.closest('#close')) clearSel();
   else if (v && e.target.closest('#dLast')) { const last = S.tasks.find(x => x.id === v.of); if (last) reveal(last.key); else { S.info = `The last "${v.title}" was completed on ${fmtShort(dueOf(S.doneRepeats.find(d => d.id === v.of)) || v.due)}; completed tasks aren't shown.`; render(); } }
   else if (t && e.target.closest('#dDone')) setDone(t, t.status !== 'completed');
+  else if (t && e.target.closest('#dDel')) deleteTask(t);
   else if (t && e.target.closest('#dEdit')) openSheet(t);
   else if (t && e.target.closest('#dRevert')) revert(t);
   else if (t && e.target.closest('#dDue')) openDue(t);
@@ -2729,7 +2752,7 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun() };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

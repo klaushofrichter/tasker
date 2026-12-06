@@ -26,6 +26,8 @@
    `base` is the Google state the change was made against.
    A new list made here is a record too, { key: 'list:<tmp>', kind: 'list', listId: 'newlist:<tmp>', changes: {title} };
    so is a list to delete, { key: 'dellist:<listId>', kind: 'dellist', listId } (its tasks go with it, as in Google);
+   a task to delete is { key, kind: 'delete', listId, id, base, changes: { series?: true } } (series: a
+   repeating task's repeat ends first, so no next occurrence comes; without it Google makes the next);
    tasks put in it carry that listId until push creates the list and swaps in Google's id. */
 (function (root) {
   const XF = ['time', 'repeat', 'deadline'];          // the fields kept in task.extra
@@ -221,6 +223,15 @@
     return recs;
   }
 
+  /* Deleting a task: hidden at once, deleted at push. A new task not pushed yet just goes; other
+     changes to the task are dropped. */
+  function deleteTask(records, task, { series = false } = {}) {
+    const recs = { ...records }, rec = recs[task.key];
+    if (rec?.kind === 'create') { delete recs[task.key]; return recs; }
+    recs[task.key] = { key: task.key, kind: 'delete', listId: rec ? rec.listId : task.listId, id: task.id, base: rec ? rec.base : task.base, changes: series ? { series: true } : {}, at: Date.now() };
+    return recs;
+  }
+
   function create(records, next) {
     const id = tmpId(), key = 'new:' + id;
     const changes = { ...fieldsOf({}), ...pickF(next) };
@@ -260,11 +271,12 @@
       if (gone.has(r.listId)) continue;   // its list is being deleted
       const key = keyOf(r.listId, r.id), rec = records[key], base = fieldsOf(r);
       seen.add(key);
+      if (rec?.kind === 'delete') continue;
       const cur = rec ? { ...base, ...rec.base, ...pickF(rec.changes) } : base;   // a field older records lack: Google's
       out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, ...cur, base, position: r.position, webViewLink: r.webViewLink, links: r.links, assignmentInfo: r.assignmentInfo, extra: r.extra, pending: !!rec, isNew: false });
     }
     for (const rec of Object.values(records)) {
-      if (seen.has(rec.key) || rec.kind === 'list' || rec.kind === 'dellist') continue;
+      if (seen.has(rec.key) || rec.kind === 'list' || rec.kind === 'dellist' || rec.kind === 'delete') continue;
       const cur = current(rec);
       out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, ...cur, base: rec.base, pending: true, isNew: rec.kind === 'create' });
     }
@@ -343,6 +355,12 @@
       const rec = { ...rec0, listId: real(rec0.listId), changes: rec0.changes.listId ? { ...rec0.changes, listId: real(rec0.changes.listId) } : rec0.changes };
       try {
         if (isNewList(rec.listId) || isNewList(rec.changes.listId)) throw new Error('Its new list could not be created in Google');
+        if (rec.kind === 'delete') {
+          /* The whole series: its repeat ends with this occurrence first (as Stop repeating does). */
+          if (rec.changes.series && rec.base?.repeat) await api.patch(rec.listId, rec.id, bodyOf({ repeat: null }, false));
+          try { await api.del(rec.listId, rec.id); } catch (e) { if (!/\b404\b|not found/i.test(e.message)) throw e; }   // gone already
+          results.push({ key: rec.key, ok: true, deleted: true }); delete left[rec.key]; continue;
+        }
         const target = rec.changes.listId || rec.listId;
         /* Google can't make an existing task repeat: it is replaced by a new repeating task. */
         const addsRepeat = rec.kind !== 'create' && rec.changes.repeat && !rec.base?.repeat && api.canAddRepeat === false;
@@ -523,7 +541,7 @@
   /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
   const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && k !== 'extra' && !known.includes(k)).sort();
 
-  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, create, createList, deleteList, lists, revert, view, detect, resolve, push, bodyOf, applyPatch, localStore, copyAll, R, upcoming };
+  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, deleteTask, create, createList, deleteList, lists, revert, view, detect, resolve, push, bodyOf, applyPatch, localStore, copyAll, R, upcoming };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -222,6 +222,29 @@ async function scenario(name, fn) {
       eq(E.upcoming(E.view(await G.recentRepeats([LIST]).then(r => r.map(x => ({ ...x, listId: LIST }))), {})).filter(u => u.title === 'Stop me'), [], 'no next occurrence');
     });
 
+    await scenario('delete: a one-off task, and one Google deleted already', async () => {
+      const t = await make({ title: 'Delete me', due: D(1), time: '10:00' });
+      const gone = await make({ title: 'Gone already', due: D(1) });
+      const recs = E.deleteTask(E.deleteTask({}, E.view([t], {})[0]), E.view([gone], {})[0]);
+      ok(!E.view([t, gone], recs).length, 'hidden at once');
+      await gws(['tasks', 'tasks', 'delete', '--params', JSON.stringify({ tasklist: LIST, task: gone.id })]);
+      await pushOk(recs);
+      ok(!(await remote(LIST, true)).some(x => x.title === 'Delete me' || x.title === 'Gone already'), 'both gone, no error for the one deleted before');
+    });
+
+    await scenario('delete one occurrence of a repeating task: Google makes the next one', async () => {
+      const t = await make({ title: 'Skip me', due: D(0), repeat: 'FREQ=DAILY' });
+      await pushOk(E.deleteTask({}, E.view([t], {})[0]));
+      const next = (await remote(LIST)).filter(x => x.title === 'Skip me');
+      ok(next.length === 1 && next[0].id !== t.id && F(next[0]).due > D(0) && F(next[0]).repeat === 'FREQ=DAILY', 'the next occurrence, still repeating: ' + JSON.stringify(next.map(F)));
+    });
+
+    await scenario('delete a whole repeating series: no next occurrence', async () => {
+      const t = await make({ title: 'Delete all of me', due: D(0), repeat: 'FREQ=DAILY' });
+      await pushOk(E.deleteTask({}, E.view([t], {})[0], { series: true }));
+      ok(!(await remote(LIST, true)).some(x => x.title === 'Delete all of me'), 'nothing left, open or completed');
+    });
+
     await scenario('a repeat added to an existing task: replaced by a new repeating task', async () => {
       let t = await make({ title: 'Make me repeat', due: D(1), time: '11:00', notes: 'keep these notes' });
       const old = t.id;

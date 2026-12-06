@@ -88,6 +88,12 @@ own tasks wait untouched, unsynced changes included.
   Click the **description** (or "No description") to edit it in place; clicking anywhere else
   keeps it, as a change like one made in the edit window (**Undo changes** takes it back), and Esc
   leaves it as it was.
+  **Delete**, on the right of the row with **Mark done**, deletes the task after you confirm. With
+  Google sync on it disappears at once and is deleted from Google at the next sync (until then,
+  **Discard** brings it back), and its attachments go to Drive's trash after that sync. For a
+  repeating task you choose **This one** (Google makes the next occurrence, as for a skipped one)
+  or **All** (the repeat ends and this one is deleted; completed ones stay). With sync off it is
+  deleted from this Mac at once.
 
   ![Due date window](images/due-date.png)
 - The toolbar, left to right: **Briefing** (the sparkle), the filter editor, **Discard** (when there
