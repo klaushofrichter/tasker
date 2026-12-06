@@ -1544,8 +1544,15 @@ $('#fNotes').addEventListener('keydown', e => {
 $('#fNotes').addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
 
 /* ---------- filter editor ---------- */
-let FD = [], FSel = null;
-function openFE() { FD = structuredClone(FILTERS); FSel = curF().id; feRender(); $('#fsheet').classList.add('open'); }
+let FD = [], FSel = null, feWas = null;
+/* While the editor is open the window shows its draft: the filter being edited, with every change at
+   once (a preview). Cancel, Esc or a click outside puts back what was there; Save keeps it. */
+function openFE() { feWas = { filters: FILTERS, filter: S.filter }; FD = structuredClone(FILTERS); FSel = curF().id; feRender(); $('#fsheet').classList.add('open'); }
+function fePreview() { if (!feWas) return; FILTERS = FD; S.filter = FSel; render(); }
+function feCancel() {
+  if (feWas) { FILTERS = feWas.filters; S.filter = feWas.filter; feWas = null; render(); }
+  $('#fsheet').classList.remove('open');
+}
 const feCur = () => FD.find(f => f.id === FSel);
 function feRender() {
   const f = feCur(), lists = shownLists();
@@ -1558,6 +1565,7 @@ function feRender() {
   for (const r of document.querySelectorAll('[name=feDates]')) r.checked = r.value === f.dates;
   $('#feRep').checked = !!f.repeating;
   $('#feDel').disabled = FD.length < 2;
+  fePreview();
   $('#feMsg').textContent = inFiles() ? `Saved on ${here()} in ${shownPath('filters.json')}` : 'Saved in this browser.';
 }
 $('#feList').addEventListener('click', e => {
@@ -1570,20 +1578,20 @@ $('#feLists').addEventListener('change', e => {
   else f.lists = [...document.querySelectorAll('#feLists [data-lid]:checked')].map(x => x.dataset.lid);
   feRender();
 });
-$('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; });
-$('#feWords').addEventListener('input', e => { feCur().words = e.target.value; });
-$('#feRep').addEventListener('change', e => { const f = feCur(); if (e.target.checked) f.repeating = true; else delete f.repeating; });
-$('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; });
+$('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; fePreview(); });
+$('#feWords').addEventListener('input', e => { feCur().words = e.target.value; fePreview(); });
+$('#feRep').addEventListener('change', e => { const f = feCur(); if (e.target.checked) f.repeating = true; else delete f.repeating; fePreview(); });
+$('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; fePreview(); });
 const feMove = d => { const i = FD.findIndex(f => f.id === FSel), j = i + d; if (j < 0 || j >= FD.length) return; [FD[i], FD[j]] = [FD[j], FD[i]]; feRender(); };
 $('#feUp').onclick = () => feMove(-1);
 $('#feDown').onclick = () => feMove(1);
 $('#feDel').onclick = () => { if (FD.length < 2) return; const i = FD.findIndex(f => f.id === FSel); FD.splice(i, 1); FSel = FD[Math.max(0, i - 1)].id; feRender(); };
-$('#feCancel').onclick = () => $('#fsheet').classList.remove('open');
+$('#feCancel').onclick = feCancel;
 $('#fform').addEventListener('submit', async e => {
   e.preventDefault();
   for (const f of FD) { f.name = f.name.trim() || 'Untitled'; f.words = (f.words || '').split(',').map(w => w.trim()).filter(Boolean).join(', '); if (!f.words) delete f.words; }
   FILTERS = FD; S.filter = FSel;
-  try { await saveFilters(); $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); appMenu(); }
+  try { await saveFilters(); feWas = null; $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); appMenu(); }
   catch (err) { $('#feMsg').textContent = 'Not saved: ' + err.message; }
 });
 
@@ -2110,12 +2118,12 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dDue')) openDue(t);
 });
 // clicking the backdrop closes a dialog (not the ask and conflict dialogs: they need an answer)
-for (const m of document.querySelectorAll('.modal')) if (m.id !== 'asheet' && m.id !== 'csheet') m.addEventListener('mousedown', e => { if (e.target === m) m.classList.remove('open'); });
+for (const m of document.querySelectorAll('.modal')) if (m.id !== 'asheet' && m.id !== 'csheet') m.addEventListener('mousedown', e => { if (e.target === m) m.id === 'fsheet' ? feCancel() : m.classList.remove('open'); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     const open = $('#asheet.open') || $('#csheet.open') || $('.modal.open');   // the topmost one
     if (open?.id === 'asheet') return;
-    if (open) return open.classList.remove('open');
+    if (open) return open.id === 'fsheet' ? feCancel() : open.classList.remove('open');
     if (S.sel || S.picked.size) { S.sel = null; S.picked.clear(); showSel(); }
   }
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (desktop?.fs && isMac())) return;   // on the Mac the menu bar has them

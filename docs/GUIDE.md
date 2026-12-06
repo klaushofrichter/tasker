@@ -131,6 +131,9 @@ The sliders button (or **View → Edit Filters…**) opens the filter editor. Fo
 
 Every filter shows its tasks in rows by day, with tasks without a date last, under **Without Due Date**.
 **+ New filter** adds one; **Move left / Move right** change the order in the filter bar.
+While the editor is open, the window shows the filter you're editing, and every change shows at once
+as a preview. **Save filters** keeps them; **Cancel**, Esc or a click outside the editor puts
+everything back.
 
 ## Load
 

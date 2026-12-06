@@ -396,6 +396,24 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!d.querySelector('.row.virt[draggable]'), 'the next-time rows can\'t be dragged');
     T.setRecords(T.E.revert(SS.records, t.key)); await sleep(20);
   }
+  // the filter editor previews in the window: the filter picked, each change at once; Cancel restores
+  {
+    const SS = T.S, before = SS.filter, chips = () => [...d.querySelectorAll('#filters .chip')].map(c => c.firstChild.textContent);
+    const was = chips();
+    $('#editF').click(); await sleep(20);
+    $('#feNew').click(); await sleep(20);
+    const fid = SS.filter;
+    check(fid !== before && chips().at(-1) === 'New filter', 'a new filter shows in the window at once, as the current one');
+    $('#feRep').click(); await sleep(20);
+    const keys = [...d.querySelectorAll('#list .row')].map(r => r.dataset.key), shown = [...SS.tasks, ...SS.upcoming].filter(t => keys.includes(t.key));
+    check(shown.length > 0 && shown.every(t => t.repeat), '"Only repeating tasks" applies to the list at once');
+    $('#feUp').click(); await sleep(20);
+    check(chips().at(-2) === 'New filter', 'Move left moves the chip at once');
+    const first = d.querySelector('#feList [data-fid]'); first.click(); await sleep(20);
+    check(SS.filter === first.dataset.fid, 'picking another filter in the editor shows it in the window');
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
+    check(!$('#fsheet').classList.contains('open') && SS.filter === before && JSON.stringify(chips()) === JSON.stringify(was), 'Esc (or Cancel) puts the window back as it was');
+  }
   // several tasks: ⌘-click and Shift-click select them, and dragging one moves them all
   {
     const SS = T.S, tk = T.todayKey(), ev = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
