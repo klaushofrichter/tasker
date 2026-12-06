@@ -172,8 +172,9 @@
     },
   };
 
-  /* Next occurrences that exist only as a rule: Google shows the next one of a repeating task
-     once the current one is done, but its API lists it only from its date on. `rows`: displayed
+  /* Next occurrences that exist only as a rule: once the current occurrence of a repeating task is
+     done, Google has the next one only as the rule until its date (neither API lists it, and Gmail
+     doesn't show it). Tasker shows it right away. `rows`: displayed
      tasks (from view, with their unsynced changes), completed ones of repeating series included.
      Returns one stand-in per series
      whose occurrences are all completed: { virtual: true, key, listId, title, notes, due, time,
@@ -403,7 +404,7 @@
       const { extra, ...rest } = body; Object.assign(t, rest); if (extra) t.extra = { ...t.extra, ...extra };
       if ('due' in body && !body.due) { delete t.due; if (t.extra) delete t.extra.date; }   // no date, wherever it was
     };
-    /* Completing a repeating task makes its next occurrence (Google shows it at once too; see
+    /* Completing a repeating task makes its next occurrence (shown at once, as for Google; see
        upcoming). A COUNT is counted down: the next one carries the occurrences left. */
     const repeatOn = (t, was) => {
       const rule = t.extra?.repeat, due = t.due && String(t.due).slice(0, 10);

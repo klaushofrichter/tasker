@@ -540,7 +540,7 @@ function resolveFilters() {
 const nPending = () => Object.keys(S.records).length;
 function recompute() {
   S.tasks = E.view(S.remote, S.records).filter(t => t.title || t.notes);
-  /* The next occurrence of a repeating task whose current one is done: Google shows it, but lists it only from its date on. */
+  /* The next occurrence of a repeating task whose current one is done: Google has it only as a rule until its date; Tasker shows it now. */
   const ids = new Set(S.tasks.map(t => t.id));
   S.upcoming = E.upcoming([...S.tasks, ...E.view(S.doneRepeats.filter(d => !ids.has(d.id)), {})]);
 }

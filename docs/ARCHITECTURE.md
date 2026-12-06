@@ -123,8 +123,9 @@ Tasker's exports and `tasks.json` as one string, and because nothing Google can 
 ## How Google stores a repeating task
 
 In Google, a repeating task is a **series of occurrences**. Only the current one is a task in the
-API. Completing it keeps the rule. The next occurrence then appears in Google's own apps right away,
-but the APIs list it only later. We assume this happens on its date, but haven't confirmed it. Tasker relies on the following behavior of Google.
+API. Completing it keeps the rule, on the completed occurrence. Until the next occurrence's date,
+neither API lists it, and Gmail's Tasks panel doesn't show it either (checked on a task repeating
+every 2 days). We expect Google to create it on its date; this is still to be confirmed. Tasker relies on the following behavior of Google.
 All of it was probed against the real service, and the live tests check it (see "Tests").
 
 ### What Tasker does for each change
@@ -180,8 +181,8 @@ the offline tests hold the code to them.
 
 ## Next occurrences ("virtual" rows)
 
-Google's apps show the next occurrence of a completed series, and Tasker should too. But neither
-API lists it, so Tasker computes it:
+Tasker shows the next occurrence of a completed series right away, so the series doesn't seem to
+end. Neither API lists it before its date (nor does Gmail's Tasks panel), so Tasker computes it:
 
 1. `recentRepeats(listIds)` in `google.js` asks the MCP server for completed tasks of the last
    400 days that have a rule (`state: COMPLETED`, filtered by `COMPLETED_TIME`). The app keeps them

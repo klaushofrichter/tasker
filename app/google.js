@@ -127,7 +127,7 @@
         return out;
       },
       /* Completed occurrences of repeating tasks, completed in the last `days` days, for the
-         next occurrences Google shows but doesn't list (E.upcoming). */
+         next occurrences Google doesn't list before their date (E.upcoming). */
       async recentRepeats(listIds, days = 400) {
         const start = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
         const per = await Promise.all(listIds.map(async listId => {
