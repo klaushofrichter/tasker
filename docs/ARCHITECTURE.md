@@ -181,6 +181,9 @@ the offline tests hold the code to them.
 - **Stars** are in neither API: a starred task has no extra field in REST or MCP, and no MCP tool
   mentions them. Google's apps reach them through internal, cookie-authenticated interfaces, which
   Tasker deliberately doesn't use. (Google's issue tracker has an open request for API support.)
+- **Deleting a list deletes its tasks.** `tasklists.delete` removes the list and every task in
+  it; nothing is moved to another list, and the tasks can't be read afterwards ("Task list not
+  found"). Measured on a test list.
 - **Usage limits.** Both APIs have quotas: requests per day for the Cloud project, and requests
   (and, for the MCP server, writes) per minute for each user. The values are in the Cloud console
   (APIs & Services → the API → Quotas & System Limits). They likely depend on the account type, and

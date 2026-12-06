@@ -420,6 +420,34 @@ const { sleep, check, boot } = require('./helpers.cjs');
     }
     await dropTasks(m.key, t.key);
   }
+  // the details don't name the list; the edit window can put a task into a new list
+  {
+    const SS = T.S, t = await addTask('New list check', T.todayKey());
+    T.select(t.key); await sleep(20);
+    check(![...d.querySelectorAll('#detail .meta .pill')].some(p => p.textContent === T.S.lists[0].title), 'the details don\'t show the list');
+    check(d.querySelector('#detail .meta').lastElementChild?.classList.contains('qa'), 'the quick moves come last in the line (right-aligned)');
+    $('#dEdit').click(); await sleep(20);
+    const sel = $('#fList'), opt = [...sel.options].at(-1);
+    check(opt.textContent === 'New list…' && $('#fNewList').hidden, 'the list menu ends with "New list…"; no name field yet');
+    sel.value = opt.value; sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+    check(!$('#fNewList').hidden, 'picking it asks for the name');
+    $('#form').requestSubmit(); await sleep(20);
+    check($('#sheet').classList.contains('open') && /Name the new list/.test($('#fMsg').textContent), 'without a name it isn\'t saved');
+    $('#fNewList').value = 'Errands (new)'; $('#form').requestSubmit(); await sleep(20);
+    const moved = SS.tasks.find(x => x.key === t.key), nl = SS.lists.find(l => l.title === 'Errands (new)');
+    check(nl?.pending && moved.listId === nl.id && !$('#sheet').classList.contains('open'), 'saved: the task is in the new list, shown until it is synced');
+    $('#dEdit').click(); await sleep(20);
+    check([...$('#fList').options].some(o => o.textContent === 'Errands (new) (new)'), 'the edit window offers the new list, marked as not synced yet'); $('#cancel').click();
+    await T.sync(); await sleep(150);
+    const gl = SS.sampleLists.find(l => l.title === 'Errands (new)');
+    check(gl && SS.sampleStore.some(x => x.title === 'New list check' && x.listId === gl.id) && !SS.lists.some(l => l.pending), 'Sync makes the list in Google first, then puts the task in it');
+    const t2 = await addTask('Same name check', T.todayKey());
+    T.select(t2.key); await sleep(20); $('#dEdit').click(); await sleep(20);
+    $('#fList').value = [...$('#fList').options].at(-1).value; $('#fList').dispatchEvent(new w.Event('change', { bubbles: true }));
+    $('#fNewList').value = 'errands (NEW)'; $('#form').requestSubmit(); await sleep(20);
+    check(SS.tasks.find(x => x.key === t2.key).listId === gl.id && !SS.lists.some(l => l.pending), 'a name that is already a list uses that list');
+    await dropTasks(t2.key);
+  }
   // dragging near the list's bottom or top edge scrolls it
   {
     const l = $('#list'), row = d.querySelector('#list .row[draggable]');

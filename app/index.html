@@ -170,7 +170,7 @@ body.first header>*:not(#settingsBtn){visibility:hidden}   /* nothing to act on 
 #detail{overflow-y:auto;background:var(--bg);padding:20px 22px 40px}
 main.nodetail #detail{display:none}
 #detail h3{font-size:24px;line-height:1.15;letter-spacing:-.02em;margin:4px 0 10px;overflow-wrap:anywhere}
-.meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;align-items:center}.meta .qa{margin-left:auto}
 .pill{font-size:12px;padding:3px 9px;border-radius:20px;background:var(--hover);color:var(--mute);white-space:nowrap}
 .pill.hot{background:light-dark(#fff0e9,#3a2a22);color:var(--acc-ink)}
 .notes{font-size:15px;overflow-wrap:anywhere}
@@ -250,7 +250,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 /* A label beside its menu: macOS opens a menu over the control, which would cover a label above it. */
 .fld.side{display:flex;align-items:center;gap:12px}.fld.side>span{flex:1;margin:0;font-size:14px;color:var(--ink);font-weight:450}.fld.side>.in{width:min(56%,300px);flex:none}
 .fld .hint{display:block;margin-top:4px;font-size:12px;color:var(--mute)}
-.fld>span{display:block;font-size:12px;color:var(--mute);margin-bottom:4px;font-weight:550}
+.fld>span,.fld>label>span{display:block;font-size:12px;color:var(--mute);margin-bottom:4px;font-weight:550}
 .in{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .in:focus,.ed:focus{outline:2px solid var(--acc);outline-offset:-1px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -438,7 +438,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
     <label class="fld"><span>Title</span><input class="in" id="fTitle" required autocomplete="off" placeholder="What needs doing?"></label>
     <div class="two">
       <label class="fld"><span>Due</span><span class="datebox"><input class="in" type="date" id="fDue"><button type="button" class="btn" id="noDate">No date</button></span></label>
-      <label class="fld"><span>List</span><select class="in" id="fList"></select></label>
+      <div class="fld"><label for="fList"><span>List</span></label><select class="in" id="fList"></select><input class="in" id="fNewList" hidden placeholder="Name of the new list" aria-label="Name of the new list" autocomplete="off" style="margin-top:6px"></div>
     </div>
     <div class="three" id="xRow">
       <label class="fld"><span>Time</span><span class="datebox"><input class="in" type="time" id="fTime"><button type="button" class="clr" id="noTime" title="No time" aria-label="No time">×</button></span></label>
@@ -483,7 +483,7 @@ const isTestName = n => /^Tasker Testing\b/.test(n);   // "Tasker Testing", "Tas
 const lname = l => (l?.title || '').trim();
 
 /* ---------- state ---------- */
-const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter: 'default', sel: null, loading: false, syncing: false, error: null, info: null, sample: false, lastLoad: 0, editing: null, account: '',
+const S = { lists: [], remoteLists: [], remote: [], records: {}, tasks: [], conflicts: [], filter: 'default', sel: null, loading: false, syncing: false, error: null, info: null, sample: false, lastLoad: 0, editing: null, account: '',
   needsAccess: false, appLook: false,
   gen: 0, googleAhead: false, checkedAt: 0, checkError: null,   // background check (gen counts finished reads)
   offerLocal: false, newFields: null, failedRecords: null,
@@ -568,7 +568,10 @@ function resolveFilters() {
   if (changed) saveFilters().catch(() => {});
 }
 const nPending = () => Object.keys(S.records).length;
+/* The lists: Google's (or this Mac's), plus lists made here and not synced yet. */
+function setLists(remote = S.remoteLists) { S.remoteLists = remote; S.lists = E.lists(remote, S.records); }
 function recompute() {
+  setLists();
   S.tasks = E.view(S.remote, S.records).filter(t => t.title || t.notes);
   /* The next occurrence of a repeating task whose current one is done: Google has it only as a rule until its date; Tasker shows it now. */
   const ids = new Set(S.tasks.map(t => t.id));
@@ -757,7 +760,7 @@ async function fetchFrom(b, completed, { extras = true, repeats = false } = {}) 
 }
 async function fetchRemote({ completed = false } = {}) {
   const b = api(), r = await fetchFrom(b, completed, { repeats: true });
-  S.lists = r.lists;
+  setLists(r.lists);
   /* Times, repeats and deadlines the MCP server couldn't give this time (extra: null): the last known. */
   const prev = new Map(S.remote.map(t => [t.id, t.extra]));
   for (const t of r.tasks) if (t.extra === null && prev.get(t.id)) t.extra = prev.get(t.id);
@@ -766,11 +769,11 @@ async function fetchRemote({ completed = false } = {}) {
   return r.tasks;
 }
 /* In Google mode the last data read from Google is kept on disk, so Tasker opens at once. */
-const saveCache = () => !isLocal() && writeJSON('google-cache.json', { at: Date.now(), account: S.account || null, lists: S.lists, tasks: S.remote, doneRepeats: S.doneRepeats }).catch(() => {});
+const saveCache = () => !isLocal() && writeJSON('google-cache.json', { at: Date.now(), account: S.account || null, lists: S.remoteLists, tasks: S.remote, doneRepeats: S.doneRepeats }).catch(() => {});
 async function loadCache() {
   const c = await readJSON('google-cache.json', null);
   if (!c || !Array.isArray(c.tasks)) return false;
-  S.lists = c.lists || []; S.remote = c.tasks; S.doneRepeats = c.doneRepeats || []; S.account ||= c.account || ''; S.lastLoad = c.at || 0;
+  setLists(c.lists || []); S.remote = c.tasks; S.doneRepeats = c.doneRepeats || []; S.account ||= c.account || ''; S.lastLoad = c.at || 0;
   resolveFilters(); recompute(); render(); updateTray();
   return true;
 }
@@ -782,7 +785,7 @@ async function checkGoogle() {
   try {
     const r = await fetchFrom(googleApi(), false, { extras: false });   // the check compares REST fields only
     if (gen !== S.gen || S.loading || S.syncing) return;      // a refresh or sync ran meanwhile: its data is newer
-    S.googleAhead = stateSig(r.lists, r.tasks) !== stateSig(S.lists, S.remote);
+    S.googleAhead = stateSig(r.lists, r.tasks) !== stateSig(S.remoteLists, S.remote);
     S.checkError = null;
   } catch (e) { S.checkError = e.message; }
   S.checkedAt = Date.now();
@@ -1306,7 +1309,7 @@ function renderDetail() {
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
   $('#detail').innerHTML = `${CLOSE_BTN}
     <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>
-    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${quickMoves(t, k, rowCtx(new Set()))}${extraPills}<span class="pill${moved ? ' chg' : ''}">${esc(listName(t.listId))}</span>${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}</div>
+    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}${quickMoves(t, k, rowCtx(new Set()))}</div>
     ${unsync}<div class="notes${dot('notes')}" title="Click to edit the description">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
     ${files}${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}
     <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}</div>`;
@@ -1417,7 +1420,8 @@ function openSheet(t) {
   $('#fTitle').value = t?.title || '';
   $('#fDue').value = t ? (dueOf(t) || '') : todayKey();
   const lists = shownLists();
-  $('#fList').innerHTML = lists.map(l => `<option value="${esc(l.id)}">${esc(lname(l))}</option>`).join('');
+  $('#fList').innerHTML = lists.map(l => `<option value="${esc(l.id)}">${esc(lname(l))}${l.pending ? ' (new)' : ''}</option>`).join('') + `<option value="${NEW_LIST}">New list…</option>`;
+  $('#fNewList').value = ''; $('#fNewList').hidden = true;
   const f = curF();
   $('#fList').value = t?.listId || (f.lists.length === 1 ? f.lists[0] : (lists.find(l => lname(l) === 'Current') || lists[0])?.id) || '';
   $('#fNotes').innerHTML = t?.notes ? mdToHtml(t.notes, true) : '';
@@ -1559,13 +1563,23 @@ $('#form').addEventListener('submit', e => {
     next.time = next.due && $('#fTime').value ? $('#fTime').value : null;
     next.deadline = next.repeat ? null : $('#fDeadline').value || null;
   }
-  let key;
-  if (S.editing) { const t = S.tasks.find(x => x.key === S.editing.key) || S.editing; setRecords(E.edit(S.records, t, { ...t, ...next })); key = t.key; }
-  else { const r = E.create(S.records, { ...next, status: 'needsAction' }); setRecords(r.records); key = r.key; }
+  /* A new list: made with the task, as one change (synced first, so the task can go into it). A
+     name that is already a list's uses that list. */
+  let recs = S.records, key;
+  if (next.listId === NEW_LIST) {
+    const name = $('#fNewList').value.trim();
+    if (!name) { $('#fMsg').textContent = 'Name the new list.'; return $('#fNewList').focus(); }
+    const have = S.lists.find(l => lname(l).toLowerCase() === name.toLowerCase());
+    if (have) next.listId = have.id; else ({ records: recs, listId: next.listId } = E.createList(recs, name));
+  }
+  if (S.editing) { const t = S.tasks.find(x => x.key === S.editing.key) || S.editing; setRecords(E.edit(recs, t, { ...t, ...next })); key = t.key; }
+  else { const r = E.create(recs, { ...next, status: 'needsAction' }); setRecords(r.records); key = r.key; }
   closeSheet();
   reveal(key);
 });
 $('#cancel').onclick = closeSheet;
+const NEW_LIST = 'tasker:new-list';   // the list menu's "New list…" (no list id looks like this)
+$('#fList').addEventListener('change', () => { const on = $('#fList').value === NEW_LIST; $('#fNewList').hidden = !on; if (on) $('#fNewList').focus(); });
 $('#noDate').onclick = () => { $('#fDue').value = ''; $('#fTime').value = ''; extrasUi(); };
 document.querySelectorAll('.tb [data-c]').forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); document.execCommand(b.dataset.c); }));
 $('#lkBtn').addEventListener('mousedown', e => { e.preventDefault(); showLink(); });

@@ -86,6 +86,11 @@ stores plain text, so Tasker saves the formatting the way people write it in pla
 Gmail and the Google Tasks apps, and shows it formatted. A description written in Google is saved
 exactly as it was unless you change it in Tasker.
 
+The editor's **List** menu ends with **New list…**: name the list there and the task goes into it.
+The new list is made with the next sync (before the task is written into it) and shows "(new)" in
+the menu until then; a name that is already a list's uses that list. The task's details don't name
+its list (the edit window does).
+
 ### Time, repeat and deadline
 
 Below the date, the editor has three more fields:
