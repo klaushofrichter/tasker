@@ -17,8 +17,11 @@
    Returns an engine backend (engine.js, "backends") plus:
      recentRepeats(listIds) -> completed occurrences of repeating tasks (for E.upcoming)
      mcpState() -> { ok: true|false|null, error }
-     driveFolder(name) -> the id of Tasker's folder of that name in My Drive, made if missing
+     driveFolder(name, parent = 'root') -> the id of Tasker's folder of that name in `parent` (My
+                                          Drive by default), made if missing
      upload(path, name, folderId) -> { id, name, url }: a file uploaded to Google Drive
+     files(folderId) -> [{ id, name, createdTime }]: the files in a folder (not in the trash)
+     trash(id)                            moves a file to Drive's trash (Google keeps it 30 days)
    Drive access is `drive.file`: Tasker sees only the folders and files it made itself.
    Ids: a REST id is the MCP id in base64 (lists and tasks alike), so the two are joined without
    a lookup; the one exception is the default list (listToMcp). */
@@ -224,11 +227,16 @@
       async deleteList(id) { await gws(['tasks', 'tasklists', 'delete', '--params', P({ tasklist: id })]); },
       /* Files dropped on a task go to Google Drive, into a folder Tasker made (drive.file access
          sees nothing else), and the task gets a link to each. */
-      async driveFolder(name) {
-        const q = `name = '${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType = '${FOLDER}' and 'root' in parents and trashed = false`;
+      async driveFolder(name, parent = 'root') {
+        const q = `name = '${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType = '${FOLDER}' and '${parent}' in parents and trashed = false`;
         const found = one(await gws(['drive', 'files', 'list', '--params', P({ q, fields: 'files(id)', pageSize: 1 })]))?.files?.[0];
-        return found ? found.id : one(await gws(['drive', 'files', 'create', '--json', P({ name, mimeType: FOLDER, parents: ['root'] })])).id;
+        return found ? found.id : one(await gws(['drive', 'files', 'create', '--json', P({ name, mimeType: FOLDER, parents: [parent] })])).id;
       },
+      async files(folderId) {
+        const q = `'${folderId}' in parents and trashed = false and mimeType != '${FOLDER}'`;
+        return pages(await gws(['drive', 'files', 'list', '--page-all', '--params', P({ q, fields: 'nextPageToken,files(id,name,createdTime)', pageSize: 1000 })])).flatMap(p => p.files || []);
+      },
+      async trash(id) { await gws(['drive', 'files', 'update', '--params', P({ fileId: id }), '--json', P({ trashed: true })]); },
       async upload(path, name, folderId) {
         const f = one(await gws(['drive', '+upload', path, '--parent', folderId, '--name', name]));
         if (!f?.id) throw new Error('Google Drive did not return the file');

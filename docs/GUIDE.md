@@ -69,11 +69,15 @@ own tasks wait untouched, unsynced changes included.
   links, also when you move the task to another list, but never creates new ones. Files attached in
   Google (Drive) show as **Attached file** links in the details.
 - **Files:** drop files on a task's details (not on the list, so they never land on the wrong
-  task). Tasker asks first, then uploads them to your Google Drive, into the folder named in
-  **Settings** (a folder "Tasker" in My Drive by default, made the first time), and adds a line
-  per file to the description: its name and a link. The upload happens at once; the description
-  change waits for Sync. It needs Google sync, the Google Drive API in your Cloud project, and a
-  sign-in that includes Drive (see the [setup guide](SETUP.md)). Up to 100 MB per file.
+  task). Tasker asks first, then uploads them to your Google Drive, into the **attachments**
+  folder of Tasker's folder (named in **Settings**: "Tasker" in My Drive by default, made the
+  first time), and adds a line per file to the description: its name and a link. The upload
+  happens at once; the description change waits for Sync. It needs Google sync, the Google Drive
+  API in your Cloud project, and a sign-in that includes Drive (see the [setup guide](SETUP.md)).
+  Up to 100 MB per file. An attachment belongs to its task: once no task links to it (its task or
+  list deleted, in Tasker or in Google, or its link taken out of the description), the next Sync that
+  sends changes moves it to Drive's trash, where Google keeps it for 30 days. Files less than a day old are
+  left until a later Sync. To keep a file for use outside Tasker, make a copy of it.
 - **Task details** open on the right. Drag the divider to resize; double-click it to go back to
   50:50. Click the **date** under the title (for example
   "Today · Fri, Dec 4") to change it: a window offers **Today**, **Tomorrow**, **In 2 days**,
@@ -241,7 +245,7 @@ the menu bar doesn't open this dialog: a banner says which tasks changed, with *
 
 **File → Tasker Settings…** holds Google sync on or off, appearance, what the menu bar shows, the
 days shown in Load, how often to check Google Tasks for changes (never, every 5, 15 or 30
-minutes, every hour, every 12 hours or once a day; the check only marks the Google button, and with Never it still runs once at launch), Briefing (on or off, its model and effort), the quit confirmation and hiding the development
+minutes, every hour, every 12 hours or once a day; the check only marks the Google button, and with Never it still runs once at launch), Tasker's folder in Google Drive (for attachments and backups, "Tasker" by default), Briefing (on or off, its model and effort), the quit confirmation and hiding the development
 lists.
 
 ## Google sync on or off
@@ -294,6 +298,13 @@ local data is exported.
 Restore never changes or deletes an existing task, and restoring twice adds nothing new. The
 current state is backed up to `~/.config/tasker/backups/` first (while you try sample tasks, to
 their own folder).
+
+**Backups in Google Drive:** with Google sync on, every Sync that sends changes first saves a
+backup to the **backups** folder of Tasker's Drive folder, as `Tasker backup
+yyyy-mm-ddThh-mm-ssZ.json.gz` (the time in UTC). It is the same as an export, gzip-compressed, so
+**Restore → Choose file…** reads it once you download it from Drive. The last 100 are kept; older
+ones go to Drive's trash. If the backup can't be saved (no Drive access, say), the sync goes ahead
+and Tasker says so once.
 
 ## Menus and keys
 

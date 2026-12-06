@@ -16,7 +16,7 @@ async function boot(platform) {
     url: 'file://' + app + 'index.html' + (platform ? '?platform=' + platform : ''),
     beforeParse(w) {
       w.CSS = { escape: s => s.replace(/["\\]/g, '\\$&') }; w.structuredClone = structuredClone;
-      for (const k of ['ReadableStream', 'DecompressionStream', 'TextDecoder']) w[k] ||= globalThis[k];   // for gzip exports
+      for (const k of ['ReadableStream', 'DecompressionStream', 'CompressionStream', 'TextDecoder', 'TextEncoder']) w[k] ||= globalThis[k];   // for gzip exports
       // jsdom has no canvas: any drawing call does nothing, and the picture is a stand-in PNG
       w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (t, k) => k in t ? t[k] : () => ({ addColorStop() {} }), set: (t, k, v) => (t[k] = v, true) });
       w.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AA==';

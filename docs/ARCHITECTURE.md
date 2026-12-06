@@ -228,6 +228,27 @@ With Google sync off, there is no Google to make the next occurrence, so the loc
 itself. When a repeating task is completed (`repeatOn` in `localStore`), the store inserts the next
 occurrence right away, with `COUNT` counted down.
 
+## Google Drive: attachments and backups
+
+With Google sync on, Tasker also uses the Google Drive API (through gws, scope `drive.file`, so it
+sees only the folders and files it made). Its folder in My Drive (named in Settings, "Tasker" by
+default) holds two of its own:
+
+- **attachments:** files dropped on a task's details, uploaded at once; the task's description gets
+  a line `name (https://drive.google.com/file/d/<id>/view)`, a change like any other. An
+  attachment belongs to its task. After each Sync that sends changes, every file in the folder
+  whose id no task's description contains is moved to Drive's trash: the descriptions looked at are
+  every task (completed too) as read just before the sync, without the lists the sync deleted,
+  plus every change sent or still waiting. Files less than a day old are skipped, because another
+  computer may hold the change that links them; so is the whole check when not every list was read.
+- **backups:** before a Sync sends changes, everything is read (completed tasks too) and saved in
+  the Export format, gzipped, as `Tasker backup <UTC time>.json.gz`; past 100, the oldest go to the
+  trash. A failure here doesn't stop the sync.
+
+Both are in `index.html` (`driveBackup`, `cleanAttachments`, `uploadFile`); the Drive calls
+(`driveFolder`, `upload`, `files`, `trash`) are in `google.js`. Deleting a task in Google's own
+apps is enough: its attachments go at the next Sync from Tasker that sends changes.
+
 ## Transport: how the app reaches the MCP server
 
 Artifacts get no network module from the desktop API, but they can run commands. So `index.html`

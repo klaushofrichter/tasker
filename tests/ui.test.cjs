@@ -605,11 +605,26 @@ const { sleep, check, boot } = require('./helpers.cjs');
     $('#dRevert').click(); await sleep(20);
     check(SS.tasks.find(x => x.key === t2.key).notes === t2.notes && !SS.tasks.find(x => x.key === t2.key).pending, 'Undo changes brings the description back');
   }
+  /* A stand-in for Google Drive: folders, files (D1, D2, … as uploaded) and the trash. */
+  const fakeDrive = () => {
+    const fd = { all: [], nf: 0, nd: 0 };
+    return Object.assign(fd, {
+      async folder(name, parent) {
+        let f = fd.all.find(x => x.folder && x.name === name && x.parent === parent && !x.trashed);
+        if (!f) fd.all.push(f = { id: 'F' + ++fd.nf, name, parent, folder: true });
+        return f.id;
+      },
+      async put(name, b64, parent) { const f = { id: 'D' + ++fd.nd, name, parent, b64, createdTime: new Date().toISOString() }; fd.all.push(f); return { id: f.id, name, url: 'https://drive.google.com/file/d/' + f.id + '/view' }; },
+      async files(parent) { return fd.all.filter(x => !x.folder && x.parent === parent && !x.trashed).map(({ id, name, createdTime }) => ({ id, name, createdTime })); },
+      async trash(id) { fd.all.find(x => x.id === id).trashed = true; },
+      in: sub => { const root = fd.all.find(x => x.folder && x.parent === 'root'); const f = root && fd.all.find(x => x.folder && x.name === sub && x.parent === root.id); return f ? fd.all.filter(x => x.parent === f.id) : []; },
+    });
+  };
   // files dropped on the details: a confirmation, then a link per file in the description
   {
     const SS = T.S, t = await addTask('Drop check', T.todayKey());
-    const up = [];
-    T.UPLOAD = async f => { up.push(f.name); return { id: 'D' + up.length, name: f.name, url: 'https://drive.google.com/file/d/D' + up.length + '/view' }; };
+    const fd = fakeDrive(); T.DRIVE = fd;
+    const up = { get length() { return fd.in('attachments').length; }, join: () => fd.in('attachments').map(f => f.name).join() };
     const file = name => new w.File(['x'], name);
     const answer = async yes => { for (let i = 0; i < 20 && !$('#asheet').classList.contains('open'); i++) await sleep(5); d.querySelector(yes ? '#askB .pri' : '#askB .btn:not(.pri)').click(); };
     T.S.sel = null; T.S.picked.clear();
@@ -619,19 +634,50 @@ const { sleep, check, boot } = require('./helpers.cjs');
     let p = T.dropFiles([file('plan.pdf')]); await answer(false); await p;
     check(!up.length && !SS.tasks.find(x => x.key === t.key).notes, 'Cancel uploads nothing');
     p = T.dropFiles([file('plan.pdf'), file('photo 1.jpg')]);
-    await sleep(5); check(/2 files/.test($('#askT').textContent) && /Drop check/.test($('#askX').textContent), 'the confirmation names the files and the task');
+    await sleep(5); check(/2 files/.test($('#askT').textContent) && /Drop check/.test($('#askX').textContent) && /Tasker › attachments/.test($('#askX').textContent), 'the confirmation names the files, the task and the folder');
     await answer(true); await p; await sleep(20);
     const after = SS.tasks.find(x => x.key === t.key);
-    check(up.join() === 'plan.pdf,photo 1.jpg' && after.notes === 'plan.pdf (https://drive.google.com/file/d/D1/view)\nphoto 1.jpg (https://drive.google.com/file/d/D2/view)' && after.pending, 'Upload: each file goes up, and the description gets a link to each, as an unsynced change');
+    check(up.join() === 'plan.pdf,photo 1.jpg' && fd.all.find(f => f.name === 'Tasker' && f.parent === 'root') && after.notes === 'plan.pdf (https://drive.google.com/file/d/D1/view)\nphoto 1.jpg (https://drive.google.com/file/d/D2/view)' && after.pending, 'Upload: each file goes up, and the description gets a link to each, as an unsynced change');
     check(d.querySelectorAll('#detail .notes a[href^="https://drive.google.com/"]').length === 2, 'the links show in the details');
     const big = new w.File(['x'], 'huge.mov'); Object.defineProperty(big, 'size', { value: 200 * 1024 * 1024 });
     await T.dropFiles([big]);
     check(up.length === 2 && !$('#asheet').classList.contains('open'), 'a file over 100 MB is refused before asking');
-    T.UPLOAD = async () => { throw new Error('Request had insufficient authentication scopes. 403'); };
+    fd.put = async () => { throw new Error('Request had insufficient authentication scopes. 403'); };
     p = T.dropFiles([file('x.txt')]); await answer(true); await p; await sleep(10);
     check(/Google Drive access/.test(SS.error || '') && !/x\.txt/.test(SS.tasks.find(x => x.key === t.key).notes), 'without Drive access, it says to sign in again, and the description is unchanged');
-    SS.error = null; T.UPLOAD = null;
+    SS.error = null; T.DRIVE = null;
     await dropTasks(t.key);
+  }
+  // Google Drive around a sync: a backup first (the last 100 kept), then attachments no task links go to the trash
+  {
+    const SS = T.S, fd = fakeDrive(); T.DRIVE = fd;
+    const old = new Date(Date.now() - 3 * 864e5).toISOString();
+    const att = await fd.folder('attachments', await fd.folder('Tasker', 'root')), bak = await fd.folder('backups', await fd.folder('Tasker', 'root'));
+    for (let i = 0; i < 100; i++) fd.all.push({ id: 'B' + i, name: `Tasker backup 2025-01-01T00-00-${String(i).padStart(2, '0')}Z.json.gz`, parent: bak, createdTime: old });
+    const add = (id, createdTime = old) => fd.all.push({ id, name: id + '.pdf', parent: att, createdTime });
+    add('Dlinked'); add('Dorphan'); add('Dyoung', new Date().toISOString()); add('Dlisted'); add('Dpending');
+    const lists = SS.lists.filter(l => !l.pending), keepL = lists[0], dropL = lists[lists.length - 1];
+    const g1 = SS.sampleStore.find(t => t.listId === keepL.id && t.status !== 'completed' && !SS.records[t.key]);
+    const g2 = SS.sampleStore.find(t => t.listId === dropL.id);
+    g1.notes = 'see Dlinked.pdf (https://drive.google.com/file/d/Dlinked/view)'; g2.notes = 'Dlisted (https://drive.google.com/file/d/Dlisted/view)';
+    await T.refresh('auto'); await sleep(50);
+    const n = await addTask('Waiting with a file'); T.setRecords(T.E.edit(SS.records, n, { ...n, notes: 'https://drive.google.com/file/d/Dpending/view' }));
+    T.setRecords(T.E.deleteList(SS.records, dropL.id)); await sleep(20);
+    const local = SS.records[n.key]; delete SS.records[n.key];   // stays unsent: only the list goes now
+    SS.records = { ...SS.records };
+    const sent = T.pushRun(); SS.records = { ...SS.records, [n.key]: local }; await sent; await sleep(50);
+    const backups = fd.in('backups').filter(f => !f.trashed);
+    const mine = backups.find(f => !f.id.startsWith('B'));
+    check(backups.length === 100 && mine && /^Tasker backup \d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ\.json\.gz$/.test(mine.name) && fd.all.find(f => f.id === 'B0').trashed && !fd.all.find(f => f.id === 'B1').trashed,
+      'a sync saves a backup named with the UTC time to backups; past 100 the oldest goes to the trash');
+    const data = T.readExport(require('zlib').gunzipSync(Buffer.from(mine.b64, 'base64')).toString()).data;
+    check(data && data.google.tasks.some(t => t.id === g2.id) && data.google.lists.some(l => l.id === dropL.id), 'the backup is an export (Restore reads it) of everything before the sync, the deleted list included');
+    const trashed = id => !!fd.all.find(f => f.id === id).trashed;
+    check(trashed('Dorphan') && trashed('Dlisted'), 'attachments no task links any more go to the trash, those of a deleted list too');
+    check(!trashed('Dlinked') && !trashed('Dyoung') && !trashed('Dpending'), 'linked ones stay, so do files under a day old and ones a waiting change links');
+    T.DRIVE = null; await dropTasks(n.key);
+    const n0 = fd.all.length; await T.pushRun(); await sleep(20);
+    check(fd.all.length === n0, 'without Google sync (no Drive), a sync saves no backup');
   }
   // unsynced changes in the details: what changed (was → now), dots on the fields, Undo changes
   {

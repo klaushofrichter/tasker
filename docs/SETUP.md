@@ -37,8 +37,9 @@ that holds your tasks**, then:
    Enable the **Tasks MCP API** in the same place as well. Tasker uses it for times of day,
    repeats and deadlines, which the Tasks API doesn't carry. It uses the same sign-in and scope.
    Without it, Tasker works but can't show or change those three.
-   For files dropped on a task, also enable the **Google Drive API**. Tasker asks only for
-   `drive.file`: it sees the folder and files it made itself, nothing else in your Drive.
+   For files dropped on a task and the backups before each sync, also enable the **Google Drive
+   API**. Tasker asks only for `drive.file`: it sees the folders and files it made itself, nothing
+   else in your Drive.
 3. **Set up the consent screen:** Google Auth Platform (APIs & Services → OAuth consent screen).
    - App name: Tasker. Support and developer contact: your own email address.
    - **Audience: External.**
