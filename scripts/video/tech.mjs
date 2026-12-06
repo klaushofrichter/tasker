@@ -1,5 +1,5 @@
 // The technical video: how Tasker works (two Google APIs, refresh and sync) and what it needs
-// (gws, a Google Cloud project). About two minutes, mostly diagrams (tech.html) and one scene of the
+// (gws, a Google Cloud project). About 2⅔ minutes, mostly diagrams (tech.html) and one scene of the
 // app's sample tasks.
 //   npm run video:tech   writes dist/video/tasker-how-it-works.mp4 and a thumbnail
 // The narration is one file per scene in scripts/video/vo-tech/ (text: scripts/video/script-tech.md).

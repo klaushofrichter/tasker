@@ -20,7 +20,8 @@ how times, repeats and deadlines work, and how the tests stand in for Google. To
 ```
 
 The engine knows nothing about Google. It works with a **backend**, an object with `lists`, `list`,
-`get`, `insert`, `patch`, `del`, `move` and `insertList`. A patch carries only what changes, and
+`get`, `insert`, `patch`, `del`, `move`, `insertList` and `deleteList` (plus the optional
+`canAddRepeat` and `recentRepeats`). A patch carries only what changes, and
 can also remove a value: `due: null` removes the date, `status: 'needsAction'` reopens the task.
 How that is written is the backend's business. There are two:
 
@@ -133,7 +134,7 @@ All of it was probed against the real service, and the live tests check it (see 
 | Change in Tasker | What `google.js` sends |
 | --- | --- |
 | New task, no repeat | REST `insert` (title, notes, due, status). If it has a time or deadline, then MCP `update_task` |
-| New repeating task | MCP `create_task` with the rule and date (and time). Google gives it a REST `due` too. If created done, then `complete_task`. The task is read back through REST |
+| New repeating task | MCP `create_task` with the rule and date (and time). Google gives it a REST `due` too. If created done, then `complete_task`. The task is returned as written; the next refresh reads Google's own view |
 | Title, notes, status | REST `patch` |
 | Due date | MCP `update_task` (`scheduledDate`) for the occurrence, if the server is reachable; otherwise REST `due` |
 | Time, deadline (one-off task) | MCP `update_task` |
@@ -186,7 +187,7 @@ the offline tests hold the code to them.
   found"). Measured on a test list. Tasker does the same: File → Delete List… records a
   `dellist` record (`E.deleteList`, which drops changes to the list's tasks); until the push its
   list and tasks are hidden, and push deletes lists last. The default list (Google's first) isn't
-  offered.
+  offered; with sync off, the last list can't be deleted.
 - **Limits in Tasker** (against extreme cases; Google's own list limit isn't documented): up to
   100 lists are read and made, 30 filters, filter names of 20 characters.
 - **Usage limits.** Both APIs have quotas: requests per day for the Cloud project, and requests
@@ -202,7 +203,8 @@ the offline tests hold the code to them.
   - If it persists (a daily limit used up), the sync reports Google's message and keeps the change
     queued for the next sync; nothing is lost. Without the MCP server's reads, times, repeats and
     deadlines can't be shown until it answers again.
-  - Writes go one at a time, not in parallel: a per-minute limit would only be reached sooner.
+  - Sync writes go one at a time, not in parallel: a per-minute limit would only be reached sooner.
+    (`copyAll`, when Google sync is turned on, writes each list's tasks in order, but several lists at once.)
 
 ## Next occurrences ("virtual" rows)
 
@@ -283,7 +285,7 @@ offline run fails the same way, and the code is fixed against both.
 
 ### Live tests
 
-`TASKER_LIVE=1 node tests/google.test.cjs` (part of `npm run test:live`) runs the same 20 scenarios
+`TASKER_LIVE=1 node tests/google.test.cjs` (part of `npm run test:live`) runs the same 25 scenarios
 against the real Google Tasks, through `gws` and through the MCP server with Node's `fetch`. It
 uses the `~/.config/gws-tasker` profile and touches only the "Tasker Testing" lists:
 

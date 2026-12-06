@@ -103,7 +103,7 @@ fine if that is the account with your tasks and it has the Tasks scope.
 | `Error 403: access_denied`, "has not completed the Google verification process" | The app is in *Testing* and your account is not a test user. Publish it (step 2.4) or add yourself under Audience → Test users. |
 | Signed in, but Tasker shows no tasks or the wrong ones | `gws` is signed in to a different account. Check the account in Tasker's title bar and sign in again (step 4). |
 | Tasker stops working after a week | The consent screen is still in *Testing*. Publish it (step 2.4) and sign in again. |
-| "The gws command was not found" | Install it (step 1). Tasker looks in `/opt/homebrew/bin`, `/usr/local/bin` and your login shell's `PATH`. |
+| "The gws command was not found" | Install it (step 1). Tasker looks in `/opt/homebrew/bin`, `/usr/local/bin`, `~/.cargo/bin` and your login shell's `PATH`. |
 | `Request body failed schema validation` | You are using an old Tasker build. Update to the latest release. |
 | Settings says Google's Tasks MCP server didn't list some tasks of a list | The two Google interfaces disagree about that list. Refresh (⌘R); if the warning stays, please report it with the list's name. |
 | Settings says Google's Tasks MCP server can't be reached; Time, Repeat and Deadline are greyed out | Enable the *Tasks MCP API* in the Cloud project (step 2.2), check the network, then Refresh (⌘R). Everything else keeps working. |

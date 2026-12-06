@@ -17,7 +17,7 @@
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
 | `scripts/release-notes.sh` | The release notes, from the commit messages since the previous release |
 | `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user, and renders the overview picture |
-| `scripts/video/` | Two videos, recorded in a browser and narrated (`record.mjs` does the recording and the encode). The 60-second tour: `make.mjs` on `stage.html` with the sample tasks, narration in `vo/` (`npm run video` → `dist/video/tasker-tour.mp4`). How it works: `tech.mjs` on `tech.html`, mostly diagrams, narration in `vo-tech/` (`npm run video:tech` → `dist/video/tasker-how-it-works.mp4`). `script.md` and `script-tech.md` have the scripts and the YouTube text |
+| `scripts/video/` | Two videos, recorded in a browser and narrated (`record.mjs` does the recording and the encode). The tour (about 1:48): `make.mjs` on `stage.html` with the sample tasks, narration in `vo/` (`npm run video` → `dist/video/tasker-tour.mp4`). How it works: `tech.mjs` on `tech.html`, mostly diagrams, narration in `vo-tech/` (`npm run video:tech` → `dist/video/tasker-how-it-works.mp4`). `script.md` and `script-tech.md` have the scripts and the YouTube text |
 | `scripts/overview.html` | The README's overview picture (real screenshots, cropped) |
 | `docs/GUIDE.md` | The illustrated user guide |
 | `docs/SETUP.md` | User setup for `gws` and the Cloud project |
@@ -70,11 +70,12 @@ and the guard the live run uses.
   it.
 - **`Tasker Testing New`**, created in the "new list" scenario (by Sync: a list and its tasks made
   locally, pushed, then compared with what Google returns) and in the "switch local → Google →
-  local" scenario (by `copyAll`), and deleted right after each. The
-  test's `insertList` refuses any other name, and a run that finds this list already there refuses
-  to start.
+  local" scenario (by `copyAll`), and in the "deleting a list" scenario (made by a push, then
+  deleted by a list-deletion push, which also checks that deleting "Tasker Testing" is refused),
+  and deleted right after each. The test's `insertList` refuses any other name, its `deleteList` any
+  other list, and a run that finds this list already there refuses to start.
 
-Every task read or write in the tests, and every list the engine creates, goes through a guard
+Every task read or write in the tests, and every list the engine creates or deletes, goes through a guard
 that throws before `gws` runs if it targets any other list. The harness itself only creates and
 deletes `Tasker Testing 2` and `Tasker Testing New`. (Reading the list names is not guarded.) Never weaken that guard: the live tests run against a real account.
 
@@ -97,7 +98,7 @@ npm run screenshots               # writes docs/images/*.png
 
 `scripts/screenshots.mjs` opens the page in headless Chromium at 1100×720 (2× for Retina),
 with `?look=app` (the preview without its banner and Settings button, with the app's footer
-wording), applies a typical filter set, draws macOS window controls, then steps through the views in light and dark (`*-dark.png`): main window, new task, filter editor,
+wording), applies a typical filter set, draws macOS window controls, then steps through the views in light and dark (`*-dark.png`): main window, the unsynced changes of a task, the next time of a repeating task, several tasks selected, the Briefing, new task, filter editor,
 Load, a sync conflict, Settings and the due-date window, plus a drawing of the menu-bar menu made from `trayModel()` (the items, icon and count the app gives macOS, which a browser can't show); `?look=app&welcome` gives the first-start welcome screen. Last, it renders `scripts/overview.html`, the README's overview picture built from those screenshots, to `docs/images/overview.png`. Rerun it after UI changes and commit the images. Never take
 README screenshots from a real account.
 
@@ -140,7 +141,7 @@ Everything lives in `~/.config/tasker/` (see the README):
 | --- | --- |
 | `state.json` (unsynced changes) | The record format at the top of `app/engine.js` |
 | `tasks.json` (tasks with sync off) | `localStore` in `app/engine.js`: `{ app: 'tasker-local', format: 1, lists, tasks }`, tasks as Google Tasks returns them plus `listId` |
-| `google-cache.json` (last copy read from Google) | `saveCache` in `app/index.html`: `{ at, account, lists, tasks }` |
+| `google-cache.json` (last copy read from Google) | `saveCache` in `app/index.html`: `{ at, account, lists, tasks, doneRepeats }` |
 | `filters.json`, `settings.json` | `DEFAULT_FILTERS` and `SETTINGS_DEFAULT` in `app/index.html` |
 | `sample/` (while trying sample tasks) | The same files for the sample tasks; `trySample` and `startUsing` in `app/index.html`. Tasker is in that mode while `sample/tasks.json` exists. When none of `settings.json`, `state.json`, `filters.json`, `google-cache.json` or `tasks.json` is in `~/.config/tasker/`, it shows the welcome screen (`hasRealData`) |
 

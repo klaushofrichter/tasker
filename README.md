@@ -111,7 +111,8 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
   and coming up in the next 7 days, suggests what to start with, and adds a note to each group. The
   task lists in it come from Tasker; only the words are Claude's. It uses Sonnet with medium effort
   unless you choose another model or effort in Settings, where you can also turn it off. Each
-  briefing sends those tasks' titles, lists, dates and the start of their descriptions to Claude
+  briefing sends those tasks' titles, lists, dates, times, repeat rules, deadlines and the start of
+  their descriptions (up to 40 tasks per group) to Claude
   and uses some of your Claude usage; nothing else in Tasker uses Claude.
 - **Simple formatting:** bold, italic, bullets and links. Google Tasks stores plain text, so
   Tasker saves them as plain-text conventions that read naturally in Gmail and the Google Tasks
@@ -133,7 +134,7 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
   keeping yours only overrides the fields you changed.
 - **Load:** a chart of open tasks per day for the coming days (3 to 30, set in Settings), with
   overdue tasks as their own column and weekends shaded. The title says how many tasks are shown
-  and how many fall outside (due later, or without a date). Hover over a day to list its tasks;
+  and how many fall outside (due later, or without a date). It opens with the left-most day framed (Late, if anything is overdue). Hover over a day to list its tasks;
   click a day to keep it (it gets a frame; click again to let go), and click a task to open it.
 - **Menu bar:** the ten nearest tasks with a due date (overdue first), a count of what is due, and
   quick actions to add a task, open Tasker, refresh, and sync (when there are unsynced changes);
@@ -196,7 +197,8 @@ With Google sync on, Tasker has two buttons that talk to Google:
   first, then sends your changes to Google in one batch. A number on it counts them.
 
 Use Refresh to look without publishing anything; use Sync when Google should have your changes.
-Both stop to ask if a task changed in Google and in Tasker (see the conflict dialog below).
+Both stop to ask if a task changed in Google and in Tasker (see the conflict dialog below); a
+Refresh from the menu bar shows a banner with **Review** instead.
 
 | Action | What it does |
 | --- | --- |
@@ -245,7 +247,8 @@ doesn't know, a warning names it.
 The same artifact installs as a Windows or Linux app; nothing to build separately. Differences:
 
 - There is no app menu bar: the **≡** button in the toolbar opens the same menu (About, New Task,
-  Refresh, Sync, Settings, Sign in, sample tasks, Export, Restore, the filters, Load and Help).
+  New List, Delete List, Refresh, Sync, Settings, Sign in, sample tasks, Export, Restore, then View
+  with the filters, Briefing, Load and Edit Filters, and Help).
   Shortcuts use **Ctrl** instead of ⌘ (Ctrl+N, Ctrl+R, Ctrl+S, Ctrl+L, Ctrl+1…9, Ctrl+,).
 - The menu-bar list is a **system tray icon** (the app's colored icon, with the number of tasks due
   today or overdue on it); its menu is the same.
@@ -319,13 +322,13 @@ tasks are kept in the file for reference but not restored.
   those, as they are undocumented, may change at any time, and are outside Google's terms for apps.
 - Google limits how much an app may use its APIs (requests per day and per minute; see your Cloud
   project's Quotas page). The limits may depend on the account type, and Google can change them at
-  any time. Normal use stays far below them. If one is reached, Tasker waits and tries again; if it
-  is still reached, the sync reports it and your changes stay queued until the next sync.
+  any time. Normal use stays far below them. If one is reached on the Tasks MCP server (times,
+  repeats, deadlines), Tasker waits and tries again, up to four times; if it is still reached, the sync reports it and your changes stay queued until the next sync.
 - Completed tasks disappear from Tasker's lists after the next sync or refresh, as in Google Tasks.
 - Subtasks are shown as ordinary tasks. Turning sync on adds tasks from this Mac to Google as
   ordinary tasks.
-- Lists can't be created, renamed or deleted in Tasker yet; with sync off you start with "My Tasks"
-  or the lists copied from Google.
+- Lists can't be renamed in Tasker yet (File → New List… and Delete List… create and delete them);
+  with sync off you start with "My Tasks" or the lists copied from Google.
 - The Claude desktop app gives pages no hook for Quit. Tasker holds the window and asks in its own
   dialog; after **Quit anyway**, press ⌘Q again. Unsynced changes are saved on disk either way.
 - Each new published version asks again for its permissions.

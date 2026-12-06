@@ -5,7 +5,7 @@ sample tasks; they come from the browser preview and are regenerated with `npm r
 (see [DEVELOPMENT.md](https://github.com/klaushofrichter/tasker/blob/main/docs/DEVELOPMENT.md#screenshots-and-the-mock-user)).
 
 The guide describes the Mac. On **Windows and Linux** the **File**, **View** and **Help** menus are
-in the **≡** button in the toolbar, shortcuts use **Ctrl** instead of ⌘, and the menu-bar list is a
+in the **≡** button in the toolbar, shortcuts use **Ctrl** instead of ⌘ (and Ctrl+, opens Settings), and the menu-bar list is a
 tray icon.
 
 How Tasker differs from Google Tasks, in short: **filters** decide what the window shows (a
@@ -66,7 +66,8 @@ own tasks wait untouched, unsynced changes included.
 - **Tasks from Gmail** (added with Gmail's *Add to Tasks*) show a small envelope after the title;
   the details have **Open in Gmail** with the email's subject. Tasks assigned to you in Google Docs
   or Chat get a link icon and **Open in Google Docs** or **Open in Google Chat**. Tasker keeps these
-  links, also when you move the task to another list, but never creates new ones.
+  links, also when you move the task to another list, but never creates new ones. Files attached in
+  Google (Drive) show as **Attached file** links in the details.
 - **Task details** open on the right. Drag the divider to resize; double-click it to go back to
   50:50. Click the **date** under the title (for example
   "Today · Fri, Dec 4") to change it: a window offers **Today**, **Tomorrow**, **In 2 days**,
@@ -132,8 +133,9 @@ What these do in Google Tasks:
 
 - **Completing a repeating task** keeps the series going. The next time comes up as a faded row with
   a repeat icon instead of a checkbox, right away (Gmail's Tasks panel shows it only on its date).
-  Once Google lists it as a task of its own, Tasker shows that task at the next refresh, and it can be changed and ticked off like any
-  task.
+  Once Google lists it as a task of its own, Tasker shows that task at the next refresh, and it can
+  be changed and ticked off like any task. The faded row's details have **Show the last one**, which
+  opens the occurrence you completed.
 - **Changing the repeat or time** of a repeating task changes it for every coming occurrence. The
   date and title change only this one.
 - **Doesn't repeat**, chosen for a repeating task, ends the series with this occurrence.
@@ -162,7 +164,8 @@ The sliders button (or **View → Edit Filters…**) opens the filter editor. Fo
 - **Only repeating tasks:** tasks with a repeat rule, and the next time each comes up.
 
 Every filter shows its tasks in rows by day, with tasks without a date last, under **Without Due Date**.
-**+ New filter** adds one; **Move left / Move right** change the order in the filter bar.
+**+ New filter** adds one, **Delete filter** removes one (one filter always stays), and **Move left /
+Move right** change the order in the filter bar.
 While the editor is open, the window shows the filter you're editing, and every change shows at once
 as a preview. **Save filters** keeps them; **Cancel**, Esc or a click outside the editor puts
 everything back.
@@ -173,7 +176,8 @@ everything back.
 
 The chart button (or **View → Load…**, ⌘L) shows how many open tasks are due each day. Overdue
 tasks get their own **Late** column, today is orange, and weekends are shaded blue. Hover over a
-day to list its tasks. Click a day to keep it: it gets a frame (black, or white in dark mode) and
+day to list its tasks. It opens with the left-most day (Late, if anything is overdue, otherwise
+today) kept and its tasks listed. Click a day to keep it: it gets a frame (black, or white in dark mode) and
 its tasks stay listed while you move the pointer; click it again to let go. Click a task to open
 it. The menu at the top switches between all lists
 and any of your filters. Settings sets how many days are shown, from 3 to 30.
@@ -192,8 +196,8 @@ and **Coming up** (the next 7 days). The tasks listed under each group come from
 are always complete; only the words are Claude's. Click a task to open it. **Write again** asks for
 a new briefing; the menu at the top limits it to one filter.
 
-Claude asks once whether Tasker may use it. Each briefing sends the titles, lists, due dates and
-the start of the descriptions of those tasks to Claude, and uses some of your Claude usage; nothing
+Claude asks once whether Tasker may use it. Each briefing sends the titles, lists, due dates, times,
+repeat rules, deadlines and the start of the descriptions of those tasks (up to 40 per group) to Claude, and uses some of your Claude usage; nothing
 else in Tasker uses Claude. **Settings → Briefing** turns the button off, and chooses the model
 (Haiku, Sonnet or Opus; Sonnet by default) and the effort (low, medium or high; medium by
 default). Where Claude isn't available to Tasker, the button doesn't appear.
@@ -212,7 +216,7 @@ alone means a sync is needed because the
 background check found changes in Google. Hover over either button for a reminder. After a sync, a
 short note under the Google button says how many changes were sent ("Synced 3 changes", or "Nothing
 to sync") and goes by itself after two seconds. While a sync runs, tasks can't be changed (the
-checkboxes and quick moves are dimmed; the editor saves once it has finished), so nothing is sent
+checkboxes and quick moves are dimmed; the editor asks you to save again once it has finished), so nothing is sent
 twice or comes back as a conflict with itself. With Google
 sync off, there is no Google button, and Refresh reloads your tasks from your Mac.
 
@@ -221,16 +225,17 @@ Both check first whether Google changed any task you changed here. If so, Tasker
 ![Resolve changes](images/conflict.png)
 
 For each task, keep your version or use Google's. Keeping yours overrides only the fields you
-changed (highlighted); Google's other changes are kept. **Decide later** leaves your change
-queued.
+changed (highlighted); Google's other changes are kept. **Keep all mine** and **Use Google for
+all** set every task at once. **Decide later** (or Esc) leaves your change queued. A Refresh from
+the menu bar doesn't open this dialog: a banner says which tasks changed, with **Review**.
 
 ## Settings
 
 ![Settings](images/settings.png)
 
 **File → Tasker Settings…** holds Google sync on or off, appearance, what the menu bar shows, the
-days shown in Load, how often to check Google Tasks for changes (never, or every 5, 15 or 30
-minutes; the check only marks the Google button, and with Never it still runs once at launch), Briefing (on or off, its model and effort), the quit confirmation and hiding the development
+days shown in Load, how often to check Google Tasks for changes (never, every 5, 15 or 30
+minutes, every hour, every 12 hours or once a day; the check only marks the Google button, and with Never it still runs once at launch), Briefing (on or off, its model and effort), the quit confirmation and hiding the development
 lists.
 
 ## Google sync on or off

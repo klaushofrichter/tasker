@@ -1,4 +1,4 @@
-// The product video: a tour of Tasker, about 95 seconds, recorded from the browser preview's sample tasks.
+// The product video: a tour of Tasker, about 1:48, recorded from the browser preview's sample tasks.
 //   npm run video        writes dist/video/tasker-tour.mp4 (1920×1080, 30 fps, H.264, AAC) and a thumbnail
 // Needs ffmpeg and Playwright's Chromium. The narration is one file per scene in scripts/video/vo/
 // (01.flac … 12.flac; see scripts/video/script.md for the text); a scene lasts as long as its line
