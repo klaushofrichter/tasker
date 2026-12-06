@@ -1,7 +1,7 @@
 # Tasker: tour, script
 
 A feature tour with a short "why". Recorded from the browser preview's sample tasks by
-`npm run video`, which writes `dist/video/tasker-tour.mp4` (1920×1080, 30 fps, about 95 s) and
+`npm run video`, which writes `dist/video/tasker-tour.mp4` (1920×1080, 30 fps, about 1:48) and
 `dist/video/thumbnail.png`. The dates come from the day of recording. The
 narration is one file per scene in `scripts/video/vo/` (FLAC), made with Higgsfield (model `seed_audio`, preset
 voice **Nadine**). Each scene lasts as long as its line and its actions, whichever is longer.
@@ -16,10 +16,10 @@ voice **Nadine**). Each scene lasts as long as its line and its actions, whichev
 | 6 | And when you finish a repeating task, Tasker shows the next time right away. | "Done? The next one is already there" · tick "Water the plants" on Home; the faded next row appears |
 | 7 | Descriptions get simple formatting: bold, bullets and links. They're saved as plain text, so they still read well in Gmail. Click one to edit it in place. | "Simple formatting, still plain text" · a formatted description in the details, then the same text as plain text; click it and add a line |
 | 8 | Load shows how busy the coming days are. | "See the load ahead" · Load opens on the overdue column, then pick the busiest day |
-| 9 | A briefing from Claude tells you what's overdue, what's due today, and where to start. | "A briefing from Claude" · open Briefing |
+| 9 | A briefing from Claude tells you what's overdue, what's due today, and where to start. | "A briefing from Claude" · open Briefing: "Claude is reading your tasks…", then the briefing comes in (written by Claude for the sample tasks; the preview has no Claude) |
 | 10 | Your next tasks are always one click away, in the Mac menu bar, or the tray on Windows and Linux. | "Quick access from the menu bar" · the menu-bar picture |
 | 11 | Your changes stay on your computer until you sync. See what changed, undo it, and if a task changed in both places, you choose. | "Your changes are local first, then synced" · the Not synced yet box, was → now; Sync; the conflict dialog, Keep mine |
-| 12 | Everything Tasker adds stays compatible with Google Tasks: nothing breaks, it's just more convenient. And since the code is on GitHub, a change to Tasker with Claude takes minutes, with automatic tests to keep it working. | "Compatible with Google Tasks" → "Open source: change it with Claude, tested automatically" → end card: Tasker · github.com/klaushofrichter/tasker, with a QR code |
+| 12 | Everything Tasker adds stays compatible with Google Tasks: nothing breaks, it's just more convenient. And since the code is on GitHub, a change to Tasker with Claude takes minutes, with automatic tests to keep it working. | "Compatible with Google Tasks": one task in Tasker and as plain text in Google → "Open source: don't take Tasker as a finished product" with a change made with Claude, tested and released → end card: Tasker · github.com/klaushofrichter/tasker, with a QR code |
 
 ## For YouTube
 
@@ -41,6 +41,6 @@ voice **Nadine**). Each scene lasts as long as its line and its actions, whichev
 
 **Chapters:** 0:00 Intro · 0:09 Filters, not lists · 0:22 Days at a glance · 0:26 Rescheduling ·
 0:36 Times, repeats, deadlines · 0:44 The next time · 0:51 Simple formatting · 1:02 Load ·
-1:07 Briefing · 1:13 Menu bar · 1:19 Local first, then synced · 1:29 Compatible and open source
+1:07 Briefing · 1:15 Menu bar · 1:22 Local first, then synced · 1:32 Compatible and open source
 
 (The chapter times are from the first recording; `make.mjs` prints each scene's start.)

@@ -91,13 +91,27 @@ await scene(7, async () => {
   await S(() => { const cols = [...document.querySelector('#app').contentDocument.querySelectorAll('#ldChart .lcol')].filter(c => c.dataset.k !== 'late'); return stage.click(cols.sort((a, b) => (+b.textContent || 0) - (+a.textContent || 0))[0]); });
   await wait(900);
 });
-// 9. Briefing
+// 9. Briefing. The browser preview has no Claude, and its stand-in writes one plain line; for the
+// video, a briefing written by Claude for these sample tasks (as they are by this scene), after the
+// same short wait as in the app.
 await scene(8, async () => {
   await S(() => stage.click('#ldClose')); await wait(200);
   await cap('A briefing from Claude', 'What is overdue, what is today, and where to start');
+  await S(brief => { stage.T.SAMPLE = async prompt => {
+    const data = JSON.parse(prompt.slice(prompt.lastIndexOf('Tasks:\n') + 7)), all = [...data.overdue, ...data.today, ...data.upcoming];
+    const ref = start => all.find(t => t.title.startsWith(start))?.ref;
+    await new Promise(r => setTimeout(r, 2600));
+    return { text: JSON.stringify({ ...brief, focus: brief.focus.map(([t, why]) => ({ ref: ref(t), why })).filter(f => f.ref) }), modelApplied: 'claude-sonnet-5-5' };
+  }; }, {
+    summary: "Only the plumber is overdue, and today's two tasks are short, so this is a good day to get ahead. Tomorrow is the crowded one: the Northwind invoice, the hiring review and the stand-up all land together, so clearing today's list leaves room for them.",
+    focus: [['Call the plumber', 'Late since yesterday, and the boiler is already clicking.'], ["Call Dr. Patel", 'A quick call; ask whether the lab results are in.'], ['Review the Tasker', 'A short checklist: menu bar, the No date filter, a backup.']],
+    overdue: 'One call: the plumber about the boiler. It clicks twice before starting, so mention that when you book the visit.',
+    today: "Both fit in a morning: confirm Tuesday with Dr. Patel's office, then work through the release-notes checklist.",
+    upcoming: 'A busy run: the Northwind invoice waits for tomorrow next to the hiring review, then the flights, the car registration and the API proposal. Book the flights early: the hotel block closes on the 15th.',
+  });
   await S(() => stage.click('#briefBtn'));
-  await wait(2200);
-});
+  await wait(4200);
+}, 2.5);
 // 10. Menu bar
 await scene(9, async () => {
   await S(() => stage.click('#bClose')); await wait(200);
@@ -119,9 +133,26 @@ await scene(10, async () => {
 await scene(11, async () => {
   await S(() => { stage.hidePtr(); stage.blur(true); });
   await cap('Compatible with Google Tasks', 'Nothing breaks: just more convenient');
-  await wait(4200);
-  await cap('Open source', 'Change it with Claude in minutes; automatic tests keep it working');
-  await wait(4500);
+  await S(() => stage.card(`<div class="vis">
+    <div class="box"><h4>In Tasker</h4><h5>Home Projects · Thursday</h5><div class="t">Repaint the front door</div>
+      <div class="n">Ask <b>Sam</b> about the color first.<br>• sand · primer · two coats<br>See <a>the paint chart</a>.</div></div>
+    <div class="arrow">⇄</div>
+    <div class="box"><h4>In Google Tasks and Gmail</h4><h5>The same task, the same list and date</h5><div class="t">Repaint the front door</div>
+      <div class="n"><code>Ask **Sam** about the color first.<br>- sand · primer · two coats<br>See the paint chart (https://…).</code></div>
+      <div class="pills"><span>times</span><span>repeats</span><span>deadlines</span><span>links back to Gmail</span></div></div>
+  </div>`));
+  await wait(5200);
+  await S(() => stage.card(''));
+  await cap('Open source', "Don't take Tasker as a finished product: it evolves with you, if you want");
+  await S(() => stage.card(`<div class="chat">
+    <div class="me">When the Load window opens, frame the left-most day: it is the one shown.</div>
+    <div class="step"><b>✓</b> Changed the Load window, and added a test for it <code>app/index.html · tests/ui.test.cjs</code></div>
+    <div class="step"><b>✓</b> All automatic tests passed <code>UI · sync · Google · platforms</code></div>
+    <div class="step"><b>✓</b> Released and published <code>v2026.12.06.10</code></div>
+    <p class="foot">Change it with Claude in minutes; automatic tests keep it working.</p>
+  </div>`));
+  await wait(5200);
+  await S(() => stage.card(''));
   await S(() => { stage.caption(''); stage.card('<h1>Task<span class="acc">er</span></h1><p>Free and open source · built as a Claude artifact</p><div class="end"><div class="url">github.com/klaushofrichter/tasker</div><img class="qr" src="qr-github.svg" alt=""></div>'); });
 });
 await rec.finish();

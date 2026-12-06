@@ -65,6 +65,14 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .brief{max-height:calc(100vh - 210px);overflow-y:auto;margin:0 -4px;padding:0 4px}
 .bsum{font-size:16px;line-height:1.5;margin:4px 0 14px}
 .bsum.wait,.bnote.wait{color:var(--mute)}
+/* While Claude writes, the waiting text breathes; then its words come in: summary, Start with, the notes. */
+.bsum.wait,.bnote.wait{animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.45}}
+#bBody.arrive .bsum,#bBody.arrive .bfocus,#bBody.arrive .bnote{animation:arrive .5s ease-out both}
+#bBody.arrive .bfocus{animation-delay:.15s}
+#bBody.arrive .bnote{animation-delay:.3s}
+@keyframes arrive{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.bsum.wait,.bnote.wait,#bBody.arrive *{animation:none!important}}
 .bfocus{background:var(--hover);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
 .bfocus h5,.bsec h5{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
 .bfocus ol{margin:0;padding-left:20px}
@@ -1265,6 +1273,8 @@ async function writeBrief(useCache) {
   }
 }
 function renderBrief(g, out) {
+  /* Claude's words arriving after the wait come in with a short animation (CSS: .arrive). */
+  $('#bBody').classList.toggle('arrive', !out.wait && !!$('#bBody .bsum.wait'));
   const line = t => `<li><button type="button" class="tk" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${dueOf(t) !== g.tk ? esc(dayName(dueOf(t))) + ' · ' : ''}${esc(listName(t.listId))}</span></li>`;
   const note = v => out.wait ? '<p class="bnote wait">…</p>' : v ? `<p class="bnote">${esc(v)}</p>` : '';
   const sec = (cls, title, sub, tasks, v) => `<section class="bsec ${cls}"><h5>${title}<b>${tasks.length}</b>${sub ? `<small>${sub}</small>` : ''}</h5>${tasks.length ? note(v) + `<ul>${tasks.map(line).join('')}</ul>` : '<p class="none">Nothing.</p>'}</section>`;

@@ -27,3 +27,21 @@
   #ptr.on{opacity:1}
   .ring{position:absolute;z-index:8;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #e8590c;animation:ring .55s ease-out forwards;pointer-events:none}
   @keyframes ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
+  /* Panels for the tour's closing scenes (shown through stage.card). */
+  #card .vis{display:flex;align-items:center;gap:40px;margin-top:120px;text-align:left}
+  #card .box{background:#fff;border-radius:20px;padding:30px 36px;width:640px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 24px 60px rgba(60,30,60,.18)}
+  #card .box h4{margin:0 0 6px;font-size:22px;letter-spacing:.06em;text-transform:uppercase;color:#e8590c}
+  #card .box h5{margin:0 0 18px;font-size:22px;font-weight:500;color:#8a8490}
+  #card .box .t{font-size:32px;font-weight:650;margin-bottom:12px}
+  #card .box .n{font-size:27px;line-height:1.45;color:#3a3540}
+  #card .box .n a{color:#e8590c}
+  #card .box .n code{font:26px/1.45 ui-monospace,Menlo,monospace;color:#3a3540}
+  #card .box .pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+  #card .box .pills span{font-size:21px;padding:6px 14px;border-radius:999px;background:#f3efe9;color:#5b5560}
+  #card .arrow{font-size:72px;color:#e8590c;font-weight:300}
+  #card .chat{width:1180px;margin-top:110px;text-align:left;display:flex;flex-direction:column;gap:18px}
+  #card .chat .me{align-self:flex-end;max-width:860px;background:#e8590c;color:#fff;font-size:28px;line-height:1.4;padding:22px 28px;border-radius:24px 24px 6px 24px}
+  #card .chat .step{display:flex;gap:18px;align-items:center;background:#fff;border-radius:16px;padding:18px 26px;font-size:27px;box-shadow:0 0 0 1px rgba(0,0,0,.07),0 12px 30px rgba(60,30,60,.12)}
+  #card .chat .step b{color:#2b8a3e;font-size:30px}
+  #card .chat .step code{font:25px ui-monospace,Menlo,monospace;color:#5b5560}
+  #card .chat .foot{margin:10px 0 0;text-align:center;font-size:28px;color:#5b5560}
