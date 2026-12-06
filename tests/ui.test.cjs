@@ -355,6 +355,9 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const week = new Date(tk); week.setDate(week.getDate() + 7);
     check(SS.tasks.find(t => t.key === late.key).due.slice(0, 10) === week.toISOString().slice(0, 10), '+7 moves it a week on');
     check(!rowOf(SS.tasks.find(t => t.key === late.key)).querySelector('.qa'), 'later tasks have no quick moves');
+    { const b = d.querySelector('.qa button'), r = b.closest('.row'), t = SS.tasks.find(x => x.key === r.dataset.key), before = t.due;
+      const ev = new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }); b.dispatchEvent(ev);
+      check(!ev.defaultPrevented, 'Enter on a quick-move button is the button\'s (the row doesn\'t take it)'); }
     T.setRecords(T.E.revert(SS.records, late.key)); await sleep(20);
   }
   // every filter shows rows by day, and tasks without a date last under "Without Due Date"
@@ -394,6 +397,12 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const none = d.querySelector('.day[data-day="none"]');
     if (rep && none) { ev(d.querySelector(`.row[data-key="${rep.key}"]`), 'dragstart'); check(ev(none, 'dragover'), 'a repeating task can\'t be dropped on "Without Due Date"'); ev(none, 'dragend'); }
     check(!d.querySelector('.row.virt[draggable]'), 'the next-time rows can\'t be dragged');
+    { const ago = new Date(tk); ago.setDate(ago.getDate() - 3);
+      const m = T.E.create(SS.records, { title: 'Past day check', notes: '', due: ago.toISOString().slice(0, 10), status: 'needsAction', listId: SS.lists[0].id });
+      T.setRecords(m.records); await sleep(20);
+      const past = d.querySelector('.day.past[data-day]'), any = [...d.querySelectorAll('.row[draggable]')].find(r => r.dataset.key !== m.key);
+      ev(any, 'dragstart'); check(!!past && ev(past, 'dragover'), 'no dropping on a past day (as in the date window)'); ev(any, 'dragend');
+      T.setRecords(T.E.revert(SS.records, m.key)); await sleep(20); }
     T.setRecords(T.E.revert(SS.records, t.key)); await sleep(20);
   }
   // the filter editor previews in the window: the filter picked, each change at once; Cancel restores
@@ -411,6 +420,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(chips().at(-2) === 'New filter', 'Move left moves the chip at once');
     const first = d.querySelector('#feList [data-fid]'); first.click(); await sleep(20);
     check(SS.filter === first.dataset.fid, 'picking another filter in the editor shows it in the window');
+    $('#editF').click(); await sleep(20);   // asked again while open: the draft isn't taken as the original
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
     check(!$('#fsheet').classList.contains('open') && SS.filter === before && JSON.stringify(chips()) === JSON.stringify(was), 'Esc (or Cancel) puts the window back as it was');
   }
@@ -438,6 +448,10 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!ev(other, 'dragover'), 'another day accepts them'); ev(other, 'drop'); ev(row(keys[1]) || other, 'dragend'); await sleep(20);
     check(keys.every(k => SS.tasks.find(t => t.key === k).due.slice(0, 10) === other.dataset.day), 'all three move to that day');
     click(row(keys[0])); check(SS.picked.size === 0, 'a plain click selects one task again');
+    click(row(keys[0])); click(row(keys[2]), { shiftKey: true }); click(row(keys[1]), { shiftKey: true });
+    check(row(keys[0]).classList.contains('on') && row(keys[1]).classList.contains('on') && !row(keys[2]).classList.contains('on'), 'a Shift range keeps its start (A, Shift C, Shift B: A..B)');
+    const all = [...d.querySelectorAll('#list .row')]; click(all[0]); click(all.at(-1), { shiftKey: true });
+    check([...SS.picked].every(k => d.querySelector(`.row[data-key="${k}"][draggable]`)), 'a range picks only tasks a drag can move (not completed or next-time rows)');
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     let r2 = SS.records; for (const k of keys) r2 = T.E.revert(r2, k); T.setRecords(r2); await sleep(20);
   }

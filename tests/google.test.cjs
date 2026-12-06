@@ -330,6 +330,8 @@ async function scenario(name, fn) {
       await pushOk(d.records);
       const e = await E.push(E.edit({}, view, { ...view, time: '11:00' }), G);
       ok(!e.results[0].ok && /MCP server/.test(e.results[0].error), 'a time change waits, with a clear message');
+      const u = await E.push(E.edit({}, view, { ...view, due: null }), G);
+      ok(!u.results[0].ok && /MCP server/.test(u.results[0].error), 'removing a date waits too (the MCP server may hold it)');
       mcpDown = false; G.retryMcp();
       const back = await byTitle('Offline extras 2');
       eq([F(back).time, F(back).repeat], ['10:00', 'FREQ=DAILY'], 'time and repeat untouched');

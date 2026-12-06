@@ -189,7 +189,10 @@
           } catch (e) {
             if (!e.unavailable) throw e;
             if (has('repeat') || has('time') || has('deadline')) throw needMcp(e);
-            /* Only the date: REST can do that (a time, if the task has one, is lost). */
+            /* Removing a date: one set through the MCP server isn't in REST, so without the server
+               it would stay while the change counts as synced. It waits for the next sync. */
+            if (due === null) throw needMcp(e);
+            /* Setting a date: REST can do that (a time, if the task has one, is lost). */
           }
         }
         /* The rest through REST: reopening, or a date removed there, becomes a full update. */

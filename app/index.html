@@ -557,7 +557,7 @@ const dueNow = () => openDated().filter(t => dueOf(t) <= todayKey()).length;
 function resolveFilters() {
   let changed = false;
   for (const f of FILTERS) f.lists = f.lists.map(x => { if (!x.startsWith('title:')) return x; const l = S.lists.find(l => lname(l) === x.slice(6)); if (l) { changed = true; return l.id; } return x; });
-  if (changed) saveFilters().catch(() => {});
+  if (changed && !feWas) saveFilters().catch(() => {});   // not the editor's draft: Save does that
 }
 const nPending = () => Object.keys(S.records).length;
 function recompute() {
@@ -824,7 +824,8 @@ async function sync() {
   if (S.syncing || S.loading) return;
   /* Nothing to send: only a refresh, but it shows on the Google button (Sync was pressed). */
   if (!nPending()) {
-    toast('Nothing to sync', $('#syncBtn')); S.syncRun = true; render();
+    if (S.needsAccess) return false;
+    toast('Nothing to sync', $('#syncBtn').hidden ? $('#refresh') : $('#syncBtn')); S.syncRun = true; render();
     try { return await refresh('manual'); } finally { S.syncRun = false; render(); }
   }
   S.syncRun = true; render();
@@ -1311,7 +1312,7 @@ function showSel() {
   for (const k of [S.sel, ...S.picked]) rowEl(k)?.classList.add('on');
   renderDetail();
 }
-function select(key) { S.sel = key; S.picked.clear(); showSel(); rowEl(key)?.scrollIntoView?.({ block: 'nearest' }); }
+function select(key) { S.sel = key; S.anchor = key; S.picked.clear(); showSel(); rowEl(key)?.scrollIntoView?.({ block: 'nearest' }); }
 function setFilter(f) { S.filter = f; try { localStorage.setItem('tasker.filter', f); } catch {} render(); }
 /* Selects a task, first switching to a filter that shows it if the current one doesn't. */
 function reveal(key) {
@@ -1547,10 +1548,12 @@ $('#fNotes').addEventListener('paste', e => { e.preventDefault(); document.execC
 let FD = [], FSel = null, feWas = null;
 /* While the editor is open the window shows its draft: the filter being edited, with every change at
    once (a preview). Cancel, Esc or a click outside puts back what was there; Save keeps it. */
-function openFE() { feWas = { filters: FILTERS, filter: S.filter }; FD = structuredClone(FILTERS); FSel = curF().id; feRender(); $('#fsheet').classList.add('open'); }
+function openFE() {
+  if (feWas) return $('#fsheet').classList.add('open');   // already editing (the menu bar can ask again)
+  feWas = { filters: FILTERS, filter: S.filter }; FD = structuredClone(FILTERS); FSel = curF().id; feRender(); $('#fsheet').classList.add('open'); }
 function fePreview() { if (!feWas) return; FILTERS = FD; S.filter = FSel; render(); }
 function feCancel() {
-  if (feWas) { FILTERS = feWas.filters; S.filter = feWas.filter; feWas = null; render(); }
+  if (feWas) { FILTERS = feWas.filters; S.filter = feWas.filter; feWas = null; render(); updateTray(); appMenu(); }
   $('#fsheet').classList.remove('open');
 }
 const feCur = () => FD.find(f => f.id === FSel);
@@ -2061,6 +2064,7 @@ const dropDay = e => {
   const el = e.target.closest?.('[data-day]'), ts = dragged();
   if (!el || !ts.length) return null;
   const k = el.dataset.day;
+  if (k !== 'none' && k < todayKey()) return null;   // no past dates, as in the date window
   return ts.some(t => k !== (dueOf(t) || 'none') && !(k === 'none' && t.repeat)) ? k : null;
 };
 const markDrop = k => { for (const el of document.querySelectorAll('#list .drop')) el.classList.remove('drop'); if (k) for (const el of document.querySelectorAll(`#list [data-day="${k}"]`)) el.classList.add('drop'); };
@@ -2095,11 +2099,16 @@ $('#list').addEventListener('click', e => {
   if (e.target.id === 'grant') return grant();
   const r = e.target.closest('.row'); if (!r) return;
   /* ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task; Shift-click selects a range. */
+  /* Only open tasks can be picked (not completed ones or next-time rows): the ones a drag can move. */
   const k = r.dataset.key, keys = [...document.querySelectorAll('#list .row')].map(x => x.dataset.key);
-  if (e.shiftKey && S.sel && keys.includes(S.sel)) {
-    const [a, b] = [keys.indexOf(S.sel), keys.indexOf(k)].sort((x, y) => x - y);
-    S.picked = new Set(keys.slice(a, b + 1)); S.sel = k;
+  const movable = x => !!document.querySelector(`#list .row[data-key="${CSS.escape(x)}"][draggable]`);
+  const anchor = S.anchor && keys.includes(S.anchor) ? S.anchor : S.sel;
+  if ((e.shiftKey || e.metaKey || e.ctrlKey) && !movable(k)) return select(k);
+  if (e.shiftKey && anchor && keys.includes(anchor)) {
+    const [a, b] = [keys.indexOf(anchor), keys.indexOf(k)].sort((x, y) => x - y);
+    S.picked = new Set(keys.slice(a, b + 1).filter(movable)); S.sel = k; S.anchor = anchor;
   } else if (e.metaKey || e.ctrlKey) {
+    S.anchor = k;
     if (!S.picked.size && S.sel) S.picked.add(S.sel);
     if (S.picked.has(k)) S.picked.delete(k); else S.picked.add(k);
     S.sel = S.picked.has(k) ? k : [...S.picked].at(-1) || null;
@@ -2107,7 +2116,7 @@ $('#list').addEventListener('click', e => {
   if (S.picked.size < 2) S.picked.clear();
   showSel();
 });
-$('#list').addEventListener('keydown', e => { const r = e.target.closest('.row'); if (r && (e.key === 'Enter' || e.key === ' ') && !e.target.matches('input')) { e.preventDefault(); select(r.dataset.key); } });
+$('#list').addEventListener('keydown', e => { const r = e.target.closest('.row'); if (r && (e.key === 'Enter' || e.key === ' ') && !e.target.matches('input, button')) { e.preventDefault(); select(r.dataset.key); } });
 $('#detail').addEventListener('click', e => {
   const t = S.tasks.find(x => x.key === S.sel), v = S.upcoming.find(x => x.key === S.sel);
   if (e.target.closest('#close')) { S.sel = null; S.picked.clear(); showSel(); }
