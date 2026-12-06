@@ -76,7 +76,6 @@
     <div class="code" data-s="2"><span class="c">// one task, joined</span>
 { <span class="k">title</span>: <span class="s">"Take out the trash"</span>, <span class="k">due</span>: <span class="s">"2026-12-10"</span>, <span class="k">status</span>: <span class="s">"needsAction"</span>,   <span class="c">← REST</span>
   <span class="k">extra</span>: { <span class="k">time</span>: <span class="s">"07:00"</span>, <span class="k">repeat</span>: <span class="s">"FREQ=WEEKLY;INTERVAL=2;BYDAY=TH"</span> } }  <span class="c">← MCP</span></div>
-    <div class="row" style="gap:24px" data-s="3"><span class="tag" style="margin:0">Except the default list:</span><span class="chip mono" style="font-size:26px">MTIzNDU2Nzg5MDEyMzQ1Njc4OTA6MDow</span><span class="chip acc">→</span><span class="chip blue mono" style="font-size:26px">~default</span></div>
   </div></div>
 
   <!-- 6: refresh -->
@@ -101,18 +100,27 @@
       <div class="row" style="gap:30px" data-s="3"><div class="arrow wide blue"><span class="lab">date, time, repeat, deadline</span></div><div class="box" style="width:440px"><div class="tag">MCP server</div><h3>through curl</h3></div></div>
     </div></div></div>
 
+  <!-- 8: files to Google Drive -->
+  <div class="slide" id="s-drive"><div class="row" style="gap:40px">
+    <div class="box" data-s="1" style="width:470px"><div class="tag">Dropped on a task's details</div><h3>plan.pdf</h3><div class="sub">asked first, then uploaded at once</div></div>
+    <div class="arrow" data-s="1"><span class="lab">gws</span></div>
+    <div class="box" data-s="2" style="width:470px"><div class="tag">Google Drive API</div><h3>My Drive › Tasker</h3><div class="chips"><span class="chip ok">drive.file</span><span class="chip">only what Tasker made</span></div></div>
+    <div class="arrow blue" data-s="3"><span class="lab">link</span></div>
+    <div class="box" data-s="3" style="width:520px"><div class="tag">The task's description</div><div class="mono" style="font-size:24px;line-height:1.5">plan.pdf (https://drive.<br>google.com/file/d/…)</div><div class="sub">sent with the next Sync</div></div>
+  </div></div>
+
   <!-- 9: quirks -->
   <div class="slide" id="s-quirks"><div class="col" style="gap:26px">
     <div class="box quirk" data-s="1"><div><div class="tag">Google</div><div class="q">A date changed through REST drops the time.</div></div><div class="to">→</div><div><div class="tag">Tasker</div><div class="a">Sends dates through the MCP server.</div></div></div>
     <div class="box quirk" data-s="2"><div><div class="tag">Google</div><div class="q">An existing task can't be made to repeat.</div></div><div class="to">→</div><div><div class="tag">Tasker</div><div class="a">Replaces it with a new repeating task, and says so first.</div></div></div>
-    <div class="box quirk" data-s="3"><div><div class="tag">Google</div><div class="q">A finished repeat's next one isn't listed yet.</div></div><div class="to">→</div><div><div class="tag">Tasker</div><div class="a">Shows it, as Google's own app does.</div></div></div>
+    <div class="box quirk" data-s="3"><div><div class="tag">Google</div><div class="q">A finished repeat's next one isn't listed yet.</div></div><div class="to">→</div><div><div class="tag">Tasker</div><div class="a">Shows it right away.</div></div></div>
   </div></div>
 
   <!-- 10: Google Cloud -->
   <div class="slide" id="s-setup"><div class="box" style="width:1300px;padding:40px 50px"><div class="col" style="gap:30px">
     <div class="check" data-s="1"><span class="n">1</span><div>Install gws, Google's Workspace command-line tool<small><code>brew install googleworkspace-cli</code></small></div></div>
-    <div class="check" data-s="2"><span class="n">2</span><div>Create a Google Cloud project, and enable two APIs<small><code>Google Tasks API</code> &nbsp; <code>Tasks MCP API</code></small></div></div>
-    <div class="check" data-s="3"><span class="n">3</span><div>OAuth consent screen: External, scope tasks, published<small>published, so the sign-in doesn't expire after 7 days</small></div></div>
+    <div class="check" data-s="2"><span class="n">2</span><div>Create a Google Cloud project, and enable three APIs<small><code>Google Tasks API</code> &nbsp; <code>Tasks MCP API</code> &nbsp; <code>Google Drive API</code></small></div></div>
+    <div class="check" data-s="3"><span class="n">3</span><div>OAuth consent screen: External, scopes tasks and drive.file, published<small>published, so the sign-in doesn't expire after 7 days</small></div></div>
     <div class="check" data-s="4"><span class="n">4</span><div>Create an OAuth client: Desktop app<small>download its JSON file</small></div></div>
   </div></div></div>
 
@@ -129,7 +137,7 @@ mv ~/Downloads/client_secret_*.json <span class="s">~/.config/gws-tasker/client_
   <div class="slide" id="s-tests"><div class="col" style="align-items:center;gap:40px">
     <div class="row" style="gap:34px;align-items:stretch">
       <div class="box" data-s="1" style="width:600px"><div class="tag">Every push, in CI</div><h3>A fake Google</h3><div class="sub">one store behind both APIs, with Google's quirks</div></div>
-      <div class="box" data-s="2" style="width:600px"><div class="tag">Before a release</div><h3>Real Google Tasks</h3><div class="sub">on the "Tasker Testing" list only, guarded</div></div>
+      <div class="box" data-s="2" style="width:600px"><div class="tag">On demand</div><h3>Real Google Tasks</h3><div class="sub">on the "Tasker Testing" list only, guarded</div></div>
     </div>
     <div class="row" style="gap:40px" data-s="3"><div class="col" style="gap:16px;align-items:flex-start"><span class="chip mono" style="font-size:26px">docs/SETUP.md</span><span class="chip mono" style="font-size:26px">docs/ARCHITECTURE.md</span><span class="chip acc" style="font-size:26px;font-weight:650">github.com/klaushofrichter/tasker</span></div><img class="qr" src="qr-github.svg" alt="QR code: github.com/klaushofrichter/tasker" style="width:200px;height:200px"></div>
   </div></div>

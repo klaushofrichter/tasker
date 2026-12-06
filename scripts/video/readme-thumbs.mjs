@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const VIDEOS = [
   { thumb: 'dist/video/tasker-tour-thumbnail.png', out: 'docs/images/video-tour.png', label: 'Tour', length: '1:48' },
-  { thumb: 'dist/video/tasker-how-it-works-thumbnail.png', out: 'docs/images/video-how-it-works.png', label: 'How it works', length: '2:38' },
+  { thumb: 'dist/video/tasker-how-it-works-thumbnail.png', out: 'docs/images/video-how-it-works.png', label: 'How it works', length: '2:50' },
 ];
 
 const browser = await chromium.launch();

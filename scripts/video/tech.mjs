@@ -1,11 +1,11 @@
 // The technical video: how Tasker works (two Google APIs, refresh and sync) and what it needs
-// (gws, a Google Cloud project). About 2⅔ minutes, mostly diagrams (tech.html) and one scene of the
+// (gws, a Google Cloud project). About 2¾ minutes, mostly diagrams (tech.html) and one scene of the
 // app's sample tasks.
 //   npm run video:tech   writes dist/video/tasker-how-it-works.mp4 and a thumbnail
 // The narration is one file per scene in scripts/video/vo-tech/ (text: scripts/video/script-tech.md).
 import { startRecording, wait } from './record.mjs';
 
-const rec = await startRecording({ name: 'tasker-how-it-works', stage: 'scripts/video/tech.html', vo: 'scripts/video/vo-tech', count: 12 });
+const rec = await startRecording({ name: 'tasker-how-it-works', stage: 'scripts/video/tech.html', vo: 'scripts/video/vo-tech', count: 13 });
 const { S, base } = rec, scene = rec.scene;
 await S(u => stage.load(u), base + '/app/index.html?look=app');
 await S(() => stage.T.demoSetup({ theme: 'light', split: 0.5 }));
@@ -37,8 +37,8 @@ await scene(3, async () => {
 }, 2.5);
 await scene(4, async () => {
   await cap('Two ids, one task', 'Joined without a lookup');
-  await build('s-ids', 3, 9000);
-}, 3);
+  await build('s-ids', 2, 6000);
+}, 2.5);
 await scene(5, async () => {
   await cap('Refresh: read both, then compare', 'Your own changes stay as they are');
   await build('s-refresh', 4, 6000);
@@ -48,6 +48,10 @@ await scene(6, async () => {
   await build('s-sync', 3, 7000);
 }, 2.5);
 await scene(7, async () => {
+  await cap('Files: to Google Drive', 'Dropped on a task, with a link in its description');
+  await build('s-drive', 3, 6000);
+}, 2);
+await scene(8, async () => {
   await S(() => { stage.slide(null); stage.window(true); });
   await cap('Changed in both places? You decide.', 'Before anything is written to Google');
   await S(() => stage.T.demoConflict());
@@ -59,20 +63,20 @@ await scene(7, async () => {
   await S(() => stage.click('#cfList input[value="mine"]'));
   await wait(1200);
 });
-await scene(8, async () => {
+await scene(9, async () => {
   await S(() => { stage.hidePtr(); stage.window(false); document.querySelector('#win').style.transform = ''; });
   await cap("Google's quirks, handled", 'Measured against the real service, and tested');
   await build('s-quirks', 3, 9000);
 }, 4);
-await scene(9, async () => {
+await scene(10, async () => {
   await cap('What you need', 'gws, and a small Google Cloud project of your own');
   await build('s-setup', 4, 13000);
 }, 4);
-await scene(10, async () => {
+await scene(11, async () => {
   await cap('Sign in', "Tasker uses its own gws profile, apart from your everyday login");
   await build('s-signin', 3, 6000);
 }, 2.5);
-await scene(11, async () => {
+await scene(12, async () => {
   await cap('Tested against both APIs', 'The details are in the docs');
   await build('s-tests', 3, 7000);
 }, 3.5);

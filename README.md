@@ -12,9 +12,9 @@ A Mac app for your tasks, with its own window and a menu-bar list of what is due
 Windows and Linux (new, see [Windows and Linux](#windows-and-linux)). Tasker is a
 [Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app.
 
-| [![The Tasker tour, 1:48: watch on YouTube](docs/images/video-tour.png)](https://youtu.be/Z1Ek1-3533w) | [![How Tasker works, 2:38: watch on YouTube](docs/images/video-how-it-works.png)](https://youtu.be/pw5VYjFaBe0) |
+| [![The Tasker tour, 1:48: watch on YouTube](docs/images/video-tour.png)](https://youtu.be/Z1Ek1-3533w) | [![How Tasker works, 2:50: watch on YouTube](docs/images/video-how-it-works.png)](https://youtu.be/8R9EyHE3r5I) |
 | :---: | :---: |
-| **The tour** (1¾ minutes): what Tasker adds to Google Tasks | **How Tasker works** (2½ minutes): the two Google APIs, refresh and sync, Google's quirks, setup |
+| **The tour** (1¾ minutes): what Tasker adds to Google Tasks | **How Tasker works** (2¾ minutes): the two Google APIs, refresh and sync, files to Google Drive, Google's quirks, setup |
 
 The videos play on YouTube (Ctrl-click, or ⌘-click on a Mac, to open them in a new tab). Both show
 made-up sample tasks.
@@ -190,7 +190,7 @@ The tour in [docs/GUIDE.md](docs/GUIDE.md) explains each view. All screenshots s
 
 ## How syncing with Google works
 
-The [technical video](https://youtu.be/pw5VYjFaBe0) shows this with diagrams.
+The [technical video](https://youtu.be/8R9EyHE3r5I) shows this with diagrams.
 
 With Google sync on, Tasker has two buttons that talk to Google:
 
