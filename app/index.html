@@ -851,7 +851,7 @@ async function pushRun() {
   S.syncing = false;
   await refresh('auto');                                // before the message: refresh clears old errors
   if (fails.length) S.error = `${plural(fails.length, 'change')} could not be ${isLocal() ? 'saved' : 'synced'} and ${fails.length === 1 ? 'is' : 'are'} kept for the next ${isLocal() ? 'try' : 'sync'}. ${fails[0].error}`;
-  else if (!isLocal()) S.info = `Synced ${plural(r.results.length, 'change')} to Google.`;
+  else if (!isLocal()) toast(`Synced ${plural(r.results.length, 'change')}`, $('#syncBtn'));   // a short note, nothing to acknowledge
   render();
 }
 

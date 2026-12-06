@@ -320,11 +320,13 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // syncing with Google: the Google button pulses, Refresh doesn't spin; a refresh spins Refresh
   {
     const SS = T.S;
+    SS.info = null;
     T.setRecords(T.E.create(SS.records, { title: 'Sync animation check', notes: '', due: null, status: 'needsAction', listId: SS.lists[0].id }).records);
     const run = T.sync();
     check($('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'sync: a highlight circles the Google button, Refresh stays still');
     await run; await sleep(150);
     check(!$('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'after the sync both are still');
+    check(!$('#toast').hidden && $('#toast').textContent === 'Synced 1 change' && !/Synced/.test(SS.info || ''), '"Synced 1 change" shows as a short note under the Google button, not as a bar to acknowledge');
     const r = T.refresh('manual');
     check($('#refresh').classList.contains('spin') && !$('#syncBtn').classList.contains('busy'), 'refresh: Refresh spins, the Google button stays still');
     await r; await sleep(50);
