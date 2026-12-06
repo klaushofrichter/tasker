@@ -74,7 +74,7 @@ own tasks wait untouched, unsynced changes included.
   first time), and adds a line per file to the description: its name and a link. The upload
   happens at once; the description change waits for Sync. It needs Google sync, the Google Drive
   API in your Cloud project, and a sign-in that includes Drive (see the [setup guide](SETUP.md)).
-  Up to 100 MB per file. An attachment belongs to its task: once no task links to it (its task or
+  Up to 10 MB per file; Settings changes the limit (1 MB to 100 MB). An attachment belongs to its task: once no task links to it (its task or
   list deleted, in Tasker or in Google, or its link taken out of the description), the next Sync that
   sends changes moves it to Drive's trash, where Google keeps it for 30 days. Files less than a day old are
   left until a later Sync. To keep a file for use outside Tasker, make a copy of it.

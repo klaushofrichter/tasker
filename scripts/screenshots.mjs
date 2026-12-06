@@ -155,7 +155,7 @@ try {
     await page.evaluate(() => window.__taskerSample.openSettings());
     await page.waitForSelector('#ssheet.open');
     // The Drive folder shows only when signed in to Google (the preview isn't): shown as it is then.
-    await page.evaluate(() => { document.querySelector('#sDriveRow').hidden = false; });
+    await page.evaluate(() => { document.querySelector('#sDriveRow').hidden = document.querySelector('#sMaxRow').hidden = false; });
     await shot(page, `settings${sfx}.png`);
   }
 

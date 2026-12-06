@@ -267,6 +267,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .sh h4{margin:0 0 12px;font-size:17px}
 .fld{display:block;margin-bottom:12px}
 /* A label beside its menu: macOS opens a menu over the control, which would cover a label above it. */
+.fld.side>span.rng{display:flex;align-items:center;gap:10px;width:min(56%,300px);flex:none}.rng input{flex:1;accent-color:var(--acc)}.rng output{min-width:52px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
 .fld.side{display:flex;align-items:center;gap:12px}.fld.side>span{flex:1;margin:0;font-size:14px;color:var(--ink);font-weight:450}.fld.side>.in{width:min(56%,300px);flex:none}.fld.side>span small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--mute)}
 .fld .hint{display:block;margin-top:4px;font-size:12px;color:var(--mute)}
 .fld>span,.fld>label>span{display:block;font-size:12px;color:var(--mute);margin-bottom:4px;font-weight:550}
@@ -386,6 +387,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
     <div class="acctrow"><small id="sAcct"></small><button type="button" class="btn" id="sSignIn">Sign in to Google…</button></div>
     <p class="xnote" id="sMcp"></p>
     <label class="fld side" id="sDriveRow"><span>Tasker's folder in Google Drive<small>In My Drive, made if missing; holds “attachments” (files dropped on tasks) and “backups” (the last 100 syncs)</small></span><input class="in" id="sDrive" maxlength="100" placeholder="Tasker" autocomplete="off" spellcheck="false"></label>
+    <label class="fld side" id="sMaxRow"><span>Largest file to attach<small>Bigger files dropped on a task are not uploaded</small></span><span class="rng"><input type="range" id="sMax" min="0" max="12" step="1"><output id="sMaxV"></output></span></label>
     <label class="fld side"><span>Appearance</span><select class="in" id="sTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label class="fld side"><span>Menu bar shows</span><select class="in" id="sTray"></select></label>
     <label class="fld side"><span>Days shown in Load (3 to 30)</span><input class="in" type="number" id="sDays" min="3" max="30" step="1" required></label>
@@ -518,7 +520,7 @@ const S = { lists: [], remoteLists: [], remote: [], records: {}, tasks: [], conf
   offerLocal: false, newFields: null, failedRecords: null,
   trying: false, firstRun: false,   // trying: sample tasks in their own folder; firstRun: no Tasker files yet
   doneRepeats: [], upcoming: [], mcp: null, picked: new Set() };   // doneRepeats: completed occurrences of repeating tasks; upcoming: their next ones (E.upcoming); mcp: the MCP server's state; picked: tasks selected together (⌘-click, Shift-click)
-const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google', briefing: true, briefModel: 'sonnet', briefEffort: 'medium', driveFolder: 'Tasker' };
+const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google', briefing: true, briefModel: 'sonnet', briefEffort: 'medium', driveFolder: 'Tasker', maxUploadMB: 10 };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
   { id: 'default', name: 'Default', lists: ['title:Current'], dates: 'any' },
@@ -1783,7 +1785,8 @@ function openSettings() {
   $('#sBriefNote').textContent = SAMPLE ? 'A Briefing button: Claude sums up your overdue tasks, today\'s and what\'s coming up. Each briefing sends those tasks\' titles and the start of their descriptions to Claude and uses some of your Claude usage.'
     : 'Needs Claude, which isn\'t available to Tasker here.';
   $('#sAuto').value = String(SET.autoRefresh);
-  $('#sDrive').value = SET.driveFolder; $('#sDriveRow').hidden = !onGoogle();
+  $('#sDrive').value = SET.driveFolder; $('#sDriveRow').hidden = $('#sMaxRow').hidden = !onGoogle();
+  $('#sMax').value = MB_STEPS.indexOf(uploadMB()); maxShown();
   fillScope($('#sTray'), 'All tasks with a date', SET.trayFilter);
   const ver = version();
   $('#sMsg').textContent = `Tasker${S.appLook && ver === 'dev' ? '' : ' ' + ver} · ` + (inFiles() ? 'saved in ' + shownPath('settings.json') : 'saved in this browser');
@@ -1802,6 +1805,9 @@ function settingsAccount() {
   $('#sSignIn').hidden = S.trying || S.sample;
   $('#sSignIn').textContent = S.account ? 'Sign in again…' : 'Sign in to Google…';
 }
+/* The attachment size limit: a slider over roughly exponential steps, 1 MB to 100 MB. */
+const maxShown = () => { $('#sMaxV').textContent = MB_STEPS[+$('#sMax').value] + ' MB'; };
+$('#sMax').addEventListener('input', maxShown);
 function briefOpts() { for (const id of ['#sBriefModel', '#sBriefEffort']) $(id).disabled = !$('#sBrief').checked || !SAMPLE; }
 $('#sBrief').addEventListener('change', briefOpts);
 $('#sSignIn').onclick = async () => { await signIn(); settingsAccount(); };
@@ -1812,7 +1818,7 @@ $('#sform').addEventListener('submit', async e => {
   const backend = $('#sSync').checked ? 'google' : 'local';
   if (backend !== SET.backend && !(await switchBackend(backend))) { $('#sSync').checked = !isLocal(); return; }
   SET = { ...SET, hideTesting: $('#sHideTest').checked, confirmQuit: $('#sConfirmQuit').checked, autoRefresh: +$('#sAuto').value, trayFilter: $('#sTray').value, theme: $('#sTheme').value, loadDays: clampDays($('#sDays').value),
-    briefing: $('#sBrief').checked, briefModel: $('#sBriefModel').value, briefEffort: $('#sBriefEffort').value, driveFolder: $('#sDrive').value.trim() || 'Tasker' };
+    briefing: $('#sBrief').checked, briefModel: $('#sBriefModel').value, briefEffort: $('#sBriefEffort').value, driveFolder: $('#sDrive').value.trim() || 'Tasker', maxUploadMB: MB_STEPS[+$('#sMax').value] };
   applyLook();
   try { await saveSettings(); $('#ssheet').classList.remove('open'); render(); updateTray(); appMenu(); }
   catch (err) { $('#sMsg').textContent = 'Not saved: ' + err.message; }
@@ -2432,7 +2438,9 @@ async function cleanAttachments(before, snap, results) {
    description gets a line per file, "name (link)". The upload happens at once; the description
    change waits for Sync like any edit. Only the details take files, so a file never lands on the
    wrong task. */
-const MAX_UPLOAD = 100 * 1024 * 1024;
+const MB_STEPS = [1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 70, 100];
+/* The setting, snapped to a step (a hand-edited settings.json may hold any number). */
+const uploadMB = () => MB_STEPS.reduce((a, b) => Math.abs(b - (+SET.maxUploadMB || 10)) < Math.abs(a - (+SET.maxUploadMB || 10)) ? b : a);
 const fileDrag = e => [...(e.dataTransfer?.types || [])].includes('Files');
 function dropTarget() {
   const t = S.picked.size > 1 ? null : findTask(S.sel);
@@ -2449,8 +2457,8 @@ async function dropFiles(files) {
   const { t, why } = dropTarget();
   if (!t) return toast(why, $('#detail'));
   if (!files.length) return;
-  const big = files.find(f => f.size > MAX_UPLOAD);
-  if (big) return toast(`"${big.name}" is larger than 100 MB`, $('#detail'));
+  const big = files.find(f => f.size > uploadMB() * 1024 * 1024);
+  if (big) return toast(`"${big.name}" is larger than ${uploadMB()} MB (the limit in Settings)`, $('#detail'));
   const mb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1024 / 1024).toFixed(1) + ' MB';
   const names = files.map(f => `${f.name} (${mb(f.size)})`).join(', ');
   const ok = await ask(files.length > 1 ? `Upload ${files.length} files?` : 'Upload this file?',
