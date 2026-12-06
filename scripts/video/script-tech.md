@@ -41,6 +41,8 @@ scene in `scripts/video/vo-tech/` (FLAC), made with Higgsfield (`seed_audio`, pr
 > Architecture: https://github.com/klaushofrichter/tasker/blob/main/docs/ARCHITECTURE.md
 > Code (MIT): https://github.com/klaushofrichter/tasker
 >
+> See also: the Tasker tour, what it does: https://youtu.be/Z1Ek1-3533w
+>
 > The tasks in this video are sample data. Narration: AI voice.
 
 **Chapters:** 0:00 Intro · 0:10 No server · 0:20 REST API · 0:28 MCP server · 0:43 Ids ·

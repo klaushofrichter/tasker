@@ -37,6 +37,8 @@ voice **Nadine**). Each scene lasts as long as its line and its actions, whichev
 > Free and open source (MIT), so a change with Claude takes minutes, with automatic tests:
 > https://github.com/klaushofrichter/tasker
 >
+> See also: How Tasker works, the technical side: https://youtu.be/8R9EyHE3r5I
+>
 > The tasks in this video are sample data. Narration: AI voice.
 
 **Chapters:** 0:00 Intro · 0:09 Filters, not lists · 0:22 Days at a glance · 0:26 Rescheduling ·
