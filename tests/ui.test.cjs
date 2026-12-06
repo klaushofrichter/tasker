@@ -329,6 +329,30 @@ const { sleep, check, boot } = require('./helpers.cjs');
     await n; await sleep(50);
     check(!$('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'and both are still afterwards');
   }
+  // the date view: "N days overdue", the repeat rule on hover, quick moves of the due date
+  {
+    const SS = T.S, tk = T.todayKey(), rowOf = t => d.querySelector(`.row[data-key="${t.key}"]`);
+    const ago = new Date(tk); ago.setDate(ago.getDate() - 4);
+    const made = T.E.create(SS.records, { title: 'Quick move check', notes: '', due: ago.toISOString().slice(0, 10), status: 'needsAction', listId: SS.lists[0].id });
+    T.setRecords(made.records); await sleep(20);
+    const late = SS.tasks.find(t => t.title === 'Quick move check'), days = 4;
+    const heads = [...d.querySelectorAll('.day span')].map(x => x.textContent);
+    check(heads.some(h => h.endsWith(`${days} day${days === 1 ? '' : 's'} overdue`)), `overdue days say how late: "${days} day(s) overdue"`);
+    check(!heads.some(h => / · overdue$/.test(h)), 'no bare "overdue" left');
+    const rp = d.querySelector('.row .rpi');
+    check(rp && /^Repeats [a-z]/.test(rp.dataset.tip), 'the repeat icon shows the rule on hover: ' + rp?.dataset.tip);
+    const qa = r => [...r.querySelectorAll('.qa button')].map(b => b.textContent).join(',');
+    check(qa(rowOf(late)) === 'Today,Tomorrow', 'an overdue task: Today, Tomorrow');
+    rowOf(late).querySelector('[data-mv]').click(); await sleep(20);
+    const moved = SS.tasks.find(t => t.key === late.key);
+    check(moved.due.slice(0, 10) === tk && moved.pending && SS.sel !== late.key, 'Today moves it to today at once (a change to sync), without selecting the row');
+    check(qa(rowOf(moved)) === '+1,+2,+7', 'a task due today: +1, +2, +7');
+    [...rowOf(moved).querySelectorAll('[data-mv]')].at(-1).click(); await sleep(20);
+    const week = new Date(tk); week.setDate(week.getDate() + 7);
+    check(SS.tasks.find(t => t.key === late.key).due.slice(0, 10) === week.toISOString().slice(0, 10), '+7 moves it a week on');
+    check(!rowOf(SS.tasks.find(t => t.key === late.key)).querySelector('.qa'), 'later tasks have no quick moves');
+    T.setRecords(T.E.revert(SS.records, late.key)); await sleep(20);
+  }
   // times, repeats and deadlines: shown, edited, and synced (with Google's rules)
   {
     const SS = T.S, tk = T.todayKey(), byT = title => SS.tasks.find(t => t.title === title), rowOf = t => d.querySelector(`.row[data-key="${t.key}"]`);
@@ -340,7 +364,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     SS.filter = all.id; w.eval('render()');
     const patel = byT('Call Dr. Patel\'s office to confirm Tuesday'), priya = byT('One-on-one with Priya'), sec = byT('Security training due');
     check(patel.time === '09:30' && /9:30/.test(rowOf(patel).querySelector('.tm')?.textContent), 'a task with a time shows it in the list');
-    check(!!rowOf(priya).querySelector('.rpi') && /Repeats: Weekly on/.test(rowOf(priya).querySelector('.rpi').title), 'a repeating task is marked, its rule in the tooltip');
+    check(!!rowOf(priya).querySelector('.rpi') && /^Repeats weekly on/.test(rowOf(priya).querySelector('.rpi').dataset.tip), 'a repeating task is marked, its rule in the tooltip');
     check(!!rowOf(sec).querySelector('.dl') && sec.deadline === T.addDays(tk, 14), 'a deadline is shown');
     const water = SS.upcoming.find(u => u.title === 'Water the plants');
     check(water && water.due === T.addDays(tk, 2) && water.time === '08:00' && water.virtual, 'a completed repeating task shows its next time');

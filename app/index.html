@@ -254,7 +254,15 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .xnote{margin:-4px 0 12px;font-size:12px;color:var(--mute)}.xnote:empty{display:none}.xnote.warn{color:var(--acc-ink)}
 #xRow.off{opacity:.5;pointer-events:none}
 .row .tm{font-variant-numeric:tabular-nums;color:var(--acc-ink);font-weight:600;font-size:12px;margin-right:7px}
-.row .rpi{color:var(--mute);margin-right:6px;display:inline-flex;vertical-align:-1px}
+.row .rpi{color:var(--mute);margin-right:6px;display:inline-flex;vertical-align:-1px;position:relative;cursor:help}
+/* The repeat rule on hover, at once (a native title tooltip takes a second, and the desktop app may not show one). */
+.row .rpi[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:-6px;top:calc(100% + 6px);z-index:5;white-space:nowrap;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-size:12px;font-weight:500;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none}
+/* Quick moves of the due date: today/tomorrow for an overdue task, +1/+2/+7 for one due today. */
+.row .l{display:flex;align-items:center;gap:8px}
+.qa{display:inline-flex;gap:4px}
+.qa button{font:inherit;font-size:12px;color:var(--mute);background:none;border:1px solid var(--line);border-radius:6px;padding:0 7px;line-height:20px;cursor:pointer}
+.qa button:hover{color:var(--ink);border-color:var(--mute)}
 .row .dl{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 6px;margin-left:8px;vertical-align:2px}
 .row .dl.hot{color:var(--acc-ink);border-color:var(--acc)}
 .row.virt{opacity:.62}.row.virt .t{font-style:italic}
@@ -939,12 +947,16 @@ const LINK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" s
 function rowHtml(t, ck) {
   const sub = plain(t.notes), tk = todayKey();
   const tags = (t.time ? `<span class="tm">${esc(fmtTime(t.time))}</span>` : '')
-    + (t.repeat && repeats(t) ? `<span class="rpi" title="Repeats: ${esc(repeatText(t.repeat))}">${REPEAT_ICON}</span>` : '');
+    + (t.repeat && repeats(t) ? `<span class="rpi" data-tip="Repeats ${esc(repeatText(t.repeat).replace(/^./, c => c.toLowerCase()))}" aria-label="Repeats: ${esc(repeatText(t.repeat))}">${REPEAT_ICON}</span>` : '');
+  /* Quick moves: an overdue task to today or tomorrow, one due today a day, two or a week on. */
+  const due = dueOf(t), open = !t.virtual && t.status !== 'completed';
+  const moves = !open || !due ? [] : due < tk ? [['Today', tk], ['Tomorrow', addDays(tk, 1)]] : due === tk ? [['+1', addDays(tk, 1)], ['+2', addDays(tk, 2)], ['+7', addDays(tk, 7)]] : [];
+  const qa = moves.length ? `<span class="qa">${moves.map(([label, k]) => `<button type="button" data-mv="${esc(k)}" title="Move to ${esc(fmtLong(k))}">${label}</button>`).join('')}</span>` : '';
   const dl = (t.deadline ? `<span class="dl${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline: ${esc(fmtLong(t.deadline))}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
   return `<div class="row${t.key === S.sel ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
     ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
     <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}${dl}</div>
-    <div class="l">${curF().lists.length !== 1 && S.lists.length > 1 ? esc(listName(t.listId)) : ''}</div>
+    <div class="l">${qa}${curF().lists.length !== 1 && S.lists.length > 1 ? `<span>${esc(listName(t.listId))}</span>` : ''}</div>
     ${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
 }
 
@@ -994,7 +1006,7 @@ function render() {
     for (const t of items) { const k = dueOf(t) || 'none'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
     for (const [k, ts] of groups) {
       const cls = k === tk ? ' today' : (k !== 'none' && k < tk ? ' past' : '');
-      const sub = k === 'none' ? plural(ts.length, 'task') : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · overdue' : '');
+      const sub = k === 'none' ? plural(ts.length, 'task') : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · ' + plural(Math.round((keyDate(tk) - keyDate(k)) / 864e5), 'day') + ' overdue' : '');
       html += `<div class="day${cls}"><h2>${esc(k === 'none' ? 'No date' : dayName(k))}</h2><span>${esc(sub)}</span></div>` + ts.map(t => rowHtml(t, ck)).join('');
     }
   }
@@ -1982,6 +1994,8 @@ $('#refresh').onclick = () => refresh('manual');
 $('#list').addEventListener('click', e => {
   const ckb = e.target.closest('[data-ck]');
   if (ckb) { const t = S.tasks.find(x => x.key === ckb.dataset.ck); if (t) setDone(t, ckb.checked); return; }
+  const mv = e.target.closest('[data-mv]');
+  if (mv) { const t = S.tasks.find(x => x.key === mv.closest('.row')?.dataset.key); if (t) setDue(t, mv.dataset.mv); return; }
   if (e.target.id === 'retry') { S.error = null; return refresh('manual'); }
   if (e.target.id === 'okInfo') { S.info = null; return render(); }
   if (e.target.id === 'ackFields') { SET = { ...SET, ackFields: [...new Set([...(SET.ackFields || []), ...S.newFields])] }; S.newFields = []; saveSettings().catch(() => {}); return render(); }
