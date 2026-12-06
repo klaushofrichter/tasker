@@ -116,8 +116,8 @@ The sliders button (or **View → Edit Filters…**) opens the filter editor. Fo
   `Car, very urgent`. A task must contain any one of them, as a whole word and in any case
   ("car" finds "Car wash" but not "cars"). Leave it empty to include every task. Hover over the field for a reminder.
 - **Due date:** all tasks, only tasks with a date, or only tasks without one.
-- **Layout:** rows by day, or a simple list.
 
+Every filter shows its tasks in rows by day, with tasks without a date last, under **Without Due Date**.
 **+ New filter** adds one; **Move left / Move right** change the order in the filter bar.
 
 ## Load

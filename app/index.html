@@ -318,9 +318,6 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
           <label><input type="radio" name="feDates" value="any"> All tasks</label>
           <label><input type="radio" name="feDates" value="dated"> With a date</label>
           <label><input type="radio" name="feDates" value="none"> Without a date</label></div></div>
-        <div class="fld"><span>Layout</span><div class="seg" id="feGroup">
-          <label><input type="radio" name="feGroup" value="days"> Rows by day</label>
-          <label><input type="radio" name="feGroup" value="flat"> Simple list</label></div></div>
         <div class="fmove"><button type="button" class="btn" id="feUp">Move left</button><button type="button" class="btn" id="feDown">Move right</button><button type="button" class="btn" id="feDel">Delete filter</button></div>
       </div>
     </div>
@@ -469,8 +466,8 @@ const S = { lists: [], remote: [], records: {}, tasks: [], conflicts: [], filter
 const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google', briefing: true, briefModel: 'sonnet', briefEffort: 'medium' };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
-  { id: 'default', name: 'Default', lists: ['title:Current'], dates: 'any', group: 'days' },
-  { id: 'nodate', name: 'No date', lists: [], dates: 'none', group: 'flat' },
+  { id: 'default', name: 'Default', lists: ['title:Current'], dates: 'any' },
+  { id: 'nodate', name: 'No date', lists: [], dates: 'none' },
 ];
 let FILTERS = DEFAULT_FILTERS();
 try { S.filter = localStorage.getItem('tasker.filter') || 'default'; } catch {}
@@ -999,16 +996,13 @@ function render() {
     <button type="button" class="wopt" data-start="local"><b>Only on ${here()}</b><span>No account, setup or Google sign-in needed, but no other computer, phone or Google app sees your tasks. You can turn Google sync on later.</span></button>
     <button type="button" class="wopt" data-start="sample"><b>Try it with sample tasks</b><span>Look around with made-up tasks first. When you're done, choose where your own tasks live.</span></button></div>`;
   if (!items.length && !S.loading && !S.needsAccess && !S.firstRun) html += `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
-  if (F.group === 'flat') {
-    if (items.length) html += `<div class="day"><h2>${esc(F.name)}</h2><span>${plural(items.length, 'task')}</span></div>` + items.map(t => rowHtml(t, ck)).join('');
-  } else {
-    const groups = new Map();
-    for (const t of items) { const k = dueOf(t) || 'none'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
-    for (const [k, ts] of groups) {
-      const cls = k === tk ? ' today' : (k !== 'none' && k < tk ? ' past' : '');
-      const sub = k === 'none' ? plural(ts.length, 'task') : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · ' + plural(Math.round((keyDate(tk) - keyDate(k)) / 864e5), 'day') + ' overdue' : '');
-      html += `<div class="day${cls}"><h2>${esc(k === 'none' ? 'No date' : dayName(k))}</h2><span>${esc(sub)}</span></div>` + ts.map(t => rowHtml(t, ck)).join('');
-    }
+  /* Rows by day (byDue sorts them), and tasks without a date last, under "Without Due Date". */
+  const groups = new Map();
+  for (const t of items) { const k = dueOf(t) || 'none'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
+  for (const [k, ts] of groups) {
+    const cls = k === tk ? ' today' : (k !== 'none' && k < tk ? ' past' : '');
+    const sub = k === 'none' ? plural(ts.length, 'task') : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · ' + plural(Math.round((keyDate(tk) - keyDate(k)) / 864e5), 'day') + ' overdue' : '');
+    html += `<div class="day${cls}"><h2>${esc(k === 'none' ? 'Without Due Date' : dayName(k))}</h2><span>${esc(sub)}</span></div>` + ts.map(t => rowHtml(t, ck)).join('');
   }
   $('#list').innerHTML = html;
   renderDetail();
@@ -1026,7 +1020,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function filterTip(f, c) {
   const lists = f.lists.length ? f.lists.map(id => listName(id) || '(missing list)').join(', ') : (SET.hideTesting ? 'All lists except the Tasker Testing lists' : 'All lists');
   const dates = { any: 'With or without a due date', dated: 'Only tasks with a due date', none: 'Only tasks without a due date' }[f.dates] || '';
-  return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates, f.group === 'flat' ? 'Shown as a simple list' : 'Shown in rows by day',
+  return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates,
     `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`].filter(Boolean).join('\n');
 }
 
@@ -1509,7 +1503,7 @@ function feRender() {
 }
 $('#feList').addEventListener('click', e => {
   const b = e.target.closest('[data-fid]'); if (b) { FSel = b.dataset.fid; return feRender(); }
-  if (e.target.id === 'feNew') { const id = 'f' + Date.now().toString(36); FD.push({ id, name: 'New filter', lists: [], dates: 'any', group: 'days' }); FSel = id; feRender(); $('#feName').select(); }
+  if (e.target.id === 'feNew') { const id = 'f' + Date.now().toString(36); FD.push({ id, name: 'New filter', lists: [], dates: 'any' }); FSel = id; feRender(); $('#feName').select(); }
 });
 $('#feLists').addEventListener('change', e => {
   const f = feCur();
@@ -1520,7 +1514,6 @@ $('#feLists').addEventListener('change', e => {
 $('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; });
 $('#feWords').addEventListener('input', e => { feCur().words = e.target.value; });
 $('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; });
-$('#feGroup').addEventListener('change', e => { feCur().group = e.target.value; });
 const feMove = d => { const i = FD.findIndex(f => f.id === FSel), j = i + d; if (j < 0 || j >= FD.length) return; [FD[i], FD[j]] = [FD[j], FD[i]]; feRender(); };
 $('#feUp').onclick = () => feMove(-1);
 $('#feDown').onclick = () => feMove(1);
@@ -2256,10 +2249,10 @@ function demoConflict() {
   Object.assign(S.sampleStore.find(x => x.id === t.id), { notes: 'Sam booked the hotel. Use the **company card**.' });
 }
 const SAMPLE_FILTERS = () => [
-  { id: 'default', name: 'Current', lists: ['title:Current'], dates: 'any', group: 'days' },
-  { id: 'home', name: 'Home', lists: ['title:Home Projects', 'title:Errands'], dates: 'any', group: 'days' },
-  { id: 'work', name: 'Work', lists: ['title:Work'], dates: 'any', group: 'days' },
-  { id: 'nodate', name: 'No date', lists: [], dates: 'none', group: 'flat' },
+  { id: 'default', name: 'Current', lists: ['title:Current'], dates: 'any' },
+  { id: 'home', name: 'Home', lists: ['title:Home Projects', 'title:Errands'], dates: 'any' },
+  { id: 'work', name: 'Work', lists: ['title:Work'], dates: 'any' },
+  { id: 'nodate', name: 'No date', lists: [], dates: 'none' },
 ];
 
 async function sample() {

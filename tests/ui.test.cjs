@@ -180,7 +180,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   check(snap.app === 'tasker' && snap.format === 2 && snap.filters.length === 2 && 'records' in snap.state, 'export contains filters, settings and changes');
   check(!!T.readExport('nope').error && !!T.readExport('{"app":"other"}').error && !!T.readExport(JSON.stringify({ ...snap, format: 99 })).error, 'restore rejects non-Tasker, broken and newer files');
   const edited = JSON.parse(JSON.stringify(snap));
-  edited.filters.push({ id: 'imp', name: 'Imported', lists: [], dates: 'any', group: 'days' }); edited.settings.loadDays = 21;
+  edited.filters.push({ id: 'imp', name: 'Imported', lists: [], dates: 'any' }); edited.settings.loadDays = 21;
   {
     const h = T.inline('[see https://a.example](https://b.example) and https://c.example');
     check(h === '<a href="https://b.example" target="_blank" rel="noopener">see https://a.example</a> and <a href="https://c.example" target="_blank" rel="noopener">https://c.example</a>', 'notes: a URL in a link\'s text is not a second link inside it: ' + h);
@@ -353,13 +353,23 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!rowOf(SS.tasks.find(t => t.key === late.key)).querySelector('.qa'), 'later tasks have no quick moves');
     T.setRecords(T.E.revert(SS.records, late.key)); await sleep(20);
   }
+  // every filter shows rows by day, and tasks without a date last under "Without Due Date"
+  {
+    const SS = T.S;
+    T.FILTERS.push({ id: 'allx2', name: 'All2', lists: [], dates: 'any' });
+    SS.filter = 'allx2'; w.eval('render()');
+    const heads = [...d.querySelectorAll('.day h2')].map(h => h.textContent);
+    check(heads.at(-1) === 'Without Due Date' && heads.filter(h => h === 'Without Due Date').length === 1, 'tasks without a date come last, under "Without Due Date"');
+    check(!d.querySelector('#feGroup'), 'the filter editor has no layout choice');
+    T.FILTERS.pop(); SS.filter = 'default'; w.eval('render()');
+  }
   // times, repeats and deadlines: shown, edited, and synced (with Google's rules)
   {
     const SS = T.S, tk = T.todayKey(), byT = title => SS.tasks.find(t => t.title === title), rowOf = t => d.querySelector(`.row[data-key="${t.key}"]`);
     const save = async () => { $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(60); };
     const pick = (sel, v) => { $(sel).value = v; $(sel).dispatchEvent(new w.Event('change', { bubbles: true })); };
     const added = !T.FILTERS.some(f => !f.lists.length && f.dates === 'any');
-    if (added) T.FILTERS.push({ id: 'allx', name: 'All', lists: [], dates: 'any', group: 'days' });
+    if (added) T.FILTERS.push({ id: 'allx', name: 'All', lists: [], dates: 'any' });
     const all = T.FILTERS.find(f => !f.lists.length && f.dates === 'any');
     SS.filter = all.id; w.eval('render()');
     const patel = byT('Call Dr. Patel\'s office to confirm Tuesday'), priya = byT('One-on-one with Priya'), sec = byT('Security training due');
