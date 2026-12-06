@@ -301,6 +301,10 @@ tasks are kept in the file for reference but not restored.
   the Tasks MCP server) exposes them, so Tasker can't read, set or filter by them. Gmail and Google's
   own apps use internal interfaces that work only with a browser's Google login; Tasker doesn't use
   those, as they are undocumented, may change at any time, and are outside Google's terms for apps.
+- Google limits how much an app may use its APIs (requests per day and per minute; see your Cloud
+  project's Quotas page). The limits may depend on the account type, and Google can change them at
+  any time. Normal use stays far below them. If one is reached, Tasker waits and tries again; if it
+  is still reached, the sync reports it and your changes stay queued until the next sync.
 - Completed tasks disappear from Tasker's lists after the next sync or refresh, as in Google Tasks.
 - Subtasks are shown as ordinary tasks. Turning sync on adds tasks from this Mac to Google as
   ordinary tasks.

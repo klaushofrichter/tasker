@@ -179,8 +179,20 @@ the offline tests hold the code to them.
 - **Stars** are in neither API: a starred task has no extra field in REST or MCP, and no MCP tool
   mentions them. Google's apps reach them through internal, cookie-authenticated interfaces, which
   Tasker deliberately doesn't use. (Google's issue tracker has an open request for API support.)
-- The MCP server has a per-user, per-minute quota for writes ("Quota exceeded for quota metric
-  'Write requests'").
+- **Usage limits.** Both APIs have quotas: requests per day for the Cloud project, and requests
+  (and, for the MCP server, writes) per minute for each user. The values are in the Cloud console
+  (APIs & Services → the API → Quotas & System Limits). They likely depend on the account type, and
+  Google can change them at any time, so Tasker doesn't assume any number. The MCP server's are much
+  the lower ones, its daily limit above all. What Tasker does:
+  - The automatic check (every few minutes) reads REST only; the MCP server is used by a refresh
+    (about one or two requests per list) and by a sync (a few for each change to a date, time,
+    repeat or deadline). Normal use stays far below the limits.
+  - A quota error ("Quota exceeded…", HTTP 429, `RESOURCE_EXHAUSTED`) is waited out: `google.js`
+    tries again up to four times, waiting longer each time (15 s up to 60 s).
+  - If it persists (a daily limit used up), the sync reports Google's message and keeps the change
+    queued for the next sync; nothing is lost. Without the MCP server's reads, times, repeats and
+    deadlines can't be shown until it answers again.
+  - Writes go one at a time, not in parallel: a per-minute limit would only be reached sooner.
 
 ## Next occurrences ("virtual" rows)
 
@@ -271,7 +283,9 @@ uses the `~/.config/gws-tasker` profile and touches only the "Tasker Testing" li
 - Each scenario first **empties** the test lists. Series can't be deleted, so it first ends each
   open series on its current date (`updateSeries` with an `endDate`; a done occurrence is reopened
   first), then deletes, and repeats until nothing is left.
-- The MCP write quota makes a live run take several minutes. Quota errors are waited out.
+- The MCP write quota makes a live run take several minutes. Quota errors are waited out. A live
+  run also uses a good share of the MCP server's daily limit: a few runs in a day can use it up,
+  and then Tasker itself can't read times and repeats until the next day.
 
 ## Where things live in the code
 
