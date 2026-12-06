@@ -324,10 +324,14 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const r = T.refresh('manual');
     check($('#refresh').classList.contains('spin') && !$('#syncBtn').classList.contains('busy'), 'refresh: Refresh spins, the Google button stays still');
     await r; await sleep(50);
+    const listTop = d.querySelectorAll('#list .note').length;
     const n = T.sync();   // nothing to send: still the Google button, not Refresh
     check($('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'sync with nothing to send: the Google button, not Refresh');
     await n; await sleep(50);
     check(!$('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'and both are still afterwards');
+    check(!$('#toast').hidden && $('#toast').textContent === 'Nothing to sync' && d.querySelectorAll('#list .note').length === listTop, '"Nothing to sync" shows under the Google button, not as a bar above the list');
+    await sleep(2600);
+    check($('#toast').hidden, 'and goes by itself after 2 seconds');
   }
   // the date view: "N days overdue", the repeat rule on hover, quick moves of the due date
   {

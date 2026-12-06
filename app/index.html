@@ -77,6 +77,10 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .bfoot{color:var(--mute);font-size:12px;margin:10px 0 0}
 #busy{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
 #busy.on{display:flex}
+/* A short note under a toolbar button (Nothing to sync): it fades on its own, the list stays put. */
+#toast{position:fixed;z-index:30;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:6px 12px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.18);pointer-events:none;white-space:nowrap;transition:opacity .4s ease}
+#toast.fade{opacity:0}
+#toast::before{content:'';position:absolute;top:-5px;right:var(--tip,14px);width:8px;height:8px;background:var(--card);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
 #busy .bcard{background:var(--card);color:var(--ink);border-radius:14px;padding:22px 28px;font-size:15px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-width:420px}
 #abBody p{margin:6px 0}#abBody a{color:var(--acc-ink)}
 .sync .btn{min-height:30px;padding:4px 12px}
@@ -401,6 +405,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="rsCancel">Cancel</button><button type="button" class="btn pri" id="rsGo" disabled>Restore</button></span></div>
   </div>
 </div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="busy" role="alertdialog" aria-modal="true" aria-live="polite"><div class="bcard"><p id="busyT">Working…</p><a id="busyL" href="#" target="_blank" rel="noopener" hidden>Open the sign-in page</a><div><button type="button" class="btn" id="busyX" hidden>Cancel</button></div></div></div>
 <div id="dsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="dsTitle">
   <div class="sh" style="width:min(560px,100%)">
@@ -819,7 +824,7 @@ async function sync() {
   if (S.syncing || S.loading) return;
   /* Nothing to send: only a refresh, but it shows on the Google button (Sync was pressed). */
   if (!nPending()) {
-    S.info = 'Nothing to sync.'; S.syncRun = true; render();
+    toast('Nothing to sync', $('#syncBtn')); S.syncRun = true; render();
     try { return await refresh('manual'); } finally { S.syncRun = false; render(); }
   }
   S.syncRun = true; render();
@@ -1284,6 +1289,19 @@ function renderDetail() {
 }
 
 const spin = on => $('#refresh').classList.toggle('spin', on);
+/* A short note under a button, gone after two seconds. */
+let toastTimer;
+function toast(text, by) {
+  const el = $('#toast'), r = by?.getBoundingClientRect?.();
+  el.textContent = text; el.hidden = false; el.classList.remove('fade');
+  if (r) {
+    const right = Math.max(8, innerWidth - r.right - 4);
+    el.style.top = r.bottom + 9 + 'px'; el.style.right = right + 'px';
+    el.style.setProperty('--tip', Math.max(8, innerWidth - right - (r.left + r.width / 2) - 4) + 'px');
+  }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.add('fade'); toastTimer = setTimeout(() => { el.hidden = true; }, 400); }, 2000);
+}
 /* A sync with Google runs (reading, writing, reading again): the Google button shows it, not Refresh. */
 const googleBusy = () => !isLocal() && (S.syncRun || S.syncing);
 /* The selection changes only the highlighted row and the detail pane, not the whole window. */
