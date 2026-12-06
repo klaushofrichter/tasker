@@ -2114,6 +2114,26 @@ $('#list').addEventListener('drop', e => {
   if (!k) return;
   setRecords(dragging.filter(t => canMoveTo(t, k)).reduce((recs, t) => dueEdit(recs, t, k === 'none' ? null : k), S.records));   // one change for all
 });
+/* Dragging near the list's top or bottom edge scrolls it, faster the closer to the edge (or just
+   past it), so days out of view can be reached. dragover keeps coming while the pointer rests. */
+const EDGE = 56;
+const drag = { x: 0, y: 0, at: 0, raf: 0 };
+function edgeScroll() {
+  drag.raf = 0;
+  if (!dragging.length || performance.now() - drag.at > 250) return;   // dropped, or left the window
+  const l = $('#list'), r = l.getBoundingClientRect();
+  if (drag.x < r.left || drag.x > r.right) return;
+  const up = r.top + EDGE - drag.y, down = drag.y - (r.bottom - EDGE);
+  const v = up > 0 && up < 2 * EDGE ? -up : down > 0 && down < 2 * EDGE ? down : 0;
+  if (!v) return;
+  l.scrollTop += Math.sign(v) * Math.min(20, Math.ceil(Math.abs(v) / 4));
+  drag.raf = requestAnimationFrame(edgeScroll);
+}
+document.addEventListener('dragover', e => {
+  if (!dragging.length) return;
+  Object.assign(drag, { x: e.clientX, y: e.clientY, at: performance.now() });
+  if (!drag.raf) drag.raf = requestAnimationFrame(edgeScroll);
+});
 $('#list').addEventListener('dragend', () => { dragging = []; markDrop(null); for (const r of document.querySelectorAll('#list .dragging')) r.classList.remove('dragging'); });
 $('#list').addEventListener('click', e => {
   const ckb = e.target.closest('[data-ck]');

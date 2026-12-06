@@ -420,6 +420,21 @@ const { sleep, check, boot } = require('./helpers.cjs');
     }
     await dropTasks(m.key, t.key);
   }
+  // dragging near the list's bottom or top edge scrolls it
+  {
+    const l = $('#list'), row = d.querySelector('#list .row[draggable]');
+    let top = 200; Object.defineProperty(l, 'scrollTop', { configurable: true, get: () => top, set: v => { top = Math.max(0, v); } });
+    l.getBoundingClientRect = () => ({ top: 100, bottom: 500, left: 0, right: 600 });
+    const over = y => d.dispatchEvent(new w.MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 300, clientY: y }));
+    row.dispatchEvent(new w.Event('dragstart', { bubbles: true }));
+    over(300); await sleep(60); const mid = top;
+    over(495); await sleep(80); over(495); await sleep(80); const down = top;
+    over(105); await sleep(80); over(105); await sleep(80); const up = top;
+    row.dispatchEvent(new w.Event('dragend', { bubbles: true })); await sleep(20);
+    over(495); await sleep(80);
+    check(mid === 200 && down > 200 && up < down && top === up, `near the bottom edge the list scrolls down, near the top up; not in the middle, nor after the drop (${mid}, ${down}, ${up})`);
+    delete l.scrollTop; delete l.getBoundingClientRect;
+  }
   // closing a dialog with Esc undoes its preview, as Cancel does (Settings: the look)
   {
     const theme = d.documentElement.dataset.theme;
