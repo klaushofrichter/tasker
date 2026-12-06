@@ -273,6 +273,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .qa{display:inline-flex;gap:4px}
 .qa button{font:inherit;font-size:12px;color:var(--mute);background:none;border:1px solid var(--line);border-radius:6px;padding:0 7px;line-height:20px;cursor:pointer}
 .qa button:hover{color:var(--ink);border-color:var(--mute)}
+/* While a sync with Google runs, tasks can't be changed (see setRecords): the controls rest. */
+body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar{opacity:.4;pointer-events:none}
 .row .dl{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 6px;margin-left:8px;vertical-align:2px}
 .row .dl.hot{color:var(--acc-ink);border-color:var(--acc)}
 .row.virt{opacity:.62}.row.virt .t{font-style:italic}
@@ -685,6 +687,7 @@ async function readTaskFile() {
 const localStore = () => LSTORE ||= E.localStore({ read: readTaskFile, write: d => writeJSON('tasks.json', d) });
 const googleApi = () => S.sample ? sapi : gapi;
 const isLocal = () => SET.backend === 'local';
+const googleBusy = () => !isLocal() && (S.syncRun || S.syncing);   // a sync with Google is running
 const api = () => isLocal() ? localStore() : googleApi();
 
 /* Where gws is: the usual install folders first (an app doesn't get the PATH of your shell), then
@@ -856,7 +859,10 @@ async function pushRun() {
 }
 
 /* ---------- local edits ---------- */
+/* Every edit goes through here. While a sync with Google runs, none is taken: an edit to a task
+   being sent would be sent again (a new task twice) or come back as a conflict with itself. */
 function setRecords(recs) {
+  if (googleBusy()) { toast('Wait for the sync to finish', $('#syncBtn')); render(); return false; }
   S.records = recs; saveState(); recompute(); render(); updateTray(); if ($('#lsheet').classList.contains('open')) renderLoad();
   if (isLocal() && nPending()) queueMicrotask(saveLocal);
 }
@@ -988,6 +994,7 @@ function rowHtml(t, c) {
 }
 
 function render() {
+  document.body.classList.toggle('gsync', googleBusy());
   document.body.classList.toggle('first', S.firstRun && !S.needsAccess);
   $('#acct').textContent = S.trying ? 'Sample tasks' : S.firstRun ? '' : isLocal() ? `Tasks on ${here()}` : S.account || '';
   $('#refresh').title = isLocal() ? `Reload tasks from ${here()} (${keyName('R')})` : `Refresh: get the latest from Google Tasks (${keyName('R')}).\nOnly reads: your changes here stay unsent until you Sync.`;
@@ -1325,7 +1332,6 @@ function toast(text, by) {
   toastTimer = setTimeout(() => { el.classList.add('fade'); toastTimer = setTimeout(() => { el.hidden = true; }, TOAST_MS.fade); }, TOAST_MS.show);
 }
 /* A sync with Google runs (reading, writing, reading again): the Google button shows it, not Refresh. */
-const googleBusy = () => !isLocal() && (S.syncRun || S.syncing);
 /* The selection changes only the highlighted row and the detail pane, not the whole window. */
 const rowEl = key => key && document.querySelector(`.row[data-key="${CSS.escape(key)}"]`);
 function showSel() {
@@ -1538,6 +1544,7 @@ $('#form').addEventListener('submit', e => {
   const next = { title: $('#fTitle').value.trim(), due: $('#fDue').value || null, listId: $('#fList').value, notes: S.editing && $('#fNotes').innerHTML === S.notesShown ? (S.editing.notes || '') : cleanMd(toMd($('#fNotes'))) };
   if (!next.title) return;
   if (!next.listId) { $('#fMsg').textContent = 'No task list is loaded yet.'; return; }
+  if (googleBusy()) { $('#fMsg').textContent = 'A sync with Google is running: save once it has finished.'; return; }
   if (extrasOk()) {
     const rule = chosenRepeat();
     if (rule && !next.due) { $('#fDue').focus(); return extrasUi(); }
@@ -2090,6 +2097,7 @@ const markDrop = k => {
   if (k) for (const el of document.querySelectorAll(`#list [data-day="${k}"]`)) el.classList.add('drop');
 };
 $('#list').addEventListener('dragstart', e => {
+  if (googleBusy()) return e.preventDefault();
   const r = e.target.closest?.('.row[draggable]'); if (!r) return;
   const keys = S.picked.has(r.dataset.key) ? [...S.picked] : [r.dataset.key];
   dragging = keys.map(k => S.tasks.find(x => x.key === k)).filter(t => t && movable(t));

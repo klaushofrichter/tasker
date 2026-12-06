@@ -326,6 +326,20 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check($('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'sync: a highlight circles the Google button, Refresh stays still');
     await run; await sleep(150);
     check(!$('#syncBtn').classList.contains('busy') && !$('#refresh').classList.contains('spin'), 'after the sync both are still');
+    { // no edits while a sync with Google runs: they'd be sent twice or come back as conflicts
+      const t = await addTask('Sent while syncing');
+      const s2 = T.sync();
+      check(d.body.classList.contains('gsync'), 'while syncing, the list rests (checkboxes and quick moves dimmed)');
+      const before = SS.records, ck = rowOf(t).querySelector('.ck');
+      ck.checked = true; ck.dispatchEvent(new w.Event('click', { bubbles: true }));
+      check(SS.records === before && !rowOf(t).querySelector('.ck').checked && $('#toast').textContent === 'Wait for the sync to finish', 'an edit during the sync isn\'t taken (the checkbox springs back, a note says why)');
+      await s2; await sleep(150);
+      const sent = SS.tasks.find(x => x.title === 'Sent while syncing');
+      check(!d.body.classList.contains('gsync') && sent && !sent.pending && SS.sampleStore.filter(x => x.title === 'Sent while syncing').length === 1, 'after the sync, edits work again; the task went to Google once');
+    }
+    SS.info = null;
+    T.setRecords(T.E.create(SS.records, { title: 'Sync note check', notes: '', due: null, status: 'needsAction', listId: SS.lists[0].id }).records);
+    await T.sync(); await sleep(150);
     check(!$('#toast').hidden && $('#toast').textContent === 'Synced 1 change' && !/Synced/.test(SS.info || ''), '"Synced 1 change" shows as a short note under the Google button, not as a bar to acknowledge');
     const r = T.refresh('manual');
     check($('#refresh').classList.contains('spin') && !$('#syncBtn').classList.contains('busy'), 'refresh: Refresh spins, the Google button stays still');

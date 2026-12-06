@@ -179,7 +179,9 @@ Nothing goes to Google until you sync. A number on the Google button counts your
 alone means a sync is needed because the
 background check found changes in Google. Hover over either button for a reminder. After a sync, a
 short note under the Google button says how many changes were sent ("Synced 3 changes", or "Nothing
-to sync") and goes by itself after two seconds. With Google
+to sync") and goes by itself after two seconds. While a sync runs, tasks can't be changed (the
+checkboxes and quick moves are dimmed; the editor saves once it has finished), so nothing is sent
+twice or comes back as a conflict with itself. With Google
 sync off, there is no Google button, and Refresh reloads your tasks from your Mac.
 
 Both check first whether Google changed any task you changed here. If so, Tasker asks:
