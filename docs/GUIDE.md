@@ -38,8 +38,8 @@ own tasks wait untouched, unsynced changes included.
   filter for a summary of its lists and counts. ⌘1 to ⌘9 switch filters.
 - **Rows by day:** overdue days first (in orange, with how many days late), then Today, Tomorrow
   and the following days; tasks without a date last, under **Without Due Date**.
-- **Move a date quickly:** an overdue task has **Today** and **Tomorrow** buttons on the right, a
-  task due today **+1**, **+2** and **+7**. Or **drag** a task onto another day's heading or tasks;
+- **Move a date quickly:** an overdue task has **+0** (today), **+1**, **+2** and **+7** buttons on
+  the right, counted in days from today; a task due today has **+1**, **+2** and **+7**. Or **drag** a task onto another day's heading or tasks;
   onto **Without Due Date** removes its date (not for a repeating task, which keeps one).
 - **Several tasks at once:** ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task,
   Shift-click selects a range. Drag one of them and they all move; Esc clears the selection.

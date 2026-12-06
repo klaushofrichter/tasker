@@ -969,8 +969,8 @@ const LINK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" s
 function rowCtx(ck) {
   const tk = todayKey(), btns = moves => `<span class="qa">${moves.map(([label, k]) => `<button type="button" data-mv="${k}" title="Move to ${esc(fmtLong(k))}">${label}</button>`).join('')}</span>`;
   return { ck, tk, lists: curF().lists.length !== 1 && S.lists.length > 1,
-    /* Quick moves: an overdue task to today or tomorrow, one due today a day, two or a week on. */
-    late: btns([['Today', tk], ['Tomorrow', addDays(tk, 1)]]), today: btns([['+1', addDays(tk, 1)], ['+2', addDays(tk, 2)], ['+7', addDays(tk, 7)]]) };
+    /* Quick moves, counted from today: an overdue task +0 (today), +1, +2 or +7; one due today the same without +0. */
+    late: btns([0, 1, 2, 7].map(n => ['+' + n, addDays(tk, n)])), today: btns([1, 2, 7].map(n => ['+' + n, addDays(tk, n)])) };
 }
 function rowHtml(t, c) {
   const sub = plain(t.notes), tk = c.tk, rt = t.repeat && repeats(t) ? repeatText(t.repeat) : '';

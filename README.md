@@ -102,7 +102,7 @@ A tour with more screenshots, and all menus and keys: **[docs/GUIDE.md](docs/GUI
 - **Filters:** a row of filters across the top of the window. Each picks its lists, optional
   words to look for in the title or description (`Car, very urgent` finds tasks with either),
   whether tasks need a due date, and optionally only repeating tasks; tasks show in rows by day,
-  those without a date last. Move a date with a click (Today, Tomorrow, +1, +2, +7) or by
+  those without a date last. Move a date with a click (+0 for today, +1, +2, +7) or by
   dragging tasks (several at once, with ⌘- or Shift-click) to another day. Edit them with the filter editor.
   A filter shows how many of its tasks are due today or overdue, in a dark orange badge when any
   are overdue; hover over it for a summary of its lists and counts.
