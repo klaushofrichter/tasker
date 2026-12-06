@@ -143,7 +143,8 @@ const { sleep, check, boot } = require('./helpers.cjs');
   $('#dDue').click(); $('#dsClear').click(); await sleep(30);
   check(!due() && /No date/.test($('#dDue').textContent), 'No date clears it');
   $('#dDue').click(); check($('#dsClear').hidden, 'No date is hidden when there is no date'); $('#dsQuick [data-due="month"]').click(); await sleep(30);
-  // load view
+  // load view (its menu has only filters: one for everything, as a user would make)
+  T.FILTERS.push({ id: 'every', name: 'Everything', lists: [], dates: 'any' }); const filter0 = T.S.filter; T.S.filter = 'every';
   $('#loadBtn').click(); await sleep(30);
   const cols = d.querySelectorAll('#ldChart .lcol');
   check($('#lsheet').classList.contains('open') && cols.length === 15 && cols[0].dataset.k === 'late', 'load view: overdue column + 14 days');
@@ -167,7 +168,26 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(/without a date/.test($('#ldCount').title), 'outside count explains itself: ' + $('#ldCount').title);
     $('#ldScope').value = 'nodate'; $('#ldScope').dispatchEvent(new w.Event('change')); await sleep(20);
     check(/^0 shown · \d+ outside$/.test($('#ldCount').textContent), 'a no-date filter: nothing on the chart, all outside');
-    $('#ldScope').value = 'all'; $('#ldScope').dispatchEvent(new w.Event('change'));
+    $('#ldScope').value = 'every'; $('#ldScope').dispatchEvent(new w.Event('change'));
+  }
+  // Load: the menu has only filters; each task has quick moves (no list name)
+  {
+    const opts = [...$('#ldScope').options].map(o => o.textContent);
+    check(opts.join() === T.FILTERS.map(f => f.name).join() && $('#ldScope').value === T.S.filter, 'the Load menu lists only the filters, starting with the one shown: ' + opts.join(', '));
+    const tk = T.todayKey(), day = [...d.querySelectorAll('#ldChart .lcol')].find(c => c.dataset.k !== 'late' && c.dataset.k > tk && !c.classList.contains('zero'));
+    day.click(); await sleep(10);
+    const li = [...d.querySelectorAll('#ldDay li')].find(x => x.querySelector('.qa')), key = li.querySelector('[data-tk]').dataset.tk;
+    check([...li.querySelectorAll('.qa button')].map(b => b.textContent).join() === '−1,+1,+2,+7' && !li.textContent.includes(T.S.lists[0].title), 'a later day\'s task: −1, +1, +2, +7, and no list name');
+    const n = d.querySelectorAll('#ldDay li').length;
+    li.querySelector('[data-lmv]').click(); await sleep(20);
+    check(T.S.tasks.find(t => t.key === key).due === T.addDays(day.dataset.k, -1) && d.querySelectorAll('#ldDay li').length === n - 1 && d.querySelector('#ldChart .lcol.locked')?.dataset.k === day.dataset.k,
+      '−1 moves it a day earlier at once: it leaves the day, which stays shown');
+    const todayCol = d.querySelector('#ldChart .lcol.today'); todayCol.click(); await sleep(10);
+    const tl = $('#ldDay li');
+    if (tl) check([...tl.querySelectorAll('.qa button')].map(b => b.textContent).join() === '+1,+2,+7', 'today\'s tasks: no −1');
+    const late = d.querySelector('#ldChart .lcol.late');
+    if (late) { late.click(); await sleep(10); check([...$('#ldDay li .qa').querySelectorAll('button')].map(b => b.textContent).join() === '+0,+1,+2,+7', 'overdue tasks: +0, +1, +2, +7 from today, as in the list'); }
+    T.setRecords(T.E.revert(T.S.records, key)); await sleep(20);
   }
   $('#ldClose').click();
   $('#settingsBtn').click(); await sleep(30);
@@ -175,6 +195,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   $('#loadBtn').click(); await sleep(30);
   check(d.querySelectorAll('#ldChart .lcol').length === 31, 'days setting is capped at 30');
   $('#ldClose').click();
+  T.FILTERS.splice(T.FILTERS.findIndex(f => f.id === 'every'), 1); T.S.filter = filter0;
   // one-line previews strip formatting and bullets
   const subs = [...d.querySelectorAll('.row .s')].map(x => x.textContent);
   check(subs.length && subs.every(t => !/\*|<u>|(^|· )[-*•] /.test(t)), 'previews show no Markdown markers');

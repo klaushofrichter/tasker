@@ -195,8 +195,12 @@ tasks get their own **Late** column, today is orange, and weekends are shaded bl
 day to list its tasks. It opens with the left-most day (Late, if anything is overdue, otherwise
 today) kept and its tasks listed. Click a day to keep it: it gets a frame (black, or white in dark mode) and
 its tasks stay listed while you move the pointer; click it again to let go. Click a task to open
-it. The menu at the top switches between all lists
-and any of your filters. Settings sets how many days are shown, from 3 to 30.
+it. Each listed task has quick moves: **−1** (a day earlier, if that isn't before today), **+1**,
+**+2** and **+7**, counted from its own day; an overdue one has **+0** (today), **+1**, **+2** and
+**+7** from today, as in the list. A moved task leaves the day at once and the day stays listed.
+The menu at the top picks the filter whose tasks are counted (at first, the one the main window
+shows; make a filter with every list for all of them). Settings sets how many days are shown,
+from 3 to 30.
 
 Next to the title, Tasker counts the open tasks on the chart and, for example, **13 outside**: open
 tasks in the same lists or filter that the chart can't show because they are due after the last

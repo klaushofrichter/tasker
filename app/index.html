@@ -258,7 +258,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .lday h5{margin:0 0 6px;font-size:14px}
 .lday ul{margin:0;padding:0;list-style:none}
 .lday li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
-.lday li span{color:var(--mute);font-size:12px;white-space:nowrap}
+.lday li>span{color:var(--mute);font-size:12px;white-space:nowrap;display:flex;align-items:center;gap:8px}.lday li .qa button{color:var(--mute);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:12px;line-height:20px}.lday li .qa button:hover{color:var(--ink);text-decoration:none}
 .lday li button{border:0;background:none;padding:0;text-align:left;cursor:pointer;color:var(--ink);font:inherit;overflow-wrap:anywhere}
 .lday li button:hover{color:var(--acc-ink);text-decoration:underline}
 .sh{background:var(--card);width:min(560px,100%);border-radius:0 0 14px 14px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:18px 20px 16px;max-height:100%;overflow-y:auto;animation:drop .18s ease-out}
@@ -1180,15 +1180,18 @@ function fillScope(sel, allLabel, value) {
   sel.value = FILTERS.some(f => f.id === value) ? value : 'all';
 }
 /* ---------- load view ---------- */
-let LD = { scope: 'all', day: null };
+let LD = { scope: null, day: null };
 function openLoad() {
-  fillScope($('#ldScope'), 'All lists', LD.scope);
+  /* Only filters (the main view's own, at first): "everything" is a filter too, if you want one. */
+  if (!FILTERS.some(f => f.id === LD.scope)) LD.scope = FILTERS.some(f => f.id === S.filter) ? S.filter : FILTERS[0].id;
+  $('#ldScope').innerHTML = FILTERS.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+  $('#ldScope').value = LD.scope;
   /* The left-most day (Late, when there are overdue tasks) starts picked, with its frame. */
   LD.day = null; renderLoad(); LD.day = firstLoadDay(); showLoadDay(LD.day); $('#lsheet').classList.add('open');
 }
 const firstLoadDay = () => (LD.data ||= loadData()).cols[0].k;
 function loadData() {
-  const tk = todayKey(), n = clampDays(SET.loadDays), f = FILTERS.find(x => x.id === LD.scope);
+  const tk = todayKey(), n = clampDays(SET.loadDays), f = FILTERS.find(x => x.id === LD.scope) || FILTERS[0];
   const open = openDated(f);
   const cols = [];
   const late = open.filter(t => dueOf(t) < tk);
@@ -1215,10 +1218,19 @@ function renderLoad() {
   if (LD.day && !cols.some(c => c.k === LD.day)) LD.day = cols[0].k;   // another scope may have no Late column
   showLoadDay(LD.day || cols[0].k);
 }
+/* A task's quick moves in Load: an overdue one, counted from today (+0, +1, +2, +7, as in the
+   list); any other, from its own day: -1 (not before today), +1, +2, +7. */
+function loadMoves(t, k) {
+  if (!movable(t)) return '';
+  const tk = todayKey(), moves = k === 'late' ? [[0, tk], [1, addDays(tk, 1)], [2, addDays(tk, 2)], [7, addDays(tk, 7)]]
+    : [...(k > tk ? [[-1, addDays(k, -1)]] : []), [1, addDays(k, 1)], [2, addDays(k, 2)], [7, addDays(k, 7)]];
+  return `<span class="qa">${moves.map(([n, to]) => `<button type="button" data-lmv="${to}" data-key="${esc(t.key)}" title="Move to ${esc(fmtLong(to))}">${n < 0 ? '−1' : '+' + n}</button>`).join('')}</span>`;
+}
 function showLoadDay(k) {
   const c = (LD.data ||= loadData()).cols.find(x => x.k === k); if (!c) return;
+  LD.shown = k;
   document.querySelectorAll('.lcol').forEach(b => { b.classList.toggle('on', b.dataset.k === k); b.classList.toggle('locked', b.dataset.k === LD.day); b.setAttribute('aria-pressed', String(b.dataset.k === LD.day)); });
-  $('#ldDay').innerHTML = `<h5>${esc(c.title)} · ${plural(c.tasks.length, 'task')}</h5>` + (c.tasks.length ? `<ul>${c.tasks.sort(byDue).map(t => `<li><button type="button" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${c.k === 'late' ? esc(fmtShort(dueOf(t))) + ' · ' : ''}${esc(listName(t.listId))}</span></li>`).join('')}</ul>` : '<p class="lsum">Nothing due.</p>');
+  $('#ldDay').innerHTML = `<h5>${esc(c.title)} · ${plural(c.tasks.length, 'task')}</h5>` + (c.tasks.length ? `<ul>${c.tasks.sort(byDue).map(t => `<li><button type="button" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${c.k === 'late' ? `<small>${esc(fmtShort(dueOf(t)))}</small>` : ''}${loadMoves(t, c.k)}</span></li>`).join('')}</ul>` : '<p class="lsum">Nothing due.</p>');
 }
 $('#ldChart').addEventListener('mouseover', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
 $('#ldChart').addEventListener('focusin', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
@@ -1227,6 +1239,9 @@ $('#ldChart').addEventListener('mouseleave', () => showLoadDay(LD.day || firstLo
 $('#ldScope').addEventListener('change', e => { LD.scope = e.target.value; renderLoad(); });
 $('#ldClose').onclick = () => $('#lsheet').classList.remove('open');
 $('#ldDay').addEventListener('click', e => {
+  /* A quick move: the day shown stays (kept), and the task leaves it for its new day. */
+  const m = e.target.closest('[data-lmv]');
+  if (m) { const t = findTask(m.dataset.key); if (t) { LD.day = LD.shown; setDue(t, m.dataset.lmv); } return; }
   const b = e.target.closest('[data-tk]'); if (!b) return;
   $('#lsheet').classList.remove('open');
   reveal(b.dataset.tk);
