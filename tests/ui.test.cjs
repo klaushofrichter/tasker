@@ -448,6 +448,43 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(SS.tasks.find(x => x.key === t2.key).listId === gl.id && !SS.lists.some(l => l.pending), 'a name that is already a list uses that list');
     await dropTasks(t2.key);
   }
+  // File → New List… and Delete List…; the limits on lists and filters
+  {
+    const SS = T.S, n0 = SS.lists.length;
+    T.openLists('new'); await sleep(20);
+    check($('#lmsheet').classList.contains('open') && !$('#lmNameF').hidden && $('#lmPickF').hidden && $('#lmOk').textContent === 'Create list', 'New List… asks for a name');
+    $('#lmName').value = SS.lists[0].title.toUpperCase(); $('#lmform').requestSubmit(); await sleep(20);
+    check($('#lmsheet').classList.contains('open') && /already/.test($('#lmMsg').textContent), 'a name that is already a list\'s is refused');
+    $('#lmName').value = 'Garden'; $('#lmform').requestSubmit(); await sleep(20);
+    const g = SS.lists.find(l => l.title === 'Garden');
+    check(!$('#lmsheet').classList.contains('open') && g?.pending && SS.lists.length === n0 + 1, 'Create list adds it, to be made in Google at the next sync');
+    T.openLists('delete'); await sleep(20);
+    const opts = [...$('#lmPick').options].map(o => o.value);
+    check(!opts.includes(SS.remoteLists[0].id) && opts.includes(g.id), 'Delete List… offers every list but Google\'s default (the first)');
+    $('#lmCancel').click(); await T.sync(); await sleep(150);
+    const victim = SS.lists.find(l => l.title === 'Garden' && !l.pending);
+    const inG = T.E.create(SS.records, { title: 'Plant bulbs', notes: '', due: null, status: 'needsAction', listId: victim.id }); T.setRecords(inG.records); await T.sync(); await sleep(150);
+    const open = SS.tasks.filter(t => t.listId === victim.id && t.status !== 'completed').length;
+    T.openLists('delete'); await sleep(20);
+    $('#lmPick').value = victim.id; $('#lmPick').dispatchEvent(new w.Event('change', { bubbles: true }));
+    check($('#lmText').textContent.includes(`"${victim.title}" and its ${open} open task`) && /can't be brought back/.test($('#lmText').textContent), 'it says what goes with the list: ' + $('#lmText').textContent);
+    $('#lmform').requestSubmit(); await sleep(20);
+    check(!SS.lists.some(l => l.id === victim.id) && !SS.tasks.some(t => t.listId === victim.id) && SS.records['dellist:' + victim.id], 'deleting it hides the list and its tasks until the sync');
+    await T.sync(); await sleep(150);
+    check(open === 1 && !SS.sampleLists.some(l => l.id === victim.id) && !SS.sampleStore.some(t => t.listId === victim.id), 'Sync deletes it in Google, with its tasks');
+    T.openLists('new'); await sleep(20);
+    const many = Array.from({ length: 100 }, (_, i) => ({ id: 'cap' + i, title: 'Cap ' + i }));
+    SS.remoteLists = [...SS.remoteLists, ...many]; w.eval('recompute()');
+    $('#lmName').value = 'One too many'; $('#lmform').requestSubmit(); await sleep(20);
+    check(/up to 100 lists/.test($('#lmMsg').textContent) && !SS.lists.some(l => l.title === 'One too many'), 'no more than 100 lists');
+    SS.remoteLists = SS.remoteLists.filter(l => !l.id.startsWith('cap')); w.eval('recompute()'); $('#lmCancel').click();
+    w.eval('openFE()'); await sleep(20);
+    check($('#feName').maxLength === 20, 'a filter name has at most 20 characters');
+    for (let i = 0; i < 40; i++) { const b = $('#feNew'); if (!b || b.disabled) break; b.click(); }
+    const nf = d.querySelectorAll('#feList [data-fid]').length;
+    check(nf === 30 && $('#feNew').disabled, `no more than 30 filters (${nf})`);
+    $('#feCancel').click(); await sleep(20);
+  }
   // dragging near the list's bottom or top edge scrolls it
   {
     const l = $('#list'), row = d.querySelector('#list .row[draggable]');

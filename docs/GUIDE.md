@@ -86,7 +86,14 @@ stores plain text, so Tasker saves the formatting the way people write it in pla
 Gmail and the Google Tasks apps, and shows it formatted. A description written in Google is saved
 exactly as it was unless you change it in Tasker.
 
-The editor's **List** menu ends with **New list…**: name the list there and the task goes into it.
+**File → New List…** makes a list (with Google sync on, in Google at the next sync). **File →
+Delete List…** deletes a list **and its tasks**, open and completed, as Google Tasks does; the
+dialog says how many. With sync on that happens at the next sync, and until then the list and its
+tasks are hidden (Discard brings them back). Google's first list, its default, can't be deleted,
+nor the last list on this Mac. Tasker handles up to 100 lists and 30 filters; a filter's name has
+up to 20 characters.
+
+The editor's **List** menu also ends with **New list…**: name the list there and the task goes into it.
 The new list is made with the next sync (before the task is written into it) and shows "(new)" in
 the menu until then; a name that is already a list's uses that list. The task's details don't name
 its list (the edit window does).
@@ -266,7 +273,7 @@ their own folder).
 
 | Menu | Items |
 | --- | --- |
-| File | New Task ⌘N · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Sign in to Google… · Try Sample Tasks… (**Start Using Tasker…** while you try them) · Export… · Restore… |
+| File | New Task ⌘N · New List… · Delete List… · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Sign in to Google… · Try Sample Tasks… (**Start Using Tasker…** while you try them) · Export… · Restore… |
 | Edit | The usual editing commands |
 | View | Your first nine filters (⌘1 to ⌘9) · Briefing… · Load… ⌘L · Edit Filters… |
 | Help | About Tasker · Tasker on GitHub · Setting up Google sync |

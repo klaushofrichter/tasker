@@ -78,6 +78,11 @@ const api = {
     if (title !== TEST_LIST3 || LIST3) throw new Error(`GUARD: refused to create list "${title}"`);
     this.calls++; const l = await B.createList(title); LIST3 = l.id; return l;
   },
+  /* Only that list may be deleted again. */
+  async deleteList(id) {
+    if (!LIST3 || id !== LIST3) throw new Error(`GUARD: refused to delete list ${id}`);
+    this.calls++; await B.deleteList(id); LIST3 = null;
+  },
 };
 /* The local backend, with its JSON document kept in memory (the app keeps it in ~/.config/tasker/tasks.json). */
 const memIO = () => { let json = null; return { async read() { return json && JSON.parse(json); }, async write(d) { json = JSON.stringify(d); }, get json() { return json; } }; };
@@ -156,6 +161,29 @@ async function scenario(name, fn) {
       const before = byTitle(local.map(t => fieldsOf(t)));
       const after = byTitle(E.view((await remoteOf(LIST3, { completed: true })), {}).map(t => fieldsOf(t)));
       eq(after, before, 'view after sync equals view before sync');
+    } finally { await dropList3(); }
+  });
+
+  await scenario('deleting a list: its tasks go with it; changes to them are dropped; only the test list', async () => {
+    try {
+      let { records, listId } = E.createList({}, TEST_LIST3);
+      for (const title of ['Goes with the list', 'Also goes']) records = E.create(records, { title, notes: '', due: null, status: 'needsAction', listId }).records;
+      eq(Object.keys(E.deleteList(records, listId)).length, 0, 'a list not synced yet just goes, with its tasks');
+      await E.push(records, api);
+      const inIt = E.view(await remoteOf(LIST3), {});
+      eq(inIt.length, 2, 'tasks in the new list');
+      let recs = E.edit({}, inIt[0], { ...inIt[0], title: 'Edited, then its list deleted' });
+      recs = E.create(recs, { title: 'On its way in', notes: '', due: null, status: 'needsAction', listId: LIST3 }).records;
+      recs = E.deleteList(recs, LIST3);
+      eq(Object.values(recs).map(r => r.kind), ['dellist'], 'only the deletion is left');
+      eq(E.view(await remoteOf(LIST3), recs).length, 0, 'its tasks are hidden until the sync');
+      ok(!E.lists(await B.lists(), recs).some(l => l.id === LIST3), 'the list is hidden until the sync');
+      const r = await E.push(recs, api);
+      ok(r.results.every(x => x.ok) && !Object.keys(r.records).length, 'pushed');
+      ok(!(await B.lists()).some(l => l.title === TEST_LIST3), 'gone from Google');
+      const other = E.deleteList({}, LIST);
+      pushMayFail = true; const r2 = await E.push(other, api).finally(() => { pushMayFail = false; });
+      ok(!r2.results[0].ok && /GUARD/.test(r2.results[0].error) && Object.keys(r2.records).length === 1, 'the guard refuses deleting another list; the record waits');
     } finally { await dropList3(); }
   });
 

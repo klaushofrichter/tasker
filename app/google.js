@@ -216,6 +216,8 @@
       /* Moves the task itself, time and repeat included. */
       async move(listId, id, dest) { return one(await gws(['tasks', 'tasks', 'move', '--params', P({ tasklist: listId, task: id, destinationTasklist: dest })])); },
       async insertList(title) { return one(await gws(['tasks', 'tasklists', 'insert', '--json', P({ title })])); },
+      /* Google deletes the list's tasks with it. */
+      async deleteList(id) { await gws(['tasks', 'tasklists', 'delete', '--params', P({ tasklist: id })]); },
     };
     return api;
   }

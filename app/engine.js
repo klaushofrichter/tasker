@@ -14,6 +14,7 @@
    api.del(listId, id) -> void
    api.move(listId, id, toListId) -> task   (optional: the task itself moves; without it, insert + del)
    api.insertList(title) -> list            (a new list: on push, by copyAll and by restore)
+   api.deleteList(listId) -> void           (the list and its tasks, as Google does; on push)
    api.canAddRepeat                         (false for Google: an existing task can't be made to
                                              repeat, so push replaces it with a new repeating task)
    A task is Google's task object; what Google's REST API doesn't carry (the time of day, the
@@ -24,6 +25,7 @@
    { key, kind: 'update'|'create', listId, id, base: fields|null, changes: {title?, notes?, due?, status?, time?, repeat?, deadline?, listId?}, at }
    `base` is the Google state the change was made against.
    A new list made here is a record too, { key: 'list:<tmp>', kind: 'list', listId: 'newlist:<tmp>', changes: {title} };
+   so is a list to delete, { key: 'dellist:<listId>', kind: 'dellist', listId } (its tasks go with it, as in Google);
    tasks put in it carry that listId until push creates the list and swaps in Google's id. */
 (function (root) {
   const XF = ['time', 'repeat', 'deadline'];          // the fields kept in task.extra
@@ -231,9 +233,20 @@
     return { records: { ...records, [key]: { key, kind: 'list', listId, id, base: null, changes: { title }, at: Date.now() } }, listId };
   }
   const isNewList = id => typeof id === 'string' && id.startsWith('newlist:');
-  /* Lists to show: Google's, plus the ones created here and not yet pushed. */
+  /* Deleting a list (Google deletes its tasks with it). Changes to its tasks, and tasks on their
+     way into it, are dropped. A list made here and not pushed yet just goes, with its tasks. */
+  function deleteList(records, listId) {
+    const recs = {};
+    for (const [k, r] of Object.entries(records))
+      if (r.listId !== listId && r.changes?.listId !== listId) recs[k] = r;
+    if (!isNewList(listId)) recs['dellist:' + listId] = { key: 'dellist:' + listId, kind: 'dellist', listId, id: null, base: null, changes: {}, at: Date.now() };
+    return recs;
+  }
+  const deleting = records => new Set(Object.values(records).filter(r => r.kind === 'dellist').map(r => r.listId));
+  /* Lists to show: Google's, plus the ones created here and not yet pushed, less those to delete. */
   function lists(remoteLists, records) {
-    return [...remoteLists, ...Object.values(records).filter(r => r.kind === 'list').map(r => ({ id: r.listId, title: r.changes.title, pending: true }))];
+    const gone = deleting(records);
+    return [...remoteLists.filter(l => !gone.has(l.id)), ...Object.values(records).filter(r => r.kind === 'list').map(r => ({ id: r.listId, title: r.changes.title, pending: true }))];
   }
 
   function revert(records, key) { const r = { ...records }; delete r[key]; return r; }
@@ -242,15 +255,16 @@
 
   /* Tasks to display: Google tasks with local changes applied, plus local-only ones. */
   function view(remote, records) {
-    const out = [], seen = new Set();
+    const out = [], seen = new Set(), gone = deleting(records);
     for (const r of remote) {
+      if (gone.has(r.listId)) continue;   // its list is being deleted
       const key = keyOf(r.listId, r.id), rec = records[key], base = fieldsOf(r);
       seen.add(key);
       const cur = rec ? { ...base, ...rec.base, ...pickF(rec.changes) } : base;   // a field older records lack: Google's
       out.push({ key, id: r.id, listId: rec?.changes.listId || r.listId, ...cur, base, position: r.position, webViewLink: r.webViewLink, links: r.links, assignmentInfo: r.assignmentInfo, extra: r.extra, pending: !!rec, isNew: false });
     }
     for (const rec of Object.values(records)) {
-      if (seen.has(rec.key) || rec.kind === 'list') continue;
+      if (seen.has(rec.key) || rec.kind === 'list' || rec.kind === 'dellist') continue;
       const cur = current(rec);
       out.push({ key: rec.key, id: rec.id, listId: rec.changes.listId || rec.listId, ...cur, base: rec.base, pending: true, isNew: rec.kind === 'create' });
     }
@@ -325,7 +339,7 @@
     }
     const real = id => made[id] || id;
     for (const rec0 of Object.values(records)) {
-      if (rec0.kind === 'list') continue;
+      if (rec0.kind === 'list' || rec0.kind === 'dellist') continue;
       const rec = { ...rec0, listId: real(rec0.listId), changes: rec0.changes.listId ? { ...rec0.changes, listId: real(rec0.changes.listId) } : rec0.changes };
       try {
         if (isNewList(rec.listId) || isNewList(rec.changes.listId)) throw new Error('Its new list could not be created in Google');
@@ -353,6 +367,11 @@
         }
         delete left[rec.key];
       } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); if (rec.key in left) left[rec.key] = rec; }
+    }
+    /* Lists to delete last, with their tasks. */
+    for (const rec of Object.values(records).filter(r => r.kind === 'dellist')) {
+      try { await api.deleteList(rec.listId); delete left[rec.key]; results.push({ key: rec.key, ok: true }); }
+      catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); }
     }
     return { records: left, results };
   }
@@ -426,6 +445,7 @@
         n = data.tasks.length; await save();
       },
       async insertList(title) { await load(); const l = { id: nid('L'), title, updated: now() }; data.lists.push(l); await save(); return { ...l }; },
+      async deleteList(id) { await load(); data.lists = data.lists.filter(l => l.id !== id); data.tasks = data.tasks.filter(t => t.listId !== id); await save(); },
       async list(listId, completed) { await load(); return data.tasks.filter(t => t.listId === listId && (completed || t.status !== 'completed')).sort(byPosition).map(out); },
       /* Completed occurrences of repeating tasks (for upcoming). */
       async recentRepeats(listIds) { await load(); return data.tasks.filter(t => listIds.includes(t.listId) && t.status === 'completed' && t.extra?.repeat).map(t => ({ ...out(t), listId: t.listId })); },
@@ -503,7 +523,7 @@
   /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
   const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && k !== 'extra' && !known.includes(k)).sort();
 
-  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, create, createList, lists, revert, view, detect, resolve, push, bodyOf, applyPatch, localStore, copyAll, R, upcoming };
+  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, create, createList, deleteList, lists, revert, view, detect, resolve, push, bodyOf, applyPatch, localStore, copyAll, R, upcoming };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

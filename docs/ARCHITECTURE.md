@@ -183,7 +183,12 @@ the offline tests hold the code to them.
   Tasker deliberately doesn't use. (Google's issue tracker has an open request for API support.)
 - **Deleting a list deletes its tasks.** `tasklists.delete` removes the list and every task in
   it; nothing is moved to another list, and the tasks can't be read afterwards ("Task list not
-  found"). Measured on a test list.
+  found"). Measured on a test list. Tasker does the same: File → Delete List… records a
+  `dellist` record (`E.deleteList`, which drops changes to the list's tasks); until the push its
+  list and tasks are hidden, and push deletes lists last. The default list (Google's first) isn't
+  offered.
+- **Limits in Tasker** (against extreme cases; Google's own list limit isn't documented): up to
+  100 lists are read and made, 30 filters, filter names of 20 characters.
 - **Usage limits.** Both APIs have quotas: requests per day for the Cloud project, and requests
   (and, for the MCP server, writes) per minute for each user. The values are in the Cloud console
   (APIs & Services → the API → Quotas & System Limits). They likely depend on the account type, and

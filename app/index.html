@@ -24,7 +24,14 @@ button{font:inherit;color:inherit}
 .tbar{app-region:drag;-webkit-app-region:drag;display:flex;align-items:center;justify-content:space-between;gap:10px;height:36px;padding:0 14px 0 84px;background:var(--bar);flex:none;user-select:none}
 .tbar h1{font-size:13px;font-weight:700;margin:0;letter-spacing:-.01em}
 header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line);flex:none}
-.filters{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto}
+/* The filter chips keep their width; when they don't fit, the row scrolls sideways (no scrollbar;
+   the mouse wheel works too), with a fade at a side where there is more. */
+.filters{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;min-width:0}
+.filters::-webkit-scrollbar{display:none}
+.filters .chip{flex:none}
+.filters.more-r{mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+.filters.more-l{mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent)}
+.filters.more-l.more-r{mask-image:linear-gradient(to right,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
 .chip{border:0;background:transparent;border-radius:7px;padding:5px 11px;font-size:13px;font-weight:550;color:var(--mute);cursor:pointer;white-space:nowrap}
 .chip:hover{background:var(--hover);color:var(--ink)}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -335,7 +342,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
     <div class="fe">
       <nav class="fl" id="feList" aria-label="Filters"></nav>
       <div>
-        <label class="fld"><span>Name</span><input class="in" id="feName" autocomplete="off" required></label>
+        <label class="fld"><span>Name</span><input class="in" id="feName" autocomplete="off" required maxlength="20"></label>
         <div class="fld"><span>Lists</span><div class="opts" id="feLists"></div></div>
         <label class="fld"><span>Words in the title or description</span><input class="in" id="feWords" autocomplete="off" spellcheck="false" title="Shows only tasks whose title or description contains one of these words or phrases.&#10;• Separate them with commas: Car, very urgent finds tasks with “car” or with “very urgent”.&#10;• Whole words, any case: “car” finds “Car wash” and “car’s”, not “cars” or “scary”.&#10;• Works together with the lists and due-date choice below.&#10;• Leave it empty to include every task." placeholder="Any task. Or, for example: Car, very urgent"><small class="hint">Separate words or phrases with commas; a task needs any one of them, as a whole word. Empty: every task.</small></label>
         <div class="fld"><span>Due date</span><div class="seg" id="feDates">
@@ -419,6 +426,15 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
     <div class="foot"><span><button type="button" class="btn" id="dsClear">No date</button></span><button type="button" class="btn" id="dsCancel">Cancel</button></div>
   </div>
 </div>
+<div id="lmsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="lmTitle">
+  <form class="sh" id="lmform" style="width:min(440px,100%)">
+    <h4 id="lmTitle">New list</h4>
+    <label class="fld" id="lmNameF"><span>Name</span><input class="in" id="lmName" autocomplete="off" maxlength="100"></label>
+    <label class="fld" id="lmPickF"><span>List</span><select class="in" id="lmPick"></select></label>
+    <p class="vnote" id="lmText"></p>
+    <div class="foot"><small id="lmMsg" role="alert"></small><span style="display:flex;gap:8px"><button type="button" class="btn" id="lmCancel">Cancel</button><button class="btn pri" id="lmOk">Create list</button></span></div>
+  </form>
+</div>
 <div id="absheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="abTitle">
   <div class="sh" style="width:min(440px,100%)">
     <h4 id="abTitle">About Tasker</h4>
@@ -496,6 +512,10 @@ const DEFAULT_FILTERS = () => [
   { id: 'nodate', name: 'No date', lists: [], dates: 'none' },
 ];
 let FILTERS = DEFAULT_FILTERS();
+/* Limits, against extreme cases: filters, the length of a filter's name, and lists (Google's own
+   limit isn't documented; Tasker handles this many). */
+const MAX_FILTERS = 30, MAX_FILTER_NAME = 20, MAX_LISTS = 100;
+const fitFilters = fs => fs.slice(0, MAX_FILTERS).map(f => ({ ...f, name: String(f.name || 'Untitled').slice(0, MAX_FILTER_NAME) }));
 try { S.filter = localStorage.getItem('tasker.filter') || 'default'; } catch {}
 
 const GITHUB = 'https://github.com/klaushofrichter/tasker';
@@ -531,7 +551,7 @@ const saveFilters = () => writeJSON('filters.json', FILTERS);
 const saveSettings = () => writeJSON('settings.json', SET);
 async function loadLocal() {
   const [f, set, state] = await Promise.all([readJSON('filters.json', null), readJSON('settings.json', {}), readJSON('state.json', {})]);
-  if (Array.isArray(f) && f.length) FILTERS = f;
+  if (Array.isArray(f) && f.length) FILTERS = fitFilters(f);
   SET = { ...SETTINGS_DEFAULT, ...set };
   applyLook();
   S.records = state.records || {};
@@ -676,6 +696,7 @@ const sapi = {
   async move(listId, id, dest) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); t.listId = dest; t.position = '0'; return t; },
   async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
   async insertList(title) { const l = { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 5), title }; S.sampleLists.push(l); return l; },
+  async deleteList(id) { S.sampleLists = S.sampleLists.filter(l => l.id !== id); S.sampleStore = S.sampleStore.filter(t => t.listId !== id); },
   async lists() { return S.sampleLists.map(l => ({ ...l })); },
   async list(listId, completed) { return S.sampleStore.filter(t => t.listId === listId && (completed || t.status !== 'completed')).map(t => ({ ...t })); },
   /* Like Google: an existing task can't be made to repeat; a completed one's next occurrence is a rule. */
@@ -745,7 +766,8 @@ async function initGws() {
 /* A backend's lists and tasks. completed: also completed and hidden tasks (for export). From Google,
    fields Tasker doesn't know (see E.KNOWN) are noted for a warning. */
 async function fetchFrom(b, completed, { extras = true, repeats = false } = {}) {
-  const lists = await b.lists();
+  const all = await b.lists(), lists = all.slice(0, MAX_LISTS);   // past the limit: the first ones, said once
+  if (all.length > MAX_LISTS && S.listsCut !== all.length) { S.listsCut = all.length; S.info = `There are ${all.length} lists; Tasker shows the first ${MAX_LISTS}.`; }
   /* repeats: the recently completed repeating tasks too (E.upcoming), at the same time as the tasks. */
   const [perList, done] = await Promise.all([
     Promise.all(lists.map(async l => (await b.list(l.id, completed, { extras })).map(t => ({ ...t, listId: l.id })))),
@@ -1009,6 +1031,7 @@ function render() {
     const c = filterCounts(f);
     return `<button class="chip${c.overdue ? ' late' : ''}" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}" title="${esc(filterTip(f, c))}">${esc(f.name)}${c.due ? `<span class="n" aria-label="${c.due} due">${c.due}</span>` : ''}</button>`;
   }).join('');
+  $('#filters [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); filterEdges();
   const np = nPending();
   /* Google mode: Sync is always there; a dot marks that a sync is needed (local changes, or Google
      changed since the last sync, as found by the background check). */
@@ -1570,7 +1593,9 @@ $('#form').addEventListener('submit', e => {
     const name = $('#fNewList').value.trim();
     if (!name) { $('#fMsg').textContent = 'Name the new list.'; return $('#fNewList').focus(); }
     const have = S.lists.find(l => lname(l).toLowerCase() === name.toLowerCase());
-    if (have) next.listId = have.id; else ({ records: recs, listId: next.listId } = E.createList(recs, name));
+    if (have) next.listId = have.id;
+    else if (S.lists.length >= MAX_LISTS) { $('#fMsg').textContent = `Tasker handles up to ${MAX_LISTS} lists.`; return; }
+    else ({ records: recs, listId: next.listId } = E.createList(recs, name));
   }
   if (S.editing) { const t = S.tasks.find(x => x.key === S.editing.key) || S.editing; setRecords(E.edit(recs, t, { ...t, ...next })); key = t.key; }
   else { const r = E.create(recs, { ...next, status: 'needsAction' }); setRecords(r.records); key = r.key; }
@@ -1578,6 +1603,50 @@ $('#form').addEventListener('submit', e => {
   reveal(key);
 });
 $('#cancel').onclick = closeSheet;
+/* File → New List… and Delete List…. Both are changes like any other: with Google sync on they
+   happen at the next sync. Deleting a list deletes its tasks, as in Google; Google's default list
+   (the first) can't be deleted, nor the last list on this Mac. */
+let LM = 'new';
+const deletableLists = () => S.lists.filter(l => isLocal() ? S.lists.length > 1 : l.id !== S.remoteLists[0]?.id);
+function openLists(mode) {
+  LM = mode; const del = mode === 'delete';
+  $('#lmTitle').textContent = del ? 'Delete list' : 'New list';
+  $('#lmNameF').hidden = del; $('#lmPickF').hidden = !del; $('#lmMsg').textContent = '';
+  $('#lmOk').textContent = del ? 'Delete list' : 'Create list';
+  if (del) {
+    const ls = deletableLists();
+    $('#lmPick').innerHTML = ls.map(l => `<option value="${esc(l.id)}">${esc(lname(l))}${l.pending ? ' (new)' : ''}</option>`).join('');
+    $('#lmPick').value = ls.find(l => l.id === findTask(S.sel)?.listId)?.id || ls[0]?.id || '';
+    lmText();
+  } else {
+    $('#lmName').value = '';
+    $('#lmText').textContent = S.lists.length >= MAX_LISTS ? `Tasker handles up to ${MAX_LISTS} lists.` : isLocal() ? '' : 'The list is made in Google Tasks at the next sync.';
+  }
+  $('#lmsheet').classList.add('open');
+  setTimeout(() => (del ? $('#lmPick') : $('#lmName')).focus(), 30);
+}
+function lmText() {
+  const id = $('#lmPick').value, l = S.lists.find(x => x.id === id), n = S.tasks.filter(t => t.listId === id && t.status !== 'completed').length;
+  $('#lmOk').disabled = !l;
+  $('#lmText').textContent = !l ? (isLocal() ? 'The last list can\'t be deleted.' : 'Google\'s first list (its default) can\'t be deleted.')
+    : `Deletes "${lname(l)}" and its ${plural(n, 'open task')}, and its completed ones${l.pending ? '' : isLocal() ? ', from this Mac' : ', from Google Tasks at the next sync'}. They can't be brought back${isLocal() ? '' : ' (Google deletes a list\'s tasks with it)'}.`;
+}
+$('#lmPick').addEventListener('change', lmText);
+$('#lmCancel').onclick = () => closeModal($('#lmsheet'));
+$('#lmform').addEventListener('submit', e => {
+  e.preventDefault();
+  if (LM === 'delete') {
+    const id = $('#lmPick').value; if (!deletableLists().some(l => l.id === id)) return;
+    if (setRecords(E.deleteList(S.records, id)) === false) return;
+  } else {
+    const name = $('#lmName').value.trim();
+    if (!name) return $('#lmName').focus();
+    if (S.lists.length >= MAX_LISTS) { $('#lmMsg').textContent = `Tasker handles up to ${MAX_LISTS} lists.`; return; }
+    if (S.lists.some(l => lname(l).toLowerCase() === name.toLowerCase())) { $('#lmMsg').textContent = `There is a list named "${name}" already.`; return; }
+    if (setRecords(E.createList(S.records, name).records) === false) return;
+  }
+  $('#lmsheet').classList.remove('open');
+});
 const NEW_LIST = 'tasker:new-list';   // the list menu's "New list…" (no list id looks like this)
 $('#fList').addEventListener('change', () => { const on = $('#fList').value === NEW_LIST; $('#fNewList').hidden = !on; if (on) $('#fNewList').focus(); });
 $('#noDate').onclick = () => { $('#fDue').value = ''; $('#fTime').value = ''; extrasUi(); };
@@ -1605,7 +1674,7 @@ const fePreview = (typed = false) => { clearTimeout(feTimer); if (typed) feTimer
 const feCur = () => FD.find(f => f.id === FSel);
 function feRender() {
   const f = feCur(), lists = shownLists();
-  $('#feList').innerHTML = FD.map(x => `<button type="button" data-fid="${esc(x.id)}" aria-current="${x.id === FSel}">${esc(x.name || 'Untitled')}</button>`).join('') + `<button type="button" class="newf" id="feNew">+ New filter</button>`;
+  $('#feList').innerHTML = FD.map(x => `<button type="button" data-fid="${esc(x.id)}" aria-current="${x.id === FSel}">${esc(x.name || 'Untitled')}</button>`).join('') + `<button type="button" class="newf" id="feNew"${FD.length >= MAX_FILTERS ? ` disabled title="Tasker keeps up to ${MAX_FILTERS} filters"` : ''}>+ New filter</button>`;
   $('#feLists').innerHTML = `<label class="all"><input type="checkbox" id="feAll" ${f.lists.length ? '' : 'checked'}> All lists</label>` +
     lists.map(l => `<label><input type="checkbox" data-lid="${esc(l.id)}" ${f.lists.includes(l.id) ? 'checked' : ''}> ${esc(lname(l))}${isTestName(lname(l)) ? ' <small style="color:var(--mute)">(development)</small>' : ''}</label>`).join('') +
     (lists.length ? '' : '<small style="color:var(--mute)">Lists appear once tasks have loaded.</small>');
@@ -1619,7 +1688,7 @@ function feRender() {
 }
 $('#feList').addEventListener('click', e => {
   const b = e.target.closest('[data-fid]'); if (b) { FSel = b.dataset.fid; return feRender(); }
-  if (e.target.id === 'feNew') { const id = 'f' + Date.now().toString(36); FD.push({ id, name: 'New filter', lists: [], dates: 'any' }); FSel = id; feRender(); $('#feName').select(); }
+  if (e.target.id === 'feNew' && FD.length < MAX_FILTERS) { const id = 'f' + Date.now().toString(36); FD.push({ id, name: 'New filter', lists: [], dates: 'any' }); FSel = id; feRender(); $('#feName').select(); }
 });
 $('#feLists').addEventListener('change', e => {
   const f = feCur();
@@ -1638,7 +1707,7 @@ $('#feDel').onclick = () => { if (FD.length < 2) return; const i = FD.findIndex(
 $('#feCancel').onclick = () => closeModal($('#fsheet'));
 $('#fform').addEventListener('submit', async e => {
   e.preventDefault();
-  for (const f of FD) { f.name = f.name.trim() || 'Untitled'; f.words = (f.words || '').split(',').map(w => w.trim()).filter(Boolean).join(', '); if (!f.words) delete f.words; }
+  for (const f of FD) { f.name = f.name.trim().slice(0, MAX_FILTER_NAME) || 'Untitled'; f.words = (f.words || '').split(',').map(w => w.trim()).filter(Boolean).join(', '); if (!f.words) delete f.words; }
   FILTERS = FD; S.filter = FSel;
   try { await saveFilters(); feOpen = false; $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); appMenu(); }
   catch (err) { $('#feMsg').textContent = 'Not saved: ' + err.message; }
@@ -2054,7 +2123,7 @@ async function restoreTasks(plan) {
 }
 async function applyImport(d) {
   // the Google sync setting stays as it is: turning it on or off goes through Settings (copy and confirmation)
-  FILTERS = d.filters; SET = { ...SETTINGS_DEFAULT, ...d.settings, backend: SET.backend }; S.records = d.state.records; S.conflicts = [];
+  FILTERS = fitFilters(d.filters); SET = { ...SETTINGS_DEFAULT, ...d.settings, backend: SET.backend }; S.records = d.state.records; S.conflicts = [];
   await Promise.all([saveFilters(), saveSettings(), writeJSON('state.json', { records: S.records })]);
   applyLook(); appMenu(); resolveFilters(); recompute(); render(); updateTray();
 }
@@ -2099,6 +2168,18 @@ $('#discard').onclick = async () => {
   if (v) { S.conflicts = []; setRecords({}); }
 };
 $('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f); });
+function filterEdges() {
+  const f = $('#filters'), more = f.scrollWidth - f.clientWidth;
+  f.classList.toggle('more-l', more > 1 && f.scrollLeft > 1);
+  f.classList.toggle('more-r', more > 1 && f.scrollLeft < more - 1);
+}
+$('#filters').addEventListener('scroll', filterEdges, { passive: true });
+$('#filters').addEventListener('wheel', e => {   // an up-down wheel scrolls the row sideways
+  const f = $('#filters');
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || f.scrollWidth <= f.clientWidth) return;
+  f.scrollLeft += e.deltaY; e.preventDefault();
+}, { passive: false });
+window.addEventListener('resize', filterEdges);
 $('#addBtn').onclick = () => openSheet();
 $('#refresh').onclick = () => refresh('manual');
 /* Drag a task onto another day (its heading or one of its tasks) to move it there. "Without Due
@@ -2324,6 +2405,8 @@ function menuTemplate() {
     // About is in Help only: on the Mac, Claude's own first menu has an About of its own.
     { label: 'File', submenu: [
       { label: 'New Task', accelerator: 'CmdOrCtrl+N', click: () => openSheet() },
+      { label: 'New List…', click: () => openLists('new') },
+      { label: 'Delete List…', click: () => openLists('delete') },
       { label: isLocal() ? 'Reload' : 'Refresh from Google', accelerator: 'CmdOrCtrl+R', click: () => refresh('manual') },
       { label: 'Sync with Google', accelerator: 'CmdOrCtrl+S', enabled: !isLocal(), click: () => sync() },
       { type: 'separator' },
@@ -2476,7 +2559,7 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();
