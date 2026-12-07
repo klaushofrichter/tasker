@@ -1,6 +1,7 @@
 // The article banner (16:5): node scripts/banner/render.mjs
 // writes docs/images/banner.png (1080×338) and banner@2x.png. The background, office-bg.png,
 // was made with Higgsfield; the screenshots come from docs/images (npm run screenshots).
+// banner-full.jpg and banner-full@2x.jpg are an earlier, fuller layout of the same banner (kept as images only).
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('.', import.meta.url));
