@@ -52,6 +52,10 @@ Tasker is a Claude artifact, and that makes an app that does what you actually w
 basic version takes a few prompts; then, as you use it, whenever something isn't right or is
 missing, you ask Claude to add it. The days of off-the-shelf apps are over.
 
+Setting Tasker up takes gws and Google's Tasks MCP server (see the [setup guide](docs/SETUP.md));
+once they are there, the rest is easy. Take this as a starting point: build your own Tasker from
+scratch, or take what is here and iterate your way.
+
 ## Try it first
 
 The first time Tasker opens, it asks where your tasks should live: **Google Tasks**, **only on this
