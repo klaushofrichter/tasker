@@ -433,6 +433,42 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(shown.length > 0 && shown.every(t => t.repeat), `a repeating-only filter shows only repeating tasks (${shown.length})`);
     T.FILTERS.pop(); SS.filter = 'default'; w.eval('render()');
   }
+  // deadlines: filter choices, and a warning when a task is planned after its deadline
+  {
+    const SS = T.S, tk = T.todayKey(), before = SS.records;
+    const showing = f => { T.FILTERS.push({ id: 'dlx', name: 'DL', lists: [], dates: 'any', ...f }); SS.filter = 'dlx'; w.eval('render()');
+      const keys = [...d.querySelectorAll('#list .row')].map(r => r.dataset.key); T.FILTERS.pop(); return [...SS.tasks, ...SS.upcoming].filter(t => keys.includes(t.key)); };
+    const has = showing({ deadline: 'has' }), soon = showing({ deadline: 'soon', deadlineDays: 10 });
+    check(has.length >= 3 && has.every(t => t.deadline), `"Has a deadline" shows only tasks with one (${has.length})`);
+    check(soon.some(t => t.title === 'Renew car registration') && !soon.some(t => t.title === 'Security training due') && soon.every(t => t.deadline <= T.addDays(tk, 10)), '"Within 10 days" picks deadlines up to 10 days ahead');
+    check(showing({ deadline: 'passed' }).length === 0, '"Passed": none in the sample tasks');
+    const car = SS.tasks.find(t => t.title === 'Renew car registration');
+    T.setRecords(T.E.edit(SS.records, car, { ...car, deadline: T.addDays(tk, -1) }));
+    const passed = showing({ deadline: 'passed' });
+    check(passed.length === 1 && passed[0].title === 'Renew car registration' && showing({ deadline: 'soon', deadlineDays: 3 }).some(t => t.title === 'Renew car registration'), '"Passed" shows a passed deadline, and "Within" includes it');
+    SS.filter = 'default'; T.setRecords(before);
+    // planned after the deadline: the flag turns orange, the details say so, and moving it there says so once
+    const c2 = SS.tasks.find(t => t.title.startsWith("Call Dr. Patel's office"));   // due today
+    T.setRecords(T.E.edit(SS.records, c2, { ...c2, deadline: T.addDays(tk, 1) }));
+    T.select(c2.key); await sleep(10);
+    const flag = () => d.querySelector(`#list .row[data-key="${c2.key}"] .dl`);
+    check(!flag().classList.contains('hot') && !/planned after/.test(d.querySelector('#detail').textContent), 'due before its deadline: no warning');
+    d.querySelector(`#list .row[data-key="${c2.key}"] .qa [data-mv="${T.addDays(tk, 2)}"]`).click(); await sleep(20);
+    check(flag().classList.contains('hot') && /planned after it/.test(flag().title) && /Deadline .* · planned after it/.test(d.querySelector('#detail').textContent), 'due after its deadline: an orange flag, and the details say "planned after it"');
+    check(!$('#toast').hidden && /^Now planned after its deadline/.test($('#toast').textContent), 'moving it past its deadline says so');
+    T.setRecords(before);
+  }
+  // the filter editor's deadline choice
+  {
+    $('#editF').click(); await sleep(20);
+    $('#feNew').click(); await sleep(20);
+    check([...d.querySelectorAll('[name=feDl]')].map(r => r.value).join() === ',has,soon,passed' && d.querySelector('[name=feDl][value=""]').checked && $('#feDlDays').value === '7', 'filter editor: Deadline: any, has one, within 7 days, passed');
+    $('#feDlDays').value = '30'; $('#feDlDays').dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(10);
+    check(d.querySelector('[name=feDl][value=soon]').checked, 'changing the days picks "Within"');
+    d.querySelector('[name=feDl][value=passed]').click(); await sleep(10);
+    check(d.querySelector('[name=feDl][value=passed]').checked && !d.querySelector('[name=feDl][value=soon]').checked, 'one choice at a time');
+    $('#feCancel').click(); await sleep(20);
+  }
   // drag a task onto another day
   {
     const SS = T.S, tk = T.todayKey(), ev = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));

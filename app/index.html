@@ -112,6 +112,7 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .opts label.all{flex-basis:100%;border-bottom:1px solid var(--line);padding-bottom:7px;margin-bottom:3px;font-weight:600}
 .opts input{width:16px;height:16px;accent-color:var(--acc);margin:0}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
+#feDl .dld{width:48px;padding:1px 6px;height:24px;flex:none}
 .seg label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
 .seg input{accent-color:var(--acc);margin:0}
 .fmove{display:flex;gap:6px;flex-wrap:wrap}
@@ -362,6 +363,12 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
           <label><input type="radio" name="feDates" value="any"> All tasks</label>
           <label><input type="radio" name="feDates" value="dated"> With a date</label>
           <label><input type="radio" name="feDates" value="none"> Without a date</label></div></div>
+        <div class="fld"><span>Deadline</span><div class="seg" id="feDl">
+          <label><input type="radio" name="feDl" value=""> Any</label>
+          <label><input type="radio" name="feDl" value="has"> Has one</label>
+          <label><input type="radio" name="feDl" value="soon"> Within <input class="in dld" type="number" id="feDlDays" min="1" max="365" step="1" aria-label="Days"> days</label>
+          <label><input type="radio" name="feDl" value="passed"> Passed</label></div>
+          <small class="hint">“Within” counts from today and includes deadlines that have passed.</small></div>
         <label class="chk"><input type="checkbox" id="feRep"><span>Only repeating tasks<small>Tasks with a repeat rule, and the next time each one comes up.</small></span></label>
         <div class="fmove"><button type="button" class="btn" id="feUp">Move left</button><button type="button" class="btn" id="feDown">Move right</button><button type="button" class="btn" id="feDel">Delete filter</button></div>
       </div>
@@ -589,7 +596,16 @@ function wordsRe(words) {
   return WORDS.get(words);
 }
 const matchWords = (f, t) => { const re = f.words ? wordsRe(f.words) : null; return !re || re.test(`${t.title || ''}\n${t.notes || ''}`); };
-const matchF = (f, t) => matchWords(f, t) && !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t)) && (!f.repeating || !!t.repeat);
+/* A filter's deadline choice: none (any task), 'has' a deadline, 'soon': a deadline within
+   f.deadlineDays days from today (passed ones too), or 'passed' (open tasks only). */
+const DL_DAYS = 7;
+const matchDl = (f, t) => !f.deadline || !!t.deadline && (f.deadline === 'has'
+  || f.deadline === 'passed' && t.status !== 'completed' && t.deadline < todayKey()
+  || f.deadline === 'soon' && t.deadline <= addDays(todayKey(), f.deadlineDays || DL_DAYS));
+const matchF = (f, t) => matchWords(f, t) && !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t)) && (!f.repeating || !!t.repeat) && matchDl(f, t);
+/* An open task whose deadline has passed, or that is planned (due) after its deadline. */
+const dlLate = (t, tk = todayKey()) => !!t.deadline && t.status !== 'completed' && (t.deadline < tk || !!dueOf(t) && dueOf(t) > t.deadline);
+const dlNote = (t, tk = todayKey()) => !t.deadline || t.status === 'completed' ? '' : t.deadline < tk ? 'it has passed' : dueOf(t) && dueOf(t) > t.deadline ? 'planned after it' : '';
 /* The filters the window shows: the saved ones, or the filter editor's draft while it is open (a
    preview). Only the window reads the draft; the tray, menus and files keep the saved filters. */
 const shownFilters = () => feOpen ? { list: FD, id: FSel } : { list: FILTERS, id: S.filter };
@@ -1058,7 +1074,7 @@ function rowHtml(t, c) {
   const tags = (t.time ? `<span class="tm">${esc(fmtTime(t.time))}</span>` : '')
     + (rt ? `<span class="rpi" data-tip="Repeats ${esc(rt.replace(/^./, ch => ch.toLowerCase()))}" aria-label="Repeats: ${esc(rt)}">${REPEAT_ICON}</span>` : '');
   const due = dueOf(t), drag = movable(t), qa = quickMoves(t, due, c);
-  const dl = (t.deadline ? `<span class="dl${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}" title="Deadline: ${esc(fmtLong(t.deadline))}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
+  const dn = dlNote(t, tk), dl = (t.deadline ? `<span class="dl${dlLate(t, tk) ? ' hot' : ''}" title="Deadline: ${esc(fmtLong(t.deadline))}${dn ? ' · ' + dn : ''}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
   const day = due || 'none', ck = c.ck;
   return `<div class="row${t.key === S.sel || S.picked.has(t.key) ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
     ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
@@ -1133,7 +1149,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function filterTip(f, c) {
   const lists = f.lists.length ? f.lists.map(id => listName(id) || '(missing list)').join(', ') : (SET.hideTesting ? 'All lists except the Tasker Testing lists' : 'All lists');
   const dates = { any: 'With or without a due date', dated: 'Only tasks with a due date', none: 'Only tasks without a due date' }[f.dates] || '';
-  return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates, f.repeating && 'Only repeating tasks',
+  return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates, f.repeating && 'Only repeating tasks', f.deadline && { has: 'Only tasks with a deadline', soon: `Deadline within ${f.deadlineDays || DL_DAYS} days, or passed`, passed: 'Deadline passed' }[f.deadline],
     `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`].filter(Boolean).join('\n');
 }
 
@@ -1151,7 +1167,11 @@ const DUE_SHORTCUTS = [
 const dueEdit = (recs, t, k) => E.edit(recs, t, { ...t, due: k, ...(!k && { time: null }) });
 const canMoveTo = (t, k) => k !== (dueOf(t) || 'none') && (k === 'none' ? !t.repeat : k >= todayKey());
 const movable = t => !t.virtual && t.status !== 'completed';   // can be dragged, picked and quick-moved
-function setDue(t, k) { setRecords(dueEdit(S.records, t, k)); }
+function setDue(t, k) {
+  setRecords(dueEdit(S.records, t, k));
+  /* Moved past its deadline: said once, as it happens (the flag then stays orange). */
+  if (t.deadline && t.status !== 'completed' && k && k > t.deadline && !(dueOf(t) > t.deadline)) toast(`Now planned after its deadline, ${fmtShort(t.deadline)}`);
+}
 /* The due-date window: quick choices and this month and next, from today on (no past dates). */
 let DUE_FOR = null;
 const WEEK_START = (() => { try { const d = new Intl.Locale(navigator.language).getWeekInfo?.() || new Intl.Locale(navigator.language).weekInfo; return (d?.firstDay ?? 7) % 7; } catch { return 0; } })();   // 0 = Sunday
@@ -1394,7 +1414,7 @@ function renderDetail() {
     : `<div class="unsync"><b>Not ${where} yet</b>${lines ? `<table>${lines}</table>` : ''}<div class="ub"><button type="button" class="btn" id="dRevert" title="Back to the version in ${isLocal() ? 'the saved file' : 'Google'}">Undo changes</button></div></div>`;
   const dueText = k ? esc(dayLabel(k)) + (t.time ? ' · ' + esc(fmtTime(t.time)) : '') + (k < tk ? ' · overdue' : '') : 'No date';
   const extraPills = (t.repeat ? `<span class="pill${dot('repeat')}" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '')
-    + (t.deadline ? `<span class="pill${t.deadline < tk && t.status !== 'completed' ? ' hot' : ''}${dot('deadline')}" title="Deadline">${FLAG_ICON} Deadline ${esc(fmtShort(t.deadline))}</span>` : '');
+    + (t.deadline ? `<span class="pill${dlLate(t, tk) ? ' hot' : ''}${dot('deadline')}" title="Deadline">${FLAG_ICON} Deadline ${esc(fmtShort(t.deadline))}${dlNote(t, tk) ? ' · ' + esc(dlNote(t, tk)) : ''}</span>` : '');
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
   $('#detail').innerHTML = `${CLOSE_BTN}
     <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>
@@ -1748,6 +1768,8 @@ function feRender() {
   $('#feWords').value = f.words || '';
   for (const r of document.querySelectorAll('[name=feDates]')) r.checked = r.value === f.dates;
   $('#feRep').checked = !!f.repeating;
+  for (const r of document.querySelectorAll('[name=feDl]')) r.checked = r.value === (f.deadline || '');
+  $('#feDlDays').value = f.deadlineDays || DL_DAYS;
   $('#feDel').disabled = FD.length < 2;
   fePreview();
   $('#feMsg').textContent = inFiles() ? `Saved on ${here()} in ${shownPath('filters.json')}` : 'Saved in this browser.';
@@ -1766,6 +1788,14 @@ $('#feName').addEventListener('input', e => { feCur().name = e.target.value; con
 $('#feWords').addEventListener('input', e => { feCur().words = e.target.value; fePreview(true); });
 $('#feRep').addEventListener('change', e => { const f = feCur(); if (e.target.checked) f.repeating = true; else delete f.repeating; fePreview(); });
 $('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; fePreview(); });
+$('#feDl').addEventListener('change', e => {
+  const f = feCur();
+  if (e.target.id === 'feDlDays') { const n = Math.round(+e.target.value); if (!(n >= 1 && n <= 365)) return; f.deadlineDays = n; f.deadline = 'soon'; }
+  else if (e.target.value) f.deadline = e.target.value; else { delete f.deadline; delete f.deadlineDays; }
+  if (f.deadline !== 'soon') delete f.deadlineDays; else f.deadlineDays ||= DL_DAYS;
+  for (const r of document.querySelectorAll('[name=feDl]')) r.checked = r.value === (f.deadline || '');
+  fePreview();
+});
 const feMove = d => { const i = FD.findIndex(f => f.id === FSel), j = i + d; if (j < 0 || j >= FD.length) return; [FD[i], FD[j]] = [FD[j], FD[i]]; feRender(); };
 $('#feUp').onclick = () => feMove(-1);
 $('#feDown').onclick = () => feMove(1);

@@ -144,7 +144,9 @@ Below the date, the editor has three more fields:
   says the rule in words. A repeating task always has a date (its first time), and a repeat icon in
   the list. Hover over the icon to see the rule.
 - **Deadline.** A date by which it must be done, separate from the day you plan to do it. It shows
-  as a flag after the title, in orange once it has passed. A repeating task can't have a deadline
+  as a flag after the title, in orange once it has passed or when the task is planned (due) after
+  it; the details then say "planned after it", and moving a task past its deadline says so once.
+  Load and the due-date counts still go by the due date only. A repeating task can't have a deadline
   (Google Tasks doesn't allow one).
 
 What these do in Google Tasks:
@@ -179,6 +181,8 @@ The sliders button (or **View → Edit Filters…**) opens the filter editor. Fo
   `Car, very urgent`. A task must contain any one of them, as a whole word and in any case
   ("car" finds "Car wash" but not "cars"). Leave it empty to include every task. Hover over the field for a reminder.
 - **Due date:** all tasks, only tasks with a date, or only tasks without one.
+- **Deadline:** any task, only tasks that have a deadline, tasks whose deadline is within a number of
+  days from today (passed ones included), or open tasks whose deadline has passed.
 - **Only repeating tasks:** tasks with a repeat rule, and the next time each comes up.
 
 Every filter shows its tasks in rows by day, with tasks without a date last, under **Without Due Date**.
