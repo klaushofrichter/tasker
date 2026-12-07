@@ -132,7 +132,8 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
   uploads them to the attachments folder of its Drive folder ("Tasker" by default) and adds a link to
   each to the description. An attachment no task links to any more goes to Drive's trash at the next
   Sync. Before each Sync that sends changes, a backup of everything goes to the backups folder (the
-  last 100 are kept). Tasker asks only for access to the files it makes itself (`drive.file`).
+  last 100 are kept); File → Restore… lists them. The [guide](docs/GUIDE.md#export-and-restore) says
+  which exports and backups are made when. Tasker asks only for access to the files it makes itself (`drive.file`).
 - **Quick rescheduling:** +0 (today), +1, +2 and +7 on overdue tasks (+1, +2, +7 on today's), in
   the list and in the details; drag tasks to another day, several at once with ⌘- or Shift-click
   (the list scrolls when you drag near its edge); or click the date for quick choices (today,

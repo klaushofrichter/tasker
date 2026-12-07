@@ -244,10 +244,11 @@ default) holds two of its own:
   computer may hold the change that links them; so is the whole check when not every list was read.
 - **backups:** before a Sync sends changes, everything is read (completed tasks too) and saved in
   the Export format, gzipped, as `Tasker backup <UTC time>.json.gz`; past 100, the oldest go to the
-  trash. A failure here doesn't stop the sync.
+  trash. A failure here doesn't stop the sync. Restore lists them (`driveBackups`) and downloads
+  the one picked (`download`, through a temporary file).
 
 Both are in `index.html` (`driveBackup`, `cleanAttachments`, `uploadFile`); the Drive calls
-(`driveFolder`, `upload`, `files`, `trash`) are in `google.js`. Deleting a task in Google's own
+(`driveFolder`, `upload`, `files`, `trash`, `download`) are in `google.js`. Deleting a task in Google's own
 apps is enough: its attachments go at the next Sync from Tasker that sends changes.
 
 ## Transport: how the app reaches the MCP server

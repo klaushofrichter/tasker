@@ -298,29 +298,37 @@ and the release notes for the version you have.
 
 ## Export and restore
 
-**File → Export…** writes a complete backup to `Tasker yyyy-mm-dd-hh-mm.json` in Downloads: every
-list and task with all their fields (completed included), from Google Tasks or, with sync off, from
-this Mac, plus filters, settings and unsynced changes. If Google can't be reached, only Tasker's
-local data is exported.
+Tasker writes three kinds of copies of your data. They all have the same content, so Restore reads
+any of them: every list and task with all their fields (completed included), from Google Tasks or,
+with sync off, from this Mac, plus filters, settings and unsynced changes. If Google can't be
+reached, only Tasker's local data goes in.
 
-**File → Restore…** lists your five most recent exports in Downloads (plain or gzip-compressed
-`.json.gz`), or use **Choose file…**, and previews the one you pick. You choose what to restore:
+| Copy | Made when | Where | Kept |
+| --- | --- | --- | --- |
+| **Export** | You choose **File → Export…** | Downloads, `Tasker yyyy-mm-dd-hh-mm.json` | Until you delete it |
+| **Backup before a sync** | Google sync is on and a Sync sends changes (nothing is written when there is nothing to send) | Google Drive: the **backups** folder in Tasker's folder (Settings; **Tasker** by default), `Tasker backup yyyy-mm-ddThh-mm-ssZ.json.gz` (time in UTC, gzip-compressed) | The last 100; older ones go to Drive's trash |
+| **Backup before a restore** | You press **Restore**, before anything is changed | `~/.config/tasker/backups/`, `Tasker yyyy-mm-dd-hh-mm.json` (while you try sample tasks, `~/.config/tasker/sample/backups/`) | Until you delete it |
+
+Nothing else makes a copy: Tasker doesn't back up when it starts or quits. If the backup before a
+sync can't be saved (no Drive access, say), the sync goes ahead and Tasker says so once; if the
+backup before a restore fails, nothing is restored.
+
+**File → Restore…** offers shortcuts to the newest copies:
+
+- **Recent exports in Downloads:** your five most recent.
+- **Latest backups:** the newest backup before a restore, and, with Google sync on, the newest
+  backup in Google Drive.
+
+**Choose file…** opens any export or backup on your computer (plain `.json` or gzip-compressed
+`.json.gz`). With Google sync on, **Backups in Google Drive…** lists every backup there, newest
+first; Tasker downloads the one you pick. Restore previews the file, and you choose what to restore:
 
 - **Filters, settings and unsynced changes:** replace the ones on this Mac. The Google sync setting
   itself stays as it is.
 - **Missing tasks:** open tasks that Tasker no longer has come back as new tasks: ready to Sync
   with Google sync on, saved at once with it off. Lists they need are created when you confirm.
 
-Restore never changes or deletes an existing task, and restoring twice adds nothing new. The
-current state is backed up to `~/.config/tasker/backups/` first (while you try sample tasks, to
-their own folder).
-
-**Backups in Google Drive:** with Google sync on, every Sync that sends changes first saves a
-backup to the **backups** folder of Tasker's Drive folder, as `Tasker backup
-yyyy-mm-ddThh-mm-ssZ.json.gz` (the time in UTC). It is the same as an export, gzip-compressed, so
-**Restore → Choose file…** reads it once you download it from Drive. The last 100 are kept; older
-ones go to Drive's trash. If the backup can't be saved (no Drive access, say), the sync goes ahead
-and Tasker says so once.
+Restore never changes or deletes an existing task, and restoring twice adds nothing new.
 
 ## Menus and keys
 

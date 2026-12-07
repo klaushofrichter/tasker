@@ -685,6 +685,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
       async put(name, b64, parent) { const f = { id: 'D' + ++fd.nd, name, parent, b64, createdTime: new Date().toISOString() }; fd.all.push(f); return { id: f.id, name, url: 'https://drive.google.com/file/d/' + f.id + '/view' }; },
       async files(parent) { return fd.all.filter(x => !x.folder && x.parent === parent && !x.trashed).map(({ id, name, createdTime }) => ({ id, name, createdTime })); },
       async trash(id) { fd.all.find(x => x.id === id).trashed = true; },
+      async get(id) { return new Uint8Array(Buffer.from(fd.all.find(x => x.id === id).b64 || '', 'base64')); },
       in: sub => { const root = fd.all.find(x => x.folder && x.parent === 'root'); const f = root && fd.all.find(x => x.folder && x.name === sub && x.parent === root.id); return f ? fd.all.filter(x => x.parent === f.id) : []; },
     });
   };
@@ -749,9 +750,21 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const trashed = id => !!fd.all.find(f => f.id === id).trashed;
     check(trashed('Dorphan') && trashed('Dlisted'), 'attachments no task links any more go to the trash, those of a deleted list too');
     check(!trashed('Dlinked') && !trashed('Dyoung') && !trashed('Dpending'), 'linked ones stay, so do files under a day old and ones a waiting change links');
+    // Restore: the newest Drive backup as a shortcut, and all of them behind "Backups in Google Drive…"
+    await T.openRestore(); await sleep(20);
+    const latest = d.querySelector('#rsRecent [data-drive]');
+    check(!$('#rsDrive').hidden && latest?.dataset.drive === mine.id && /Latest backups/.test($('#rsRecent').textContent) && /before a sync/.test(latest.textContent), 'Restore offers the newest backup in Google Drive');
+    latest.click(); await sleep(150);
+    check(new RegExp(mine.name.replace(/[.]/g, '\\.')).test($('#rsPrev').textContent) && /Google Tasks: \d+ lists/.test($('#rsPrev').textContent) && !$('#rsGo').disabled, 'it is downloaded and previewed: ' + $('#rsPrev').textContent.slice(0, 80));
+    $('#rsDrive').click(); await sleep(30);
+    const all = [...d.querySelectorAll('#rsRecent [data-drive]')];
+    check(all.length === 100 && all[0].dataset.drive === mine.id && /made before each sync/.test($('#rsRecent').textContent), 'Backups in Google Drive… lists every backup there, newest first');
+    $('#rsCancel').click();
     T.DRIVE = null; await dropTasks(n.key);
     const n0 = fd.all.length; await T.pushRun(); await sleep(20);
     check(fd.all.length === n0, 'without Google sync (no Drive), a sync saves no backup');
+    await T.openRestore(); await sleep(10);
+    check($('#rsDrive').hidden && !d.querySelector('#rsRecent [data-drive]'), 'without Google sync, Restore offers no Drive backups'); $('#rsCancel').click();
   }
   // Delete in the details: last in the button row, red, after a confirmation; hidden at once, deleted at Sync
   {

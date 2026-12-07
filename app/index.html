@@ -213,6 +213,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .rlist button{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;text-align:left;cursor:pointer;font:inherit;font-size:14px;color:var(--ink)}
 .rlist button:hover,.rlist button[aria-current=true]{border-color:var(--acc);background:var(--sel)}
 .rlist small{color:var(--mute);white-space:nowrap}
+.rlist>small{margin-top:6px}.rlist>small:first-child{margin-top:0}
+.rlist.long{max-height:260px;overflow:auto}
 .rprev{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0 0;font-size:14px}
 .rprev.bad{border-color:#c2410c;color:var(--acc-ink)}
 .rprev ul{margin:6px 0 0;padding-left:18px}
@@ -428,11 +430,11 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
 </div>
 <div id="rsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
   <div class="sh" style="width:min(560px,100%)">
-    <h4 id="rsTitle">Restore from an export</h4>
+    <h4 id="rsTitle">Restore from an export or backup</h4>
     <p class="lsum">Restores Tasker's local data and puts back tasks that are missing. Existing tasks are never changed or deleted.</p>
     <div class="rlist" id="rsRecent"></div>
     <input type="file" id="rsFile" accept=".json,.gz,application/json,application/gzip" hidden>
-    <button type="button" class="btn" id="rsChoose">Choose file…</button>
+    <div style="display:flex;gap:8px"><button type="button" class="btn" id="rsChoose">Choose file…</button><button type="button" class="btn" id="rsDrive" hidden>Backups in Google Drive…</button></div>
     <div id="rsPrev"></div>
     <div class="foot"><small id="rsMsg"></small>
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="rsCancel">Cancel</button><button type="button" class="btn pri" id="rsGo" disabled>Restore</button></span></div>
@@ -2154,19 +2156,48 @@ async function exportToFile() {
 }
 let RS = null;
 const backupsShown = () => shownPath('backups');   // where restore backs up (DIR/backups)
+const EXPORT_NAME = /^Tasker \d{4}-\d\d-\d\d-\d\d-\d\d( \(\d+\))?\.json(\.gz)?$/, DRIVE_BACKUP = /^Tasker backup .*\.json\.gz$/;
+const whenShown = iso => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const rsItem = (attr, name, note = '') => `<button type="button" ${attr}><span>${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ''}</button>`;
+/* The newest Tasker exports in `dir`, by name (their names sort by time). */
+async function exportsIn(dir, n) {
+  try { return (await desktop.fs.readdir(dir)).filter(f => f.isFile && EXPORT_NAME.test(f.name)).map(f => f.name).sort().reverse().slice(0, n); } catch { return []; }
+}
+/* Tasker's backups in Google Drive, newest first. */
+async function driveBackups() {
+  return (await drive().files(await driveFolder('backups'))).filter(f => DRIVE_BACKUP.test(f.name)).sort((x, y) => x.name < y.name ? 1 : -1);
+}
+/* The dialog lists shortcuts: the newest exports in Downloads, and the newest backup of each kind
+   (made before a restore, and before a sync in Google Drive); "Backups in Google Drive…" lists them all. */
 async function openRestore() {
   RS = null; $('#rsPrev').innerHTML = ''; $('#rsGo').disabled = true; $('#rsFile').value = '';
   $('#rsMsg').textContent = DIR ? `Your current data is backed up first, to ${backupsShown()}.` : '';
-  $('#rsRecent').innerHTML = '';
-  if (desktop?.fs) {
-    try {
-      const dir = (await desktop.os.homedir()) + '/Downloads';
-      const files = (await desktop.fs.readdir(dir)).filter(f => f.isFile && /^Tasker \d{4}-\d\d-\d\d-\d\d-\d\d( \(\d+\))?\.json(\.gz)?$/.test(f.name)).map(f => f.name).sort().reverse().slice(0, 5);
-      $('#rsRecent').innerHTML = files.length ? `<small style="color:var(--mute)">Recent exports in Downloads</small>` + files.map(n => `<button type="button" data-path="${esc(dir + '/' + n)}"><span>${esc(n)}</span></button>`).join('') : '';
-    } catch {}
-  }
+  const list = $('#rsRecent'); list.innerHTML = ''; list.classList.remove('long');
+  $('#rsDrive').hidden = !usesDrive();
   $('#rsheet').classList.add('open');
+  if (desktop?.fs) {
+    const dl = (await desktop.os.homedir()) + '/Downloads', exp = await exportsIn(dl, 5), [bk] = DIR ? await exportsIn(DIR + '/backups', 1) : [];
+    list.innerHTML = (exp.length ? '<small>Recent exports in Downloads</small>' + exp.map(n => rsItem(`data-path="${esc(dl + '/' + n)}"`, n)).join('') : '')
+      + (bk ? '<small>Latest backups</small>' + rsItem(`data-path="${esc(DIR + '/backups/' + bk)}"`, bk, 'before a restore') : '');
+  }
+  if (usesDrive()) {
+    const at = list.appendChild(document.createElement('div')); at.innerHTML = rsItem('disabled', 'Looking in Google Drive…');
+    try {
+      const [f] = await driveBackups();
+      at.outerHTML = f ? (list.querySelector('[data-path*="/backups/"]') ? '' : '<small>Latest backups</small>') + rsItem(`data-drive="${esc(f.id)}"`, f.name, 'before a sync, ' + whenShown(f.createdTime)) : '';
+    }
+    catch { at.remove(); }
+  }
 }
+/* All of Tasker's backups in Google Drive, in place of the shortcuts. */
+$('#rsDrive').onclick = async () => {
+  const list = $('#rsRecent'); list.classList.add('long'); list.innerHTML = '<small>Looking in Google Drive…</small>';
+  try {
+    const all = await driveBackups(), where = `${SET.driveFolder || 'Tasker'} › backups`;
+    list.innerHTML = all.length ? `<small>Backups in Google Drive (${esc(where)}), made before each sync</small>` + all.map(f => rsItem(`data-drive="${esc(f.id)}"`, f.name, whenShown(f.createdTime))).join('')
+      : `<small>No backups in Google Drive yet (${esc(where)}). Tasker saves one before each sync that sends changes.</small>`;
+  } catch (e) { list.innerHTML = `<small>Google Drive could not be read: ${esc(e.message)}</small>`; }
+};
 /* Restore matches tasks by list, title and due date. */
 const sig = (listId, t) => listId + '\u0000' + (t.title || '') + '\u0000' + (t.due || '').slice(0, 10);
 /* What a restore would add back: open exported tasks that the current backend no longer has (by id, or by title
@@ -2229,10 +2260,17 @@ async function applyImport(d) {
   applyLook(); appMenu(); resolveFilters(); recompute(); render(); updateTray();
 }
 $('#rsRecent').addEventListener('click', async e => {
-  const b = e.target.closest('[data-path]'); if (!b) return;
+  const b = e.target.closest('[data-path],[data-drive]'); if (!b) return;
   document.querySelectorAll('#rsRecent button').forEach(x => x.setAttribute('aria-current', x === b));
-  let bytes; try { bytes = Uint8Array.from(atob(await desktop.fs.readFile(b.dataset.path, 'base64')), c => c.charCodeAt(0)); } catch (err) { return previewRestore('', b.textContent, 'The file could not be read: ' + err.message); }
-  readExportBytes(bytes, b.textContent);
+  const name = b.querySelector('span').textContent;
+  let bytes;
+  if (b.dataset.drive) {
+    $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><p class="lsum">Downloading from Google Drive…</p></div>`;
+    try { bytes = await drive().get(b.dataset.drive); } catch (err) { return previewRestore('', name, 'The backup could not be downloaded from Google Drive: ' + err.message); }
+  } else {
+    try { bytes = Uint8Array.from(atob(await desktop.fs.readFile(b.dataset.path, 'base64')), c => c.charCodeAt(0)); } catch (err) { return previewRestore('', name, 'The file could not be read: ' + err.message); }
+  }
+  readExportBytes(bytes, name);
 });
 $('#rsChoose').onclick = () => $('#rsFile').click();
 $('#rsFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) readExportBytes(new Uint8Array(await f.arrayBuffer()), f.name); });
@@ -2402,7 +2440,7 @@ $('#detail').addEventListener('click', e => {
    "attachments", for files dropped on tasks, and "backups", a copy of everything before each sync
    that writes to Google. With drive.file access Tasker sees only what it made there. */
 const BACKUPS_KEPT = 100, ATTACH_GRACE = 24 * 3600e3;
-let DRIVE = null;   // tests: a stand-in for Google Drive, { folder, put, files, trash }
+let DRIVE = null;   // tests: a stand-in for Google Drive, { folder, put, files, trash, get }
 const realDrive = {
   folder: (name, parent) => gapi.driveFolder(name, parent),
   /* gws uploads from a file, so the bytes go to a temporary one first. */
@@ -2414,6 +2452,13 @@ const realDrive = {
   },
   files: id => gapi.files(id),
   trash: id => gapi.trash(id),
+  /* A file's bytes, through a temporary file (gws downloads to one). */
+  async get(id) {
+    const dir = (await desktop.os.tmpdir()) + '/tasker-download-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), path = dir + '/file';
+    await desktop.fs.mkdir(dir, { recursive: true });
+    try { await gapi.download(id, path); return Uint8Array.from(atob(await desktop.fs.readFile(path, 'base64')), c => c.charCodeAt(0)); }
+    finally { desktop.fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }
+  },
 };
 const drive = () => DRIVE || realDrive;
 const usesDrive = () => !!DRIVE || onGoogle();

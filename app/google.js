@@ -22,6 +22,7 @@
      upload(path, name, folderId) -> { id, name, url }: a file uploaded to Google Drive
      files(folderId) -> [{ id, name, createdTime }]: the files in a folder (not in the trash)
      trash(id)                            moves a file to Drive's trash (Google keeps it 30 days)
+     download(id, path)                   saves a file's content to `path` (a backup, for Restore)
    Drive access is `drive.file`: Tasker sees only the folders and files it made itself.
    Ids: a REST id is the MCP id in base64 (lists and tasks alike), so the two are joined without
    a lookup; the one exception is the default list (listToMcp). */
@@ -236,6 +237,7 @@
         const q = `'${folderId}' in parents and trashed = false and mimeType != '${FOLDER}'`;
         return pages(await gws(['drive', 'files', 'list', '--page-all', '--params', P({ q, fields: 'nextPageToken,files(id,name,createdTime)', pageSize: 1000 })])).flatMap(p => p.files || []);
       },
+      async download(id, path) { await gws(['drive', 'files', 'get', '--params', P({ fileId: id, alt: 'media' }), '-o', path]); },
       async trash(id) { await gws(['drive', 'files', 'update', '--params', P({ fileId: id }), '--json', P({ trashed: true })]); },
       async upload(path, name, folderId) {
         const f = one(await gws(['drive', '+upload', path, '--parent', folderId, '--name', name]));
