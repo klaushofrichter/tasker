@@ -48,6 +48,10 @@ Besides the extra features, Tasker can be used in two ways:
   shared store, so this is also the way to use your tasks on several devices: Tasker on another
   computer, signed in to the same Google account, sees the same tasks.
 
+Tasker is a Claude artifact, and that makes an app that does what you actually want very doable. A
+basic version takes a few prompts; then, as you use it, whenever something isn't right or is
+missing, you ask Claude to add it. The days of off-the-shelf apps are over.
+
 ## Try it first
 
 The first time Tasker opens, it asks where your tasks should live: **Google Tasks**, **only on this
