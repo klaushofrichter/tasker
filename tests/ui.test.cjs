@@ -141,7 +141,8 @@ const { sleep, check, boot } = require('./helpers.cjs');
   check(due() === dk(want), 'In a month');
   $('#dDue').click(); await sleep(10);
   check($('#dsQuick [data-due="month"]').getAttribute('aria-current') === 'true' && $(`#dsCals [data-day="${dk(want)}"]`)?.getAttribute('aria-current') === 'true', 'the current date is marked in quick choices and calendar');
-  const pick = plus(10); $(`#dsCals [data-day="${pick}"]`).click(); await sleep(30);
+  const pick = plus(10); while (!$(`#dsCals [data-day="${pick}"]`) && !$('#dsPrev').disabled) $('#dsPrev').click();   // the window opened on the date's month
+  $(`#dsCals [data-day="${pick}"]`).click(); await sleep(30);
   check(due() === pick && !$('#dsheet').classList.contains('open'), 'a calendar day sets the date and closes');
   $('#dDue').click(); const past = d.querySelector('#dsCals [data-day]:disabled'); if (past) past.click(); await sleep(10);
   check(due() === pick, 'a past day cannot be picked');
@@ -649,6 +650,20 @@ const { sleep, check, boot } = require('./helpers.cjs');
     d.querySelector('#detail .dlp').click(); await sleep(20); d.querySelector(`#dsCals [data-day="${D(0)}"]`).click(); await sleep(30);
     await edit(pk, { due: D(2) }); T.select(pk); await sleep(10);
     check(cur(pk).deadline === D(0) && !asking() && !!warn(), 'a deadline picked before the due date is taken as it is; the details then warn');
+    // the date window can go to later months, and back, but not before this month
+    { const months = () => [...d.querySelectorAll('#dsCals .cal h5')].map(h => h.textContent).join('|'), mo = n => { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() + n); return x; };
+      const name = n => mo(n).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }), key = n => { const x = mo(n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-15`; };
+      $('#dDue').click(); await sleep(20);
+      check(months() === name(0) + '|' + name(1) && $('#dsPrev').disabled && !$('#dsNext').disabled, 'the date window opens on this month and the next; no going back from there');
+      $('#dsNext').click(); $('#dsNext').click(); await sleep(10);
+      check(months() === name(2) + '|' + name(3) && !$('#dsPrev').disabled && $('#dsheet').classList.contains('open'), 'Next shows later months: ' + months());
+      $('#dsPrev').click(); await sleep(10);
+      check(months() === name(1) + '|' + name(2), 'Previous goes back a month');
+      d.querySelector(`#dsCals [data-day="${key(2)}"]`).click(); await sleep(30);
+      check(cur(pk).due === key(2) || asking(), 'a day picked there is taken'); if (asking()) { pickAsk('Cancel'); await sleep(10); }
+      await edit(pk, { due: key(3), deadline: null }); T.select(pk); await sleep(10); $('#dDue').click(); await sleep(20);
+      check(months() === name(3) + '|' + name(4) && !$('#dsPrev').disabled, 'it opens on the month of the task\'s date when that is later');
+      $('#dsCancel').click(); await sleep(10); await edit(pk, { due: D(2), deadline: D(0) }); T.select(pk); await sleep(10); }
     // a link that is not https stands out
     await edit(pk, { notes: 'Old http://plain.example/a and new https://safe.example/b' }); T.select(pk); await sleep(10);
     const as = [...d.querySelectorAll('#detail .notes a')], col = el => w.getComputedStyle(el).color;
@@ -665,6 +680,18 @@ const { sleep, check, boot } = require('./helpers.cjs');
     d.querySelector('[name=feDl][value=passed]').click(); await sleep(10);
     check(d.querySelector('[name=feDl][value=passed]').checked && !d.querySelector('[name=feDl][value=soon]').checked, 'one choice at a time');
     $('#feCancel').click(); await sleep(20);
+  }
+  // a sync shows how far it is: a dot on the ring around the Google button, from the top
+  {
+    const SS = T.S, t = await addTask('Progress check', T.todayKey()), t2 = await addTask('Progress check 2', T.todayKey());
+    const st = $('#syncBtn').style, set = st.setProperty, seen = []; let det = false;
+    st.setProperty = function (k, v) { set.call(this, k, v); if (k === '--p' && T.S.prog != null) seen.push(+v); };
+    const run = T.sync(); det = $('#syncBtn').classList.contains('det') && $('#syncBtn').classList.contains('busy');
+    await run; await sleep(50); st.setProperty = set;
+    check(det && seen.length > 0 && !!$('#syncBtn .prog'), 'while syncing, the Google button shows progress (a dot on the ring)');
+    check(seen.every((v, i) => i === 0 || v >= seen[i - 1]) && seen[0] < seen.at(-1) && seen.at(-1) === 1 && new Set(seen).size >= 5, 'it only moves forward: ' + [...new Set(seen)].join(' → '));
+    check(!$('#syncBtn').classList.contains('det') && !$('#syncBtn').classList.contains('busy'), 'and is gone when the sync is done');
+    T.setRecords(T.E.deleteTask(T.E.deleteTask(SS.records, SS.tasks.find(x => x.title === 'Progress check')), SS.tasks.find(x => x.title === 'Progress check 2'))); await T.sync(); await sleep(50);
   }
   // drag a task onto another day
   {

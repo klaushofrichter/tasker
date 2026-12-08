@@ -85,7 +85,8 @@ own tasks wait untouched, unsynced changes included.
 - **Task details** open on the right. Drag the divider to resize; double-click it to go back to
   50:50. Click the **date** under the title (for example
   "Today · Fri, Dec 4") to change it: a window offers **Today**, **Tomorrow**, **In 2 days**,
-  **In a week** and **In a month**, and a calendar of this month and next. A click sets the date and
+  **In a week** and **In a month**, and a calendar of two months, with **‹** and **›** to go to
+  later months and back (not before this month). It opens on the month of the date the task has. A click sets the date and
   closes the window; past days can't be picked. **No date** removes the date, **Cancel** (or Esc)
   leaves it as it is.
   Under the date are the same quick moves as in the list (**+0**, **+1**, **+2**, **+7**). A deadline
@@ -258,7 +259,9 @@ Tasker has two buttons for Google, and the difference matters:
 | **Refresh** (⌘R, the circular arrow) | Yes: new and changed tasks from Gmail, Calendar or your phone appear | Never. Your changes (orange dots) stay on your Mac. |
 | **Sync** (⌘S, the colored Google button) | Yes, first | Then sends all your changes in one batch |
 
-Nothing goes to Google until you sync. A number on the Google button counts your changes; a dot
+Nothing goes to Google until you sync. While a sync sends changes, the ring around the Google
+button fills clockwise from the top, with a dot at its head, as the sync moves through its steps
+(reading Google, the backup, each change, the reading after). A number on the Google button counts your changes; a dot
 alone means a sync is needed because the
 background check found changes in Google. Hover over either button for a reminder. After a sync, a
 short note under the Google button says how many changes were sent ("Synced 3 changes", or "Nothing

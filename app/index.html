@@ -61,6 +61,14 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));
   animation:sp 1s linear infinite}
 @media(prefers-reduced-motion:reduce){#syncBtn.busy::after{animation:none;background:#4285F4;opacity:.7}}
+/* A sync that sends changes shows how far it is (.det, --p from 0 to 1): the ring fills clockwise
+   from the top, with a dot at its head. */
+@property --p{syntax:'<number>';inherits:true;initial-value:0}
+#syncBtn{transition:--p .35s}
+#syncBtn .prog{display:none}
+#syncBtn.busy.det::after{animation:none;opacity:1;background:conic-gradient(#4285F4 calc(var(--p)*360deg),rgba(66,133,244,.22) 0)}
+#syncBtn.busy.det .prog{display:block;position:absolute;inset:2px;pointer-events:none;transform:rotate(calc(var(--p)*360deg))}
+#syncBtn .prog i{position:absolute;top:-2.5px;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#4285F4;box-shadow:0 0 0 1.5px var(--bar)}
 #syncBtn:disabled{cursor:default}
 /* Briefing */
 .brief{max-height:calc(100vh - 210px);overflow-y:auto;margin:0 -4px;padding:0 4px}
@@ -230,6 +238,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .duebtn::after{content:" ▾";font-size:10px;opacity:.7}
 .dues{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 .cals{display:flex;gap:22px;flex-wrap:wrap}
+.calnav{display:flex;justify-content:space-between;margin:0 0 -26px}.calnav .btn{padding:0 10px;line-height:24px;font-size:16px;position:relative;z-index:1}.cal h5{text-align:center}
 .cal{flex:1;min-width:220px}.cal h5{margin:0 0 6px;font-size:14px}
 .cal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
 .cal .wd{font-size:11px;color:var(--mute);padding:2px 0}
@@ -350,7 +359,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
   <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button></span>
   <button class="ib" id="loadBtn" title="Load: open tasks per day" aria-label="Load"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-4M11 16V7M15 16v-6M19 16v-9"/></svg></button>
   <button class="ib" id="refresh" title="Refresh: get the latest from Google Tasks (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
-  <button class="ib gbtn" id="syncBtn" aria-label="Sync with Google"><svg class="g" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span class="sbadge" hidden></span></button>
+  <button class="ib gbtn" id="syncBtn" aria-label="Sync with Google"><span class="prog" aria-hidden="true"><i></i></span><svg class="g" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span class="sbadge" hidden></span></button>
   <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="ib add" id="addBtn" title="New task (⌘N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New task</span></button>
 </header>
@@ -453,6 +462,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
   <div class="sh" style="width:min(560px,100%)">
     <h4 id="dsTitle">Due date</h4>
     <div class="dues" id="dsQuick" role="group" aria-label="Quick choices"></div>
+    <div class="calnav"><button type="button" class="btn" id="dsPrev" aria-label="Earlier months" title="Earlier months">‹</button><button type="button" class="btn" id="dsNext" aria-label="Later months" title="Later months">›</button></div>
     <div class="cals" id="dsCals"></div>
     <div class="foot"><span><button type="button" class="btn" id="dsClear">No date</button></span><button type="button" class="btn" id="dsCancel">Cancel</button></div>
   </div>
@@ -533,7 +543,7 @@ const lname = l => (l?.title || '').trim();
 const S = { lists: [], remoteLists: [], remote: [], records: {}, tasks: [], conflicts: [], filter: 'default', sel: null, loading: false, syncing: false, error: null, info: null, sample: false, lastLoad: 0, editing: null, account: '',
   needsAccess: false, appLook: false,
   gen: 0, googleAhead: false, checkedAt: 0, checkError: null,   // background check (gen counts finished reads)
-  offerLocal: false, newFields: null, failedRecords: null,
+  offerLocal: false, newFields: null, failedRecords: null, prog: null,
   trying: false, firstRun: false,   // trying: sample tasks in their own folder; firstRun: no Tasker files yet
   doneRepeats: [], upcoming: [], mcp: null, picked: new Set() };   // doneRepeats: completed occurrences of repeating tasks; upcoming: their next ones (E.upcoming); mcp: the MCP server's state; picked: tasks selected together (⌘-click, Shift-click)
 const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google', briefing: true, briefModel: 'sonnet', briefEffort: 'medium', driveFolder: 'Tasker', maxUploadMB: 10 };
@@ -927,6 +937,12 @@ async function refresh(mode = 'manual') {
   return ok;
 }
 
+/* How far a sync that sends changes is, 0 to 1 (null: not known, the ring just turns): reading
+   Google, the backup, each change sent, and the reading after. Shown on the Google button. */
+function setProg(p) {
+  S.prog = p; const gb = $('#syncBtn');
+  gb.style.setProperty('--p', String(p ?? 0)); gb.classList.toggle('det', googleBusy() && p != null);
+}
 async function sync() {
   if (S.firstRun) return false;   // the welcome choice comes first
   if (S.syncing || S.loading) return;
@@ -937,21 +953,24 @@ async function sync() {
     S.syncRun = true; render();
     try { return await refresh('manual'); } finally { S.syncRun = false; render(); }
   }
-  S.syncRun = true; render();
+  S.syncRun = true; setProg(.03); render();
   let ok;
   try { ok = await refresh('sync'); } finally { S.syncRun = false; }
-  if (!ok || S.conflicts.length) { render(); return; }     // the dialog continues with push()
+  if (!ok || S.conflicts.length) { setProg(null); render(); return; }     // the dialog continues with push()
+  setProg(.15);
   await push();
 }
 async function push() {
   S.syncRun = true;
-  try { await pushRun(); } finally { S.syncRun = false; render(); }
+  try { await pushRun(); } finally { S.syncRun = false; setProg(null); render(); }
 }
 async function pushRun() {
   S.syncing = true; S.error = null; render();
   const snap = S.records;
+  if (S.prog == null) setProg(.15);                     // continued from the conflict dialog
   const before = await driveBackup();                   // Google sync only: everything, as it was before
-  const r = await E.push(snap, api());
+  setProg(.25);
+  const r = await E.push(snap, api(), (done, total) => setProg(.25 + .65 * done / total));
   /* What is left: the records as they are now (with sync off, edits go on while this runs), less
      what was sent; see E.settle. */
   S.records = E.settle(S.records, r.results, r.made, snap); saveState();
@@ -966,6 +985,7 @@ async function pushRun() {
   S.syncing = false;
   if (before) cleanAttachments(before, snap, r.results).catch(e => console.warn('attachments', e));
   await refresh('auto');                                // before the message: refresh clears old errors
+  setProg(1);
   if (fails.length) S.error = `${plural(fails.length, 'change')} could not be ${isLocal() ? 'saved' : 'synced'} and ${fails.length === 1 ? 'is' : 'are'} kept for the next ${isLocal() ? 'try' : 'sync'}. ${fails[0].error}`;
   else if (!isLocal()) toast(`Synced ${plural(r.results.length, 'change')}`, $('#syncBtn'));   // a short note, nothing to acknowledge
   render();
@@ -1168,7 +1188,7 @@ function render() {
   $('#sync').classList.toggle('on', np > 0);
   $('#discard').hidden = !np;
   badge.hidden = !need || googleBusy(); badge.textContent = np ? String(np) : '';
-  gb.classList.toggle('busy', googleBusy());
+  gb.classList.toggle('busy', googleBusy()); gb.classList.toggle('det', googleBusy() && S.prog != null);
   gb.title = syncTip(np);
   gb.setAttribute('aria-label', googleBusy() ? 'Syncing with Google' : np ? `Sync ${plural(np, 'change')} with Google` : need ? 'Sync needed' : 'Sync with Google');
   gb.disabled = $('#discard').disabled = S.syncing || S.loading;
@@ -1268,12 +1288,22 @@ function calHtml(y, m, tk, cur) {
   }
   return `<div class="cal"><h5>${esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</h5><div class="g">${cells}</div></div>`;
 }
+/* The window's two months, DUE_FOR.m months from this one; Earlier stops at this month. */
+const CAL_MAX = 120;
+function showCals() {
+  const tk = todayKey(), now = keyDate(tk), m = DUE_FOR.m;
+  $('#dsCals').innerHTML = calHtml(now.getFullYear(), now.getMonth() + m, tk, DUE_FOR.cur) + calHtml(now.getFullYear(), now.getMonth() + m + 1, tk, DUE_FOR.cur);
+  $('#dsPrev').disabled = m <= 0; $('#dsNext').disabled = m >= CAL_MAX;
+}
 function openDue(t, field = 'due') {
   DUE_FOR = { key: t.key, field };
   const dl = field === 'deadline', tk = todayKey(), cur = dl ? t.deadline : dueOf(t), now = keyDate(tk);
   $('#dsTitle').textContent = dl ? 'Deadline' : 'Due date'; $('#dsClear').textContent = dl ? 'No deadline' : 'No date';
   $('#dsQuick').innerHTML = DUE_SHORTCUTS.map(([id, label, fn]) => { const k = fn(); return `<button type="button" data-due="${id}" title="${esc(fmtLong(k))}" aria-current="${cur === k}">${label}</button>`; }).join('');
-  $('#dsCals').innerHTML = calHtml(now.getFullYear(), now.getMonth(), tk, cur) + calHtml(now.getFullYear(), now.getMonth() + 1, tk, cur);
+  /* Two months: the one of the date it has (this month, for none or a past one) and the next. */
+  const c = cur && keyDate(cur);
+  DUE_FOR.m = c ? Math.max(0, (c.getFullYear() - now.getFullYear()) * 12 + c.getMonth() - now.getMonth()) : 0; DUE_FOR.cur = cur;
+  showCals();
   $('#dsClear').hidden = !cur || !dl && !!t.repeat;   // a repeating task always has a date (Google requires one)
   $('#dsheet').classList.add('open');
   ($('#dsCals [aria-current=true]:not(:disabled)') || $('#dsCals .today'))?.focus();   // a past date is shown but can't be picked
@@ -1289,6 +1319,8 @@ function pickDue(k) {
 $('#dsQuick').addEventListener('click', e => { const b = e.target.closest('[data-due]'); if (b) pickDue(DUE_SHORTCUTS.find(x => x[0] === b.dataset.due)[2]()); });
 $('#dsCals').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b && !b.disabled) pickDue(b.dataset.day); });
 $('#dsClear').onclick = () => pickDue(null);
+$('#dsPrev').onclick = () => { if (DUE_FOR && DUE_FOR.m > 0) { DUE_FOR.m--; showCals(); } };
+$('#dsNext').onclick = () => { if (DUE_FOR && DUE_FOR.m < CAL_MAX) { DUE_FOR.m++; showCals(); } };
 $('#dsCancel').onclick = () => closeModal($('#dsheet'));
 const clampDays = v => Math.min(30, Math.max(3, Math.round(+v) || 14));
 

@@ -376,15 +376,17 @@
      A change that takes two calls must not be sent twice when the second fails: a task inserted
      only to replace another is taken back, and a task that was moved keeps the rest of its change
      as a record for its new list (the result says `moved: listId`, `to: the new key`). */
-  async function push(records, api) {
-    const results = [], made = {};
+  async function push(records, api, onStep) {
+    const results = [], made = {}, total = Object.keys(records).length;
+    /* Each record ends in one result; onStep(done, total) lets the caller show how far the push is. */
+    const done = r => { results.push(r); try { onStep?.(results.length, total); } catch { /* the caller's display only */ } };
     /* New lists first: the tasks in them need Google's list id. */
     for (const rec of Object.values(records).filter(r => r.kind === 'list')) {
       try {
         const l = await api.insertList(rec.changes.title);
         made[rec.listId] = l.id;
-        results.push({ key: rec.key, ok: true, id: l.id });
-      } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); }
+        done({ key: rec.key, ok: true, id: l.id });
+      } catch (e) { done({ key: rec.key, ok: false, error: e.message }); }
     }
     const real = id => made[id] || id;
     for (const rec0 of Object.values(records)) {
@@ -394,7 +396,7 @@
         if (isNewList(rec.listId) || isNewList(rec.changes.listId)) throw new Error('Its new list could not be created in Google');
         if (rec.kind === 'delete') {
           await (rec.changes.series ? delSeries(api, rec.listId, rec.id, rec.base || {}) : delIfThere(api, rec.listId, rec.id));
-          results.push({ key: rec.key, ok: true }); continue;
+          done({ key: rec.key, ok: true }); continue;
         }
         const target = rec.changes.listId || rec.listId, moves = rec.kind !== 'create' && target !== rec.listId;
         /* Google can't make an existing task repeat: it is replaced by a new repeating task. */
@@ -408,21 +410,21 @@
           const ch = pickF(rec.changes);
           if (Object.keys(ch).length) {
             try { await writeUpdate(api, { ...rec, listId: target, changes: ch }); }
-            catch (e) { results.push({ key: rec.key, ok: false, error: e.message, moved: target, to: keyOf(target, rec.id) }); continue; }
+            catch (e) { done({ key: rec.key, ok: false, error: e.message, moved: target, to: keyOf(target, rec.id) }); continue; }
           }
         }
         else if (rec.kind === 'create') id = (await api.insert(target, bodyOf(current(rec), true)))?.id;
         else await writeUpdate(api, rec);
-        results.push({ key: rec.key, ok: true, id, ...(id && { to: keyOf(target, id) }), ...(addsRepeat && { replaced: true }) });
-      } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); }
+        done({ key: rec.key, ok: true, id, ...(id && { to: keyOf(target, id) }), ...(addsRepeat && { replaced: true }) });
+      } catch (e) { done({ key: rec.key, ok: false, error: e.message }); }
     }
     const left = settle(records, results, made);
     /* Lists to delete last, with their tasks; not while a task on its way out is still in one. */
     for (const rec of Object.values(records).filter(r => r.kind === 'dellist')) {
       try {
         if (Object.values(left).some(r => movesOut(r, rec.listId))) throw new Error('A task moved out of the list could not be moved, so the list was kept');
-        await api.deleteList(rec.listId); delete left[rec.key]; results.push({ key: rec.key, ok: true });
-      } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); }
+        await api.deleteList(rec.listId); delete left[rec.key]; done({ key: rec.key, ok: true });
+      } catch (e) { done({ key: rec.key, ok: false, error: e.message }); }
     }
     return { records: left, results, made };
   }

@@ -25,7 +25,8 @@ const titles = ts => ts.map(t => t.title).sort();
     eq((await rows(s, recs)).map(x => [x.title, x.listId === B]), [['Oil change', true]], 'a task moved out of a list stays when the list is deleted');
     const stuck = await E.push(recs, failing(s, k => k === 'move'));
     check(stuck.results.every(x => !x.ok) && (await s.lists()).length === 2 && (await all(s)).length === 2, 'the list is kept while that move could not be made');
-    const r = await E.push(recs, s);
+    const steps = []; const r = await E.push(recs, s, (done, total) => steps.push(done + '/' + total));
+    check(steps.length === Object.keys(recs).length && steps.at(-1) === `${steps.length}/${steps.length}` && steps[0] === `1/${steps.length}`, 'push reports each change as it is done: ' + steps.join(' '));
     eq([r.results.every(x => x.ok), titles(await all(s)), (await s.lists()).map(l => l.title)], [true, ['Oil change'], ['Current']], 'push moves it first, then deletes the list with the rest');
     // a task on its way into the list stays where it was
     const s2 = store(), C = (await s2.insertList('C')).id, D = (await s2.insertList('D')).id;
