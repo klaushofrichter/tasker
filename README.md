@@ -171,7 +171,7 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
 
 ## Optional add-on: agent access
 
-Off by default, and not needed to use Tasker. When you turn it on in Settings, AI agents such as
+Off by default, and not needed to use Tasker. When you turn it on (File → Agent Access…), AI agents such as
 Claude Code or Codex can read and change your tasks through a local MCP server, protected by a
 token with scopes (read, change, sync). An agent's change is a local edit: shown at once, marked
 "Not synced yet", undoable. The add-on needs Node.js; a tunnel (Cloudflare or Tailscale) can make

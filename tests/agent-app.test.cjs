@@ -1,5 +1,5 @@
 // Agent access end to end: the app (in jsdom, on the sample tasks), the real helper it starts
-// (Node), and an MCP client over HTTP; with the Settings that turn it on and off. The desktop API
+// (Node), and an MCP client over HTTP; with the Agent Access window that turns it on and off. The desktop API
 // is a stand-in on a temporary folder: files are real files there, spawn starts real processes.
 const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { sleep, check, eq, boot } = require('./helpers.cjs');
@@ -51,12 +51,17 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   const PORT = 48000 + Math.floor(Math.random() * 900); G.defaultPort = PORT;
 
   // ---------- off by default
-  T.openSettings();
+  G.open();
   check(G.config === null && G.bridge === null, 'off by default: no token, no helper');
   check($('#agentMark').hidden, 'no mark in the toolbar');
-  check(/add-on/i.test($('#sAgent h5').textContent) && !$('#sAgOff').hidden && $('#sAgOn').hidden, 'Settings: "Agent access", marked as an add-on, with only its switch');
+  check($('#agsheet').classList.contains('open') && $('#agTitle').textContent === 'Agent Access' && !$('#ssheet').contains($('#sAgent')) && !/agent/i.test($('#ssheet').textContent), 'it has a window of its own; Tasker Settings has nothing about it');
+  const fileMenu = T.platform.menuPopup().map(i => i.label);
+  check(fileMenu.indexOf('Agent Access…') === fileMenu.indexOf('Tasker Settings…') + 1, 'File menu: Agent Access…, after Tasker Settings…');
+  check($('#sAgFor').closest('label').textContent.startsWith('Show setup for'), 'the agent picker reads as instructions, not as a setting');
+  $('#agClose').click(); check(!$('#agsheet').classList.contains('open'), 'Close closes it'); G.open();
+  check(/add-on/i.test($('#agTitleRow').textContent) && !$('#sAgOff').hidden && $('#sAgOn').hidden, 'the window: marked as an add-on, with only its switch');
   check($('#sAgGen').disabled && /installed app/.test($('#sAgNote').textContent), 'in the browser preview it can\'t be turned on, and says why');
-  T.platform.setDesktop(desktopOn()); G.setRoot(ROOT); await G.load(); T.openSettings();
+  T.platform.setDesktop(desktopOn()); G.setRoot(ROOT); await G.load(); G.open();
   check(!$('#sAgGen').disabled && G.config === null && !fs.existsSync(ROOT + '/agent.json') && !fs.existsSync(ROOT + '/agent-bridge.mjs') && procs.length === 0, 'installed, and still off: nothing written, nothing started');
   check(/github\.com\/klaushofrichter\/tasker\/.*AGENT-ACCESS/.test($('#sAgNote a')?.href || ''), 'the note links to the add-on\'s documentation');
 
@@ -72,7 +77,8 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   check(file.token === tok && (fs.statSync(ROOT + '/agent.json').mode & 0o777) === 0o600, 'it is kept in its own file, readable by the person only');
   check(!JSON.stringify(await T.exportData()).includes(tok) && !JSON.stringify(T.SET).includes(tok), 'not in the settings, not in an export');
   check(!$('#agentMark').hidden && /on/i.test($('#agentMark').title), 'a mark in the toolbar says agent access is on');
-  check($('#sAgOff').hidden && !$('#sAgOn').hidden && /127\.0\.0\.1:\d+\/mcp/.test($('#sAgState').textContent), 'Settings shows where it listens');
+  $('#agClose').click(); $('#agentMark').click(); check($('#agsheet').classList.contains('open'), 'a click on the mark opens the window');
+  check($('#sAgOff').hidden && !$('#sAgOn').hidden && /127\.0\.0\.1:\d+\/mcp/.test($('#sAgState').textContent), 'the window shows where it listens');
   check(!d.body.textContent.includes(tok) && $('#sAgTok').textContent.endsWith(tok.slice(-4)), 'the token is shown masked');
   check($('#sAgRead').checked && $('#sAgWrite').checked && !$('#sAgSync').checked, 'the scopes as checkboxes');
 
@@ -100,8 +106,8 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   $('#sAgWrite').click(); await sleep(60);
 
   // ---------- the log
-  T.openSettings();
-  check(/create_task/.test($('#sAgLog').textContent) && /refused/.test($('#sAgLog').textContent), 'Settings lists the latest calls and refusals');
+  G.open();
+  check(/create_task/.test($('#sAgLog').textContent) && /refused/.test($('#sAgLog').textContent), 'the window lists the latest calls and refusals');
   const log = fs.readFileSync(ROOT + '/agent-log.jsonl', 'utf8');
   check(log.trim().split('\n').every(l => JSON.parse(l).at) && /"tool":"create_task"/.test(log) && !log.includes(tok) && !log.includes('Made by an agent'), 'and they are in agent-log.jsonl, without the token or any task text');
 
@@ -129,7 +135,7 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   // the port is taken by another program
   const other = http.createServer(() => {}); await new Promise(r => other.listen(PORT + 2, '127.0.0.1', r));
   $('#sAgPort').value = String(PORT + 2); $('#sAgPort').dispatchEvent(new w.Event('change'));
-  check(await until(() => G.bridge?.state === 'error') && /in use/.test($('#sAgState').textContent) && $('#agentMark').classList.contains('warn'), 'a port in use: Settings and the mark say so');
+  check(await until(() => G.bridge?.state === 'error') && /in use/.test($('#sAgState').textContent) && $('#agentMark').classList.contains('warn'), 'a port in use: the window and the mark say so');
   other.close();
   $('#sAgPort').value = String(P2); $('#sAgPort').dispatchEvent(new w.Event('change'));
   check(await until(() => G.bridge?.state === 'ready'), 'and a free one brings it back');
@@ -157,7 +163,7 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   $('#sAgRemove').click(); await answer('Turn off');
   check(await until(async () => (await post(P2, tok2, { jsonrpc: '2.0', id: 6, method: 'ping' })).status === 0), 'Remove: the service stops');
   check(G.config === null && G.bridge === null && !fs.existsSync(ROOT + '/agent.json') && !fs.existsSync(ROOT + '/agent-bridge.mjs'), 'the token and the helper file are deleted');
-  check($('#agentMark').hidden && !$('#sAgOff').hidden && $('#sAgOn').hidden, 'the mark is gone and Settings is back to its switch');
+  check($('#agentMark').hidden && !$('#sAgOff').hidden && $('#sAgOn').hidden, 'the mark is gone and the window is back to its switch');
 
   // ---------- no Node.js
   T.platform.setDesktop(desktopOn({ node: null }));

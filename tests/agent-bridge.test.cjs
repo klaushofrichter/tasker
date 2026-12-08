@@ -68,7 +68,7 @@ const config = (more = {}) => ({ port: PORT, token: TOKEN, scopes: ['read', 'wri
   const none = await post(rpc('tools/call', { name: 'drop_everything', arguments: {} }));
   check(none.json.error?.code === -32602 && app.calls.every(c => c.tool !== 'drop_everything'), 'an unknown tool never reaches the app');
   const noScope = await post(rpc('tools/call', { name: 'sync', arguments: {} }));
-  check(noScope.json.result.isError === true && /sync/.test(noScope.json.result.content[0].text) && /Settings/.test(noScope.json.result.content[0].text) && app.calls.every(c => c.tool !== 'sync'), 'a tool outside the token\'s scopes is refused, and says which scope is missing');
+  check(noScope.json.result.isError === true && /sync/.test(noScope.json.result.content[0].text) && /Agent Access/.test(noScope.json.result.content[0].text) && app.calls.every(c => c.tool !== 'sync'), 'a tool outside the token\'s scopes is refused, and says which scope is missing');
   const two = await post([rpc('ping', null, 7), rpc('tools/call', { name: 'list_tasks', arguments: {} }, 8)]);
   check(Array.isArray(two.json) && two.json.map(x => x.id).sort().join() === '7,8', 'a batch gets an answer for each request');
   const [slow, fast] = await Promise.all([post(rpc('tools/call', { name: 'list_tasks', arguments: { slow: true } }, 1)), post(rpc('tools/call', { name: 'list_tasks', arguments: {} }, 2))]);
@@ -100,7 +100,7 @@ const config = (more = {}) => ({ port: PORT, token: TOKEN, scopes: ['read', 'wri
   check((await post(rpc('ping'))).status === 401 && (await post(rpc('ping'), { Authorization: 'Bearer ' + T2 })).status === 200, 'a regenerated token: the old one stops working at once');
   const ro = await post(rpc('tools/call', { name: 'create_task', arguments: { title: 'No' } }), { Authorization: 'Bearer ' + T2 });
   check(ro.json.result.isError === true && /write/.test(ro.json.result.content[0].text), 'with only the read scope, a write is refused');
-  check((await post(rpc('ping'), { Authorization: 'Bearer ' + T2, Host: 'tasks.example.org' })).status === 200, 'the public address set in Settings is a Host it accepts');
+  check((await post(rpc('ping'), { Authorization: 'Bearer ' + T2, Host: 'tasks.example.org' })).status === 200, 'the public address set in Tasker is a Host it accepts');
 
   // too many wrong tokens
   let last = 0; for (let i = 0; i < 25; i++) last = (await post(rpc('ping'), { Authorization: 'Bearer nope' + i })).status;

@@ -18,7 +18,7 @@
 | `tests/ui.test.cjs` | The page in the browser preview (mock Google) under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, the due-date window, export/restore (with gzip), the background check and Sync dot, a failed sync keeping its error, the unknown-field warning, About, turning Google sync off and on, the sample tasks and Start using Tasker, the welcome screen, and sign-in in the preview |
 | `tests/agent-bridge.test.cjs` | The agent-access helper, run in Node as Tasker runs it: the MCP handshake, token, scopes, the `Host` and `Origin` checks, the lockout, size limit, a taken port, the app going away |
 | `tests/agent-tools.test.cjs` | Each agent tool on the sample tasks in jsdom: reading, the five deadline cases with each `ifAfterDeadline`, repeats, moves, delete and undo, a write during a sync, sync with a conflict, hidden lists |
-| `tests/agent-app.test.cjs` | Agent access end to end: the app in jsdom, the real helper, an MCP client over HTTP; Settings (off by default, token, scopes, port, public address, snippets, the log, Regenerate, Remove), the toolbar mark, no Node.js |
+| `tests/agent-app.test.cjs` | Agent access end to end: the app in jsdom, the real helper, an MCP client over HTTP; the Agent Access window (off by default, token, scopes, port, public address, snippets, the log, Regenerate, Remove), the toolbar mark, no Node.js |
 | `tests/platform.test.cjs` | Windows and Linux: the preview with `?platform=win32` / `linux` (menu button, Ctrl, wording, tray icon, Ctrl+N), and finding and starting `gws` against a fake desktop API |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
 | `scripts/release-notes.sh` | The release notes, from the commit messages since the previous release |

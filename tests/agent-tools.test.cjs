@@ -1,6 +1,6 @@
 // Agent access, the app's end: each tool, called as the helper calls it (agentCall), on the sample
 // tasks in jsdom. The helper itself is tests/agent-bridge.test.cjs; the two together, and the
-// Settings, are tests/agent-app.test.cjs.
+// Agent Access window, are tests/agent-app.test.cjs.
 const { sleep, check, eq, boot } = require('./helpers.cjs');
 const A = require('../app/agent.js');
 

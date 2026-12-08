@@ -2,7 +2,7 @@
 
 > **This is an add-on, and it is off.** Tasker does not need it. Leave it off unless you want an
 > AI agent, such as Claude Code or Codex, to read and change your tasks. Nothing described here
-> runs, and no file is written, until you generate a token in Settings.
+> runs, and no file is written, until you generate a token under **File → Agent Access…**.
 
 With agent access on, Tasker offers its tasks to agents through an
 [MCP](https://modelcontextprotocol.io) server on your computer. An agent can list tasks, add and
@@ -16,13 +16,16 @@ change them, mark them done and, if you allow it, sync with Google. The tools ar
 
 ## Turn it on
 
-1. Open **Tasker Settings** and find **Agent access**.
+1. Choose **File → Agent Access…** (on Windows and Linux, in the Menu button). It has a window of
+   its own, apart from Tasker Settings.
 2. Choose **Generate token**, then **Turn on**.
-3. Under **Connect**, pick your agent and copy what it shows.
+3. Under **Show setup for**, pick your agent and copy what it shows. This only chooses which
+   instructions you see: any number of agents can use the service at the same time.
 
-While it is on, the toolbar shows a small robot mark. It turns red if the service is not running.
+While it is on, the toolbar shows a small robot mark; a click on it opens the window. It turns red
+if the service is not running.
 
-| In Settings | What it does |
+| In the window | What it does |
 |---|---|
 | **Copy token** | Copies the token. On screen it is shown masked. |
 | **Regenerate** | Makes a new token. The old one stops working at once. |
@@ -32,7 +35,7 @@ While it is on, the toolbar shows a small robot mark. It turns red if the servic
 | **Public address** | Only for a tunnel: see [Beyond this computer](#beyond-this-computer). |
 | **Latest calls** | What agents called, and what was refused. |
 
-Changes in this section apply at once; they don't wait for Save.
+Changes in this window apply at once; there is no Save.
 
 ## What an agent's change looks like
 
@@ -52,7 +55,7 @@ Lists hidden with "Hide the Tasker Testing lists" are hidden from agents as well
 
 ## Connect an agent
 
-Settings shows these with your port and token filled in.
+The window shows these with your port and token filled in.
 
 ### Claude Code, on the same computer
 
@@ -139,10 +142,10 @@ cloudflared tunnel run tasker        # try it
 cloudflared service install          # then keep it running after login
 ```
 
-In Tasker's Settings, set **Public address** to `tasks.example.com`.
+In the Agent Access window, set **Public address** to `tasks.example.com`.
 
 Check it from outside: `curl -i -X POST https://tasks.example.com/mcp` should answer 401 (a 403
-means the public address in Settings doesn't match).
+means the public address in Tasker doesn't match).
 
 - **Turn on "Always Use HTTPS"** for the domain (Cloudflare dashboard: SSL/TLS, Edge Certificates).
   Otherwise the address also answers over plain `http://`, and a client set up that way by mistake
@@ -189,7 +192,7 @@ address public, with the same caution as above.
 
 ## Turn it off
 
-**Remove** in Settings. The token and the helper file are deleted and the service stops. Changes
+**Remove** in the Agent Access window. The token and the helper file are deleted and the service stops. Changes
 an agent made stay, synced or not.
 
 ## If it doesn't work

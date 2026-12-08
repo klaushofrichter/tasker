@@ -14,7 +14,7 @@
   say that the change is waiting for a sync.
 - **Ask before deleting** unless the person named the task to delete.
 - **Three scopes:** `read`, `write`, `sync`. A call outside the token's scopes fails and
-  says which scope is missing; the person changes scopes in Tasker's Settings.
+  says which scope is missing; the person changes scopes in Tasker (File, Agent Access).
 
 ## Due date and deadline
 

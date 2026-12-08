@@ -124,7 +124,7 @@
   say that the change is waiting for a sync.
 - **Ask before deleting** unless the person named the task to delete.
 - **Three scopes:** \`read\`, \`write\`, \`sync\`. A call outside the token's scopes fails and
-  says which scope is missing; the person changes scopes in Tasker's Settings.
+  says which scope is missing; the person changes scopes in Tasker (File, Agent Access).
 
 ## Due date and deadline
 
@@ -307,7 +307,7 @@ The answer says why, and what to do. The common ones:
           const text = (s, isError) => ok({ content: [{ type: 'text', text: s }], ...(isError && { isError: true }) });
           if (!(cfg.scopes || []).includes(tool.scope)) {
             out({ type: 'log', tool: tool.name, refused: 'scope' });
-            return text(`This token does not have the "${tool.scope}" scope, which ${tool.name} needs. The person can allow it in Tasker's Settings, under Agent access. Do not try another way.`, true);
+            return text(`This token does not have the "${tool.scope}" scope, which ${tool.name} needs. The person can allow it in Tasker, under File, Agent Access. Do not try another way.`, true);
           }
           const at = Date.now(), r = await toApp(tool.name, m.params.arguments || {});
           out({ type: 'log', tool: tool.name, ok: !r.error, ms: Date.now() - at });

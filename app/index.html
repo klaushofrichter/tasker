@@ -299,7 +299,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .rpdays button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:50%;width:30px;height:30px;font:inherit;font-size:12px;cursor:pointer}
 .rpdays button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .rpl label{display:flex;align-items:center;gap:5px}.rpl input[type=radio]{accent-color:var(--acc);margin:0}
-.agent{border-top:1px solid var(--line);margin-top:10px;padding-top:14px}.agent h5{margin:0 0 8px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}.agent h5 .pill{font-weight:400}
+#agTitleRow{display:flex;align-items:center;gap:10px}#agTitleRow .pill{font-weight:400}
 .agent .xnote{margin:0 0 10px}.agent .xnote a{color:var(--acc-ink)}.agst{margin:0 0 8px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.agst .warn{color:var(--late-ink)}
 .agrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.agrow code{flex:1;font-size:13px;min-width:120px}
 .agsc{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px;margin:0 0 12px}.agsc label{display:flex;gap:6px;align-items:center;cursor:pointer}.agsc input{accent-color:var(--acc)}
@@ -430,22 +430,6 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
       <label class="fld side"><span>Briefing effort</span><select class="in" id="sBriefEffort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div>
     <label class="chk"><input type="checkbox" id="sConfirmQuit"><span>Ask before quitting with unsynced changes</span></label>
     <label class="chk"><input type="checkbox" id="sHideTest"><span>Hide the “Tasker Testing” lists<small>Removes the development lists (any list named “Tasker Testing…”) from filters, the list picker, “All lists” views and the menu bar.</small></span></label>
-    <div class="agent" id="sAgent">
-      <h5>Agent access <span class="pill">add-on</span></h5>
-      <p class="xnote" id="sAgNote"></p>
-      <div id="sAgOff"><button type="button" class="btn" id="sAgGen">Generate token</button></div>
-      <div id="sAgOn" hidden>
-        <p class="agst"><span id="sAgState"></span> <button type="button" class="btn" id="sAgRestart" hidden>Start again</button></p>
-        <div class="agrow"><code id="sAgTok"></code><button type="button" class="btn" id="sAgCopy">Copy token</button><button type="button" class="btn" id="sAgRegen" title="Replace the token; the current one stops working">Regenerate</button><button type="button" class="btn" id="sAgRemove" title="Delete the token and stop the service">Remove</button></div>
-        <div class="agsc"><span>Agents may</span><label><input type="checkbox" id="sAgRead">Read</label><label><input type="checkbox" id="sAgWrite">Change</label><label title="Send the unsynced changes to Google Tasks"><input type="checkbox" id="sAgSync">Sync with Google</label></div>
-        <label class="fld side"><span>Port<small>On this computer only (127.0.0.1)</small></span><input class="in" type="number" id="sAgPort" min="1024" max="65535" step="1"></label>
-        <label class="fld side"><span>Public address<small>Only if a tunnel of yours carries the service further</small></span><input class="in" id="sAgHost" placeholder="None" spellcheck="false" autocapitalize="off"></label>
-        <label class="fld side"><span>Connect</span><select class="in" id="sAgFor"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="connector">claude.ai connector</option><option value="other">Another agent</option></select></label>
-        <div class="agsnip"><pre id="sAgSnip"></pre><button type="button" class="btn" id="sAgSnipCopy">Copy</button></div>
-        <details class="aglog"><summary>Latest calls</summary><div id="sAgLog"></div></details>
-      </div>
-      <p class="xnote warn" id="sAgMsg"></p>
-    </div>
     <div class="foot"><small id="sMsg"></small>
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="sCancel">Cancel</button><button class="btn pri">Save</button></span></div>
   </form>
@@ -489,6 +473,27 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
     <div class="calnav"><button type="button" class="btn" id="dsPrev" aria-label="Earlier months" title="Earlier months">‹</button><button type="button" class="btn" id="dsNext" aria-label="Later months" title="Later months">›</button></div>
     <div class="cals" id="dsCals"></div>
     <div class="foot"><span><button type="button" class="btn" id="dsClear">No date</button></span><button type="button" class="btn" id="dsCancel">Cancel</button></div>
+  </div>
+</div>
+<div id="agsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="agTitle">
+  <div class="sh">
+    <h4 id="agTitleRow"><span id="agTitle">Agent Access</span> <span class="pill">add-on</span></h4>
+    <div class="agent" id="sAgent">
+      <p class="xnote" id="sAgNote"></p>
+      <div id="sAgOff"><button type="button" class="btn" id="sAgGen">Generate token</button></div>
+      <div id="sAgOn" hidden>
+        <p class="agst"><span id="sAgState"></span> <button type="button" class="btn" id="sAgRestart" hidden>Start again</button></p>
+        <div class="agrow"><code id="sAgTok"></code><button type="button" class="btn" id="sAgCopy">Copy token</button><button type="button" class="btn" id="sAgRegen" title="Replace the token; the current one stops working">Regenerate</button><button type="button" class="btn" id="sAgRemove" title="Delete the token and stop the service">Remove</button></div>
+        <div class="agsc"><span>Agents may</span><label><input type="checkbox" id="sAgRead">Read</label><label><input type="checkbox" id="sAgWrite">Change</label><label title="Send the unsynced changes to Google Tasks"><input type="checkbox" id="sAgSync">Sync with Google</label></div>
+        <label class="fld side"><span>Port<small>On this computer only (127.0.0.1)</small></span><input class="in" type="number" id="sAgPort" min="1024" max="65535" step="1"></label>
+        <label class="fld side"><span>Public address<small>Only if a tunnel of yours carries the service further</small></span><input class="in" id="sAgHost" placeholder="None" spellcheck="false" autocapitalize="off"></label>
+        <label class="fld side"><span>Show setup for</span><select class="in" id="sAgFor"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="connector">claude.ai connector</option><option value="other">Another agent</option></select></label>
+        <div class="agsnip"><pre id="sAgSnip"></pre><button type="button" class="btn" id="sAgSnipCopy">Copy</button></div>
+        <details class="aglog"><summary>Latest calls</summary><div id="sAgLog"></div></details>
+      </div>
+      <p class="xnote warn" id="sAgMsg"></p>
+    </div>
+    <div class="foot"><small>Changes here apply at once.</small><button type="button" class="btn pri" id="agClose">Close</button></div>
   </div>
 </div>
 <div id="lmsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="lmTitle">
@@ -1983,7 +1988,6 @@ function openSettings() {
   fillScope($('#sTray'), 'All tasks with a date', SET.trayFilter);
   const ver = version();
   $('#sMsg').textContent = `Tasker${S.appLook && ver === 'dev' ? '' : ' ' + ver} · ` + (inFiles() ? 'saved in ' + shownPath('settings.json') : 'saved in this browser');
-  $('#sAgMsg').textContent = ''; agentUi();
   $('#ssheet').classList.add('open');
 }
 function settingsAccount() {
@@ -2905,6 +2909,7 @@ function menuTemplate() {
       { label: 'Sync with Google', accelerator: 'CmdOrCtrl+S', enabled: !isLocal(), click: () => sync() },
       { type: 'separator' },
       { label: 'Tasker Settings…', click: () => openSettings() },
+      { label: 'Agent Access…', click: () => openAgent() },
       { label: 'Sign in to Google…', enabled: !S.trying, click: () => signIn() },
       S.trying ? { label: 'Start Using Tasker…', click: () => startUsing() } : { label: 'Try Sample Tasks…', click: () => trySample() },
       { type: 'separator' },
@@ -3035,13 +3040,13 @@ async function demoSetup(settings) { const d = exportData(); await applyImport({
    (agent.js: bridge) that Tasker starts while a token exists; each tool call arrives here as
    agentCall(tool, args) and is done with the functions the window uses, so an agent's change is a
    local edit like any other: shown at once, "not synced yet", undoable. Nothing here runs, and no
-   file is written, until a token is generated in Settings. */
+   file is written, until a token is generated under File → Agent Access…. */
 const AG = TaskerAgent, AGENT_PORT = 47800;
 let AGENT = null;                 // { token, scopes, port, host } while it is on; null: off
 let BRIDGE = null;                // the helper: { proc, state: 'starting' | 'ready' | 'error', error, buf }
 let LAST_PUSH = null;             // what the last sync sent (pushRun), for the sync tool's answer
 const AGENT_KEYS = new Set();     // the unsynced changes an agent made, by task key
-const AGENT_LOG = [];             // the latest calls, newest first (Settings shows them)
+const AGENT_LOG = [];             // the latest calls, newest first (the Agent Access window shows them)
 const agentTouched = key => AGENT_KEYS.has(key) && !!S.records[key];
 const isDay = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && dayKey(keyDate(k)) === k;
 const agentSeen = t => !(SET.hideTesting && isTesting(t.listId));   // lists hidden in the window are hidden from agents
@@ -3240,7 +3245,7 @@ async function agentCall(tool, args = {}) {
   return AGENT_TOOLS[tool](agentArgs(tool, args));
 }
 
-/* ---- the token, the helper and the Settings section ---- */
+/* ---- the token, the helper and the Agent Access window ---- */
 const AGENT_DOCS = GITHUB + '/blob/main/docs/AGENT-ACCESS.md';
 let AGENT_DEFAULT_PORT = AGENT_PORT;
 const agentAvail = () => !!(desktop?.fs && desktop?.childProcess && ROOT);
@@ -3336,7 +3341,7 @@ function agentLog(m) {
   const e = { at: new Date().toISOString(), ...(m.tool && { tool: m.tool }), ...(m.refused ? { refused: m.refused } : { ok: !!m.ok, ms: m.ms }) };
   AGENT_LOG.unshift(e); AGENT_LOG.length = Math.min(AGENT_LOG.length, 50);
   if (agentAvail()) desktop.fs.appendFile(`${ROOT}/agent-log.jsonl`, JSON.stringify(e) + '\n', 'utf8').catch(() => {});
-  if ($('#ssheet').classList.contains('open')) agentLogUi();
+  if ($('#agsheet').classList.contains('open')) agentLogUi();
 }
 async function agentTrimLog() {
   try {
@@ -3359,7 +3364,7 @@ function agentLogUi() {
   const why = { token: 'wrong or missing token', scope: 'scope not allowed', origin: 'call from a web page', host: 'unknown address' };
   $('#sAgLog').innerHTML = AGENT_LOG.length ? AGENT_LOG.slice(0, 20).map(e => `<div>${esc(when(e.at))} · ${esc(e.tool || 'request')} · ${e.refused ? 'refused: ' + esc(why[e.refused] || e.refused) : e.ok ? 'done' : 'failed'}</div>`).join('') : 'No calls yet.';
 }
-/* The Settings section and the toolbar mark, as things are now. */
+/* The Agent Access window and the toolbar mark, as things are now. */
 function agentUi() {
   const mark = $('#agentMark'), bad = !!AGENT && BRIDGE?.state !== 'ready' && BRIDGE?.state !== 'starting';
   mark.hidden = !AGENT; mark.classList.toggle('warn', bad);
@@ -3378,7 +3383,7 @@ function agentUi() {
   $('#sAgSnip').textContent = agentSnippet($('#sAgFor').value, true);
   agentLogUi();
 }
-/* Everything in the section applies at once (the token is not a setting that Save writes). */
+/* Everything in the window applies at once: there is no Save. */
 async function agentSet(change) {
   $('#sAgMsg').textContent = '';
   AGENT = { ...AGENT, ...change };
@@ -3410,7 +3415,10 @@ for (const [id, scope] of [['#sAgRead', 'read'], ['#sAgWrite', 'write'], ['#sAgS
   $(id).onchange = e => agentSet({ scopes: AG.SCOPES.filter(s => s === scope ? e.target.checked : AGENT.scopes.includes(s)) });
 $('#sAgPort').onchange = e => { const p = fitPort(e.target.value); if (!p) { $('#sAgMsg').textContent = 'The port is a number from 1024 to 65535.'; e.target.value = AGENT.port; return; } agentSet({ port: p }); };
 $('#sAgHost').onchange = e => { const h = fitHost(e.target.value); if (h === null) { $('#sAgMsg').textContent = 'The public address is a host name, such as tasks.example.com.'; return; } e.target.value = h; agentSet({ host: h }); };
-$('#agentMark').onclick = () => openSettings();
+/* The add-on's own window (File → Agent Access…), apart from Tasker Settings. */
+function openAgent() { $('#sAgMsg').textContent = ''; agentUi(); $('#agsheet').classList.add('open'); }
+$('#agClose').onclick = () => closeModal($('#agsheet'));
+$('#agentMark').onclick = () => openAgent();
 
 function demoConflict() {
   const t = S.tasks.find(x => x.title.startsWith('Book flights'));
@@ -3437,7 +3445,7 @@ async function sample() {
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
   const real = fn => () => { const sm = S.sample; S.sample = false; return fn().finally(() => { S.sample = sm; }); };   // run as outside the preview
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, open: openAgent } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();
