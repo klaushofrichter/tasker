@@ -177,9 +177,9 @@ Claude's dialog varies. If it offers request headers instead of an API key, add 
 Claude doesn't let you edit a saved key or header. After **Regenerate**, remove the connector and
 add it again.
 
-**Claude Duet** uses the same connector: once it is added as above, Duet can read tasks and
-change them (tried in December 2026). As with every agent, it can sync only if the token has the
-sync scope.
+**Claude Duet** needs no setup of its own: it picks up the connector you added in claude.ai, and
+can then read tasks and change them (tried in December 2026). As with every agent, it can sync
+only if the token has the sync scope.
 
 ![The setup for a claude.ai connector](images/agent-access-connector.png)
 
