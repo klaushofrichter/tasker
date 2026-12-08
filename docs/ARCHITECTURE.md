@@ -254,16 +254,20 @@ Some changes take two calls, and the second can fail (the write quota, the MCP s
 reach). The change then stays queued, so the first call must not happen again at the next sync:
 
 - **A new task with a time or deadline** (REST insert, then MCP `update_task`), or a repeating one
-  made completed: when the second call fails, `google.js` deletes the task again (`undo`).
+  made completed: when the second call fails, `google.js` deletes the task again (`undo`). While
+  the MCP server is known to be out of reach, such a task is not made in the first place.
 - **A repeat added to an existing task**, which replaces it (insert, then delete): when the old
-  task can't be deleted, the engine takes the new one back (`replaceTask`).
+  task can't be deleted, the engine takes the new one back (`replaceTask`). Taking back a
+  repeating task means ending its series first (`delSeries`, also used by Delete → All).
 - **A move with other changes** (move, then update): the task stays moved, and the rest of the
   change becomes a record for the task in its new list. `push` reports it as `{ ok: false, moved,
   to }`.
 - **A new list with tasks:** the tasks left over carry Google's id for the list afterwards.
 
-`push` returns `{ records, results, made }`; the app applies the last two to its own records with
-`E.settle` (they may have changed meanwhile), and to the filters and the selection.
+`push` returns `{ records, results, made }`. What a push leaves of a record set is worked out in
+one place, `E.settle`: `push` uses it for the records it returns, and the app applies it to its
+own records (they may have changed meanwhile). A result's `to` is the key the task has from now
+on, which the app uses to keep it selected; `made` also goes to the filters.
 
 ## Google Drive: attachments and backups
 
@@ -280,10 +284,12 @@ default) holds two of its own:
   computer may hold the change that links them; so is the whole check when not every list was read.
 - **backups:** before a Sync sends changes, everything is read (completed tasks too) and saved in
   the Export format, gzipped, as `Tasker backup <UTC time>.json.gz`; past 100, the oldest go to the
-  trash. A failure here doesn't stop the sync. Restore lists them (`driveBackups`) and downloads
+  trash (after the upload, without holding up the sync). A failure here doesn't stop the sync. Restore lists them (`driveBackups`) and downloads
   the one picked (`download`, through a temporary file).
 
-Both are in `index.html` (`driveBackup`, `cleanAttachments`, `uploadFile`); the Drive calls
+Both are in `index.html` (`driveBackup`, `cleanAttachments`, `uploadFile`). The ids of Tasker's
+folders are kept for a minute (`driveFolder`), so a sync or a batch of dropped files looks each
+up once. The Drive calls
 (`driveFolder`, `upload`, `files`, `trash`, `download`) are in `google.js`. Deleting a task in Google's own
 apps is enough: its attachments go at the next Sync from Tasker that sends changes.
 

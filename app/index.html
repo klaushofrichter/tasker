@@ -621,6 +621,7 @@ const curF = () => { const s = shownFilters(); return s.list.find(f => f.id === 
 const ALL = { lists: [], dates: 'any' };   // every list (still minus hidden test lists)
 const openDated = f => S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && matchF(f || ALL, t));
 const dueNow = () => openDated().filter(t => dueOf(t) <= todayKey()).length;
+const relist = fn => FILTERS.map(f => ({ ...f, lists: f.lists.map(fn) }));   // the filters, each list reference through fn
 function resolveFilters() {
   let changed = false;
   for (const f of FILTERS) f.lists = f.lists.map(x => { if (!x.startsWith('title:')) return x; const l = S.lists.find(l => lname(l) === x.slice(6)); if (l) { changed = true; return l.id; } return x; });
@@ -667,6 +668,7 @@ function run(args) {
 }
 /* Tasker's own gws profile, apart from the user's everyday gws login. */
 const profileDir = async () => (await desktop.os.homedir()) + '/.config/gws-tasker';
+const downloadsDir = async () => (await desktop.os.homedir()) + '/Downloads';
 const profileEnv = dir => ['GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + dir, 'GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file'];
 const gwsText = s => s.replace(/Using keyring backend:.*\n?/g, '').trim();   // its output without the keyring notice
 const { one } = TaskerGoogle;   // gws output: its JSON, after any notice lines
@@ -806,7 +808,7 @@ async function initGws() {
   run(['auth', 'status']).then(o => { S.account = one(o)?.user || ''; render(); }).catch(() => {});
 }
 /* A backend's lists and tasks. completed: also completed and hidden tasks (for export). From Google,
-   fields Tasker doesn't know (see E.KNOWN) are noted for a warning. */
+   fields Tasker doesn't know (see E.KNOWN) are noted for a warning. blind: see lastExtras. */
 async function fetchFrom(b, completed, { extras = true, repeats = false } = {}) {
   const all = await b.lists(), lists = all.slice(0, MAX_LISTS);   // past the limit: the first ones, said once
   if (all.length > MAX_LISTS && S.listsCut !== all.length) { S.listsCut = all.length; S.info = `There are ${all.length} lists; Tasker shows the first ${MAX_LISTS}.`; }
@@ -820,7 +822,7 @@ async function fetchFrom(b, completed, { extras = true, repeats = false } = {}) 
     const fresh = [...E.unknownFields(lists, E.KNOWN.list), ...E.unknownFields(tasks, E.KNOWN.task)].filter(f => !(SET.ackFields || []).includes(f));
     if (fresh.join() !== (S.newFields || []).join()) { S.newFields = fresh; render(); }
   }
-  return { lists, tasks, done, cut: all.length > MAX_LISTS };
+  return { lists, tasks, done, cut: all.length > MAX_LISTS, blind: extras ? lastExtras(tasks) : 0 };
 }
 /* Times, repeats and deadlines the MCP server couldn't give this time (extra: null, "not known"):
    the last known ones are filled in. Returns how many tasks are still without. */
@@ -833,7 +835,6 @@ function lastExtras(tasks) {
 async function fetchRemote({ completed = false } = {}) {
   const b = api(), r = await fetchFrom(b, completed, { repeats: true });
   setLists(r.lists);
-  lastExtras(r.tasks);
   if (r.done) S.doneRepeats = r.done;
   S.mcp = b.mcpState?.() || null;
   return r.tasks;
@@ -926,12 +927,12 @@ async function pushRun() {
   for (const x of r.results) if (x.ok && recs[x.key] === snap[x.key]) delete recs[x.key];
   /* What is left knows the lists the sync made by Google's ids, and a task it moved by its new list. */
   S.records = E.settle(recs, r.results, r.made); saveState();
-  if (Object.keys(r.made).length && FILTERS.some(f => f.lists.some(x => r.made[x]))) {
-    FILTERS = FILTERS.map(f => ({ ...f, lists: f.lists.map(x => r.made[x] || x) })); saveFilters().catch(() => {});
+  if (FILTERS.some(f => f.lists.some(x => r.made[x]))) {
+    FILTERS = relist(x => r.made[x] || x); saveFilters().catch(() => {});
   }
   /* The task shown in the details stays selected under the key it has from now on. */
-  const mine = r.results.find(x => x.key === S.sel && (x.ok ? x.id && x.listId : x.to));
-  if (mine) { const key = mine.ok ? E.keyOf(mine.listId, mine.id) : mine.to; if (S.anchor === S.sel) S.anchor = key; S.sel = key; }
+  const to = r.results.find(x => x.key === S.sel)?.to;
+  if (to) { if (S.anchor === S.sel) S.anchor = to; S.sel = to; }
   const fails = r.results.filter(x => !x.ok);
   S.failedRecords = fails.length ? S.records : null;   // not retried automatically until something changes
   S.syncing = false;
@@ -1896,7 +1897,7 @@ $('#sform').addEventListener('submit', async e => {
    On:  everything on this Mac is added to Google Tasks (E.copyAll: lists matched by name, tasks
         already there skipped), then Tasker syncs with Google, in the foreground. If that fails or
         the person cancels, Tasker stays on this Mac.
-   Off: unsynced changes are synced first; then this Mac gets an exact copy of Google Tasks (every
+   Off: unsynced changes are synced first; then this Mac gets a copy of Google Tasks (every
         field kept) and Tasker stops using Google. Google keeps its copy.
    Filters refer to lists by name across the switch, since list ids differ. */
 const backendName = (b = SET.backend) => b === 'local' ? here() : 'Google Tasks';
@@ -1928,7 +1929,7 @@ async function switchBackend(to) {
   if (!ok) return false;
   $('#ssheet').classList.remove('open');
   /* The filters name their lists by title across the switch (the ids differ); only once the copy is made. */
-  const titled = lists => FILTERS.map(f => ({ ...f, lists: f.lists.map(x => x.startsWith('title:') ? x : 'title:' + (lname(lists.find(l => l.id === x)) || x)) }));
+  const titled = lists => relist(x => x.startsWith('title:') ? x : 'title:' + (lname(lists.find(l => l.id === x)) || x));
   let msg;
   try {
     if (to === 'google') {
@@ -1942,10 +1943,9 @@ async function switchBackend(to) {
       let lists, tasks, note = '';
       google.retryMcp?.();
       try {
-        tasks = await fetchFrom(google, true); lists = tasks.lists; tasks = tasks.tasks;
-        /* Times, repeats and deadlines the MCP server didn't give (extra: null): the last known,
-           and for the rest the copy would be without them, so that is asked first. */
-        const blind = lastExtras(tasks);
+        /* Where the MCP server gave no times, repeats and deadlines and none are known from
+           before (blind), the copy would be without them, so that is asked first. */
+        let blind; ({ lists, tasks, blind } = await fetchFrom(google, true));
         if (blind) {
           busy();
           const go = await ask('Copy without times, repeats and deadlines?', `Google's Tasks MCP server can't be read right now, so ${plural(blind, 'task')} would be copied to ${here()} without ${blind === 1 ? 'its' : 'their'} time, repeat and deadline. Google sync is still on; try again in a minute, or turn it off without them.`,
@@ -2069,7 +2069,7 @@ async function signIn() {
     return render();
   }
   ENV = profileEnv(dir);            // from now on gws runs with Tasker's profile
-  TOKEN = null; gapi.retryMcp();    // the account may be another one: no token of the last sign-in
+  TOKEN = null; gapi.retryMcp(); FOLDERS.clear();   // the account may be another one: no token or Drive folder of the last sign-in
   S.account = one(await run(['auth', 'status']).catch(() => '{}'))?.user || '';
   S.error = null; S.offerLocal = false; S.info = `Signed in to Google${S.account ? ' as ' + S.account : ''}.`;
   if (!isLocal() && !S.trying) return refresh('manual');
@@ -2151,8 +2151,7 @@ function exportData(google = null) {
 /* Everything in the current backend (completed tasks too), every field as the backend returns it. */
 async function fetchAll() {
   const r = await fetchFrom(api(), true);
-  const blind = lastExtras(r.tasks);   // without the MCP server: the last known times, repeats and deadlines
-  return { source: isLocal() ? 'local' : 'google', lists: r.lists, tasks: r.tasks, cut: r.cut, ...(blind && { blind }) };
+  return { source: isLocal() ? 'local' : 'google', lists: r.lists, tasks: r.tasks, cut: r.cut, ...(r.blind && { blind: r.blind }) };
 }
 /* Checks an export file and returns { data } or { error }. */
 function readExport(text) {
@@ -2167,11 +2166,15 @@ function readExport(text) {
 /* Exports are written as plain JSON; Restore also takes gzip-compressed ones (such as a .json.gz),
    recognised by the gzip signature rather than the name. */
 async function exportText(bytes) {
-  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new TextDecoder().decode(bytes);
-  const reader = new ReadableStream({ start(c) { c.enqueue(bytes); c.close(); } }).pipeThrough(new DecompressionStream('gzip')).getReader();
-  const parts = [];
-  for (let r; !(r = await reader.read()).done;) parts.push(r.value);
-  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  return new TextDecoder().decode(bytes[0] === 0x1f && bytes[1] === 0x8b ? await pump(bytes, new DecompressionStream('gzip')) : bytes);
+}
+/* Bytes through a stream transform (gzip, one way or the other), as bytes. */
+async function pump(bytes, transform) {
+  const reader = new ReadableStream({ start(c) { c.enqueue(bytes); c.close(); } }).pipeThrough(transform).getReader();
+  const parts = []; let n = 0;
+  for (let r; !(r = await reader.read()).done;) { parts.push(r.value); n += r.value.length; }
+  const out = new Uint8Array(n); let i = 0; for (const p of parts) { out.set(p, i); i += p.length; }
+  return out;
 }
 async function readExportBytes(bytes, name) {
   let text = '';
@@ -2195,12 +2198,12 @@ async function writeExport(dir) {
 async function exportToFile() {
   if (!desktop?.fs) { S.info = 'Export works in the installed app.'; return render(); }
   try {
-    const { path, google, note } = await writeExport((await desktop.os.homedir()) + '/Downloads');
+    const { path, google, note } = await writeExport(await downloadsDir());
     S.info = `Exported ${google ? plural(google.tasks.length, 'task') + ' in ' + plural(google.lists.length, 'list') + ' and local data' : 'local data'} to ${path.replace(/^.*\/Downloads\//, 'Downloads/')}.` + note;
     render(); desktop.shell.showItemInFolder(path).catch(() => {});
   } catch (e) { S.error = 'Export failed: ' + e.message; render(); }
 }
-let RS = null;
+let RS = null, RS_DRIVE = null;   // the export picked; Tasker's backups in Drive, as read for this opening
 const backupsShown = () => shownPath('backups');   // where restore backs up (DIR/backups)
 const EXPORT_NAME = /^Tasker \d{4}-\d\d-\d\d-\d\d-\d\d( \(\d+\))?\.json(\.gz)?$/, DRIVE_BACKUP = /^Tasker backup .*\.json\.gz$/;
 const whenShown = iso => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -2210,8 +2213,8 @@ async function exportsIn(dir, n) {
   try { return (await desktop.fs.readdir(dir)).filter(f => f.isFile && EXPORT_NAME.test(f.name)).map(f => f.name).sort().reverse().slice(0, n); } catch { return []; }
 }
 /* Tasker's backups in Google Drive, newest first. */
-async function driveBackups() {
-  return (await drive().files(await driveFolder('backups'))).filter(f => DRIVE_BACKUP.test(f.name)).sort((x, y) => x.name < y.name ? 1 : -1);
+async function driveBackups(folder) {
+  return (await drive().files(folder || await driveFolder('backups'))).filter(f => DRIVE_BACKUP.test(f.name)).sort((x, y) => x.name < y.name ? 1 : -1);
 }
 /* The dialog lists shortcuts: the newest exports in Downloads, and the newest backup of each kind
    (made before a restore, and before a sync in Google Drive); "Backups in Google Drive…" lists them all. */
@@ -2221,28 +2224,27 @@ async function openRestore() {
   const list = $('#rsRecent'); list.innerHTML = ''; list.classList.remove('long');
   $('#rsDrive').hidden = !usesDrive();
   $('#rsheet').classList.add('open');
+  RS_DRIVE = usesDrive() ? driveBackups() : null; RS_DRIVE?.catch(() => {});   // meanwhile
+  let bk;
   if (desktop?.fs) {
-    const dl = (await desktop.os.homedir()) + '/Downloads', exp = await exportsIn(dl, 5), [bk] = DIR ? await exportsIn(DIR + '/backups', 1) : [];
+    const dl = await downloadsDir(), exp = await exportsIn(dl, 5); [bk] = DIR ? await exportsIn(DIR + '/backups', 1) : [];
     list.innerHTML = (exp.length ? '<small>Recent exports in Downloads</small>' + exp.map(n => rsItem(`data-path="${esc(dl + '/' + n)}"`, n)).join('') : '')
       + (bk ? '<small>Latest backups</small>' + rsItem(`data-path="${esc(DIR + '/backups/' + bk)}"`, bk, 'before a restore') : '');
   }
-  if (usesDrive()) {
+  if (RS_DRIVE) {
     const at = list.appendChild(document.createElement('div')); at.innerHTML = rsItem('disabled', 'Looking in Google Drive…');
-    try {
-      const [f] = await driveBackups();
-      at.outerHTML = f ? (list.querySelector('[data-path*="/backups/"]') ? '' : '<small>Latest backups</small>') + rsItem(`data-drive="${esc(f.id)}"`, f.name, 'before a sync, ' + whenShown(f.createdTime)) : '';
-    }
-    catch { at.remove(); }
+    const [f] = await RS_DRIVE.catch(() => []);
+    at.outerHTML = f ? (bk ? '' : '<small>Latest backups</small>') + rsItem(`data-drive="${esc(f.id)}"`, f.name, 'before a sync, ' + whenShown(f.createdTime)) : '';
   }
 }
 /* All of Tasker's backups in Google Drive, in place of the shortcuts. */
 $('#rsDrive').onclick = async () => {
   const list = $('#rsRecent'); list.classList.add('long'); list.innerHTML = '<small>Looking in Google Drive…</small>';
   try {
-    const all = await driveBackups(), where = `${SET.driveFolder || 'Tasker'} › backups`;
+    const all = await (RS_DRIVE ||= driveBackups()), where = `${SET.driveFolder || 'Tasker'} › backups`;
     list.innerHTML = all.length ? `<small>Backups in Google Drive (${esc(where)}), made before each sync</small>` + all.map(f => rsItem(`data-drive="${esc(f.id)}"`, f.name, whenShown(f.createdTime))).join('')
       : `<small>No backups in Google Drive yet (${esc(where)}). Tasker saves one before each sync that sends changes.</small>`;
-  } catch (e) { list.innerHTML = `<small>Google Drive could not be read: ${esc(e.message)}</small>`; }
+  } catch (e) { RS_DRIVE = null; list.innerHTML = `<small>Google Drive could not be read: ${esc(e.message)}</small>`; }   // read again at the next click
 };
 /* Restore matches tasks by list, title and due date. */
 const sig = (listId, t) => listId + '\u0000' + (t.title || '') + '\u0000' + (t.due || '').slice(0, 10);
@@ -2314,7 +2316,7 @@ $('#rsRecent').addEventListener('click', async e => {
     $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><p class="lsum">Downloading from Google Drive…</p></div>`;
     try { bytes = await drive().get(b.dataset.drive); } catch (err) { return previewRestore('', name, 'The backup could not be downloaded from Google Drive: ' + err.message); }
   } else {
-    try { bytes = Uint8Array.from(atob(await desktop.fs.readFile(b.dataset.path, 'base64')), c => c.charCodeAt(0)); } catch (err) { return previewRestore('', name, 'The file could not be read: ' + err.message); }
+    try { bytes = await readBytes(b.dataset.path); } catch (err) { return previewRestore('', name, 'The file could not be read: ' + err.message); }
   }
   readExportBytes(bytes, name);
 });
@@ -2490,37 +2492,43 @@ let DRIVE = null;   // tests: a stand-in for Google Drive, { folder, put, files,
 const realDrive = {
   folder: (name, parent) => gapi.driveFolder(name, parent),
   /* gws uploads from a file, so the bytes go to a temporary one first. */
-  async put(name, b64, folderId) {
-    const dir = (await desktop.os.tmpdir()) + '/tasker-upload-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), path = dir + '/' + name.replace(/[\\/:]/g, '_');
-    await desktop.fs.mkdir(dir, { recursive: true });
-    try { await desktop.fs.writeFile(path, b64, 'base64'); return await gapi.upload(path, name, folderId); }
-    finally { desktop.fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }
-  },
+  put: (name, b64, folderId) => inTmp('upload', async dir => {
+    const path = dir + '/' + name.replace(/[\\/:]/g, '_');
+    await desktop.fs.writeFile(path, b64, 'base64');
+    return gapi.upload(path, name, folderId);
+  }),
   files: id => gapi.files(id),
   trash: id => gapi.trash(id),
   /* A file's bytes, through a temporary file (gws downloads to one). */
-  async get(id) {
-    const dir = (await desktop.os.tmpdir()) + '/tasker-download-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), path = dir + '/file';
-    await desktop.fs.mkdir(dir, { recursive: true });
-    try { await gapi.download(id, path); return Uint8Array.from(atob(await desktop.fs.readFile(path, 'base64')), c => c.charCodeAt(0)); }
-    finally { desktop.fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }
-  },
+  get: id => inTmp('download', async dir => { await gapi.download(id, dir + '/file'); return readBytes(dir + '/file'); }),
 };
+/* Runs fn with a temporary directory of its own, which is removed afterwards. */
+async function inTmp(kind, fn) {
+  const dir = `${await desktop.os.tmpdir()}/tasker-${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  await desktop.fs.mkdir(dir, { recursive: true });
+  try { return await fn(dir); } finally { desktop.fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }
+}
+const readBytes = async path => Uint8Array.from(atob(await desktop.fs.readFile(path, 'base64')), c => c.charCodeAt(0));
 const drive = () => DRIVE || realDrive;
 const usesDrive = () => !!DRIVE || onGoogle();
-async function driveFolder(sub) {
-  const root = await drive().folder(SET.driveFolder || 'Tasker', 'root');
-  return drive().folder(sub, root);
+/* Tasker's folder in Drive, or one in it: a promise of its id. Finding one takes a gws call, and
+   a sync asks for two of them, a batch of dropped files for the same one each: an id is kept
+   for a minute (not longer: the folder may be moved to the trash in Drive). */
+const FOLDERS = new Map();
+function driveFolder(sub) {
+  const name = SET.driveFolder || 'Tasker', d = drive();
+  const kept = (key, find) => {
+    const c = FOLDERS.get(key);
+    if (c && c.d === d && Date.now() - c.at < 60e3) return c.id;
+    const id = find(); FOLDERS.set(key, { id, d, at: Date.now() });
+    id.catch(() => FOLDERS.delete(key));
+    return id;
+  };
+  const root = () => kept(name, () => d.folder(name, 'root'));
+  return sub ? kept(name + '/' + sub, async () => d.folder(sub, await root())) : root();
 }
 const driveNeedsAccess = e => /insufficient|scope|403|not been used|disabled/i.test(e.message);
-async function gzip(text) {
-  const bytes = new TextEncoder().encode(text);
-  const reader = new ReadableStream({ start(c) { c.enqueue(bytes); c.close(); } }).pipeThrough(new CompressionStream('gzip')).getReader();
-  const parts = []; let n = 0;
-  for (let r; !(r = await reader.read()).done;) { parts.push(r.value); n += r.value.length; }
-  const out = new Uint8Array(n); let i = 0; for (const p of parts) { out.set(p, i); i += p.length; }
-  return out;
-}
+const gzip = text => pump(new TextEncoder().encode(text), new CompressionStream('gzip'));
 const b64Of = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
 /* Before a sync writes to Google: everything (completed tasks too), in the Export format, gzipped,
@@ -2534,9 +2542,10 @@ async function driveBackup() {
     const b64 = b64Of(await gzip(JSON.stringify(exportData(all))));
     const folder = await driveFolder('backups');
     const when = new Date().toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-');
-    await drive().put(`Tasker backup ${when}.json.gz`, b64, folder);
-    const old = (await drive().files(folder)).filter(f => /^Tasker backup .*\.json\.gz$/.test(f.name)).sort((x, y) => x.name < y.name ? -1 : 1);
-    for (const f of old.slice(0, Math.max(0, old.length - BACKUPS_KEPT))) await drive().trash(f.id);
+    const d = drive();
+    await d.put(`Tasker backup ${when}.json.gz`, b64, folder);
+    /* The oldest past the number kept go to the trash; the sync doesn't wait for that. */
+    driveBackups(folder).then(async old => { for (const f of old.slice(BACKUPS_KEPT).reverse()) await d.trash(f.id); }).catch(e => console.warn('backups', e));
   } catch (e) {
     if (!S.backupWarned) {
       S.backupWarned = true;
@@ -2916,7 +2925,8 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); }, signIn: () => { const sm = S.sample; S.sample = false; return signIn().finally(() => { S.sample = sm; }); }, get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask };   // browser preview only: lets tests reach the sample data
+  const real = fn => () => { const sm = S.sample; S.sample = false; return fn().finally(() => { S.sample = sm; }); };   // run as outside the preview
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

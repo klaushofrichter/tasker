@@ -58,10 +58,8 @@ const titles = ts => ts.map(t => t.title).sort();
     await add(s, A, { title: 'Make me repeat', due: '2026-12-07' });
     const t = (await rows(s))[0];
     const recs = E.edit({}, t, { ...t, repeat: 'FREQ=WEEKLY;BYDAY=MO' });
-    let fail = true;
-    const r1 = await E.push(recs, failing(s, (k, a) => k === 'del' && a[1] === t.id && fail));
+    const r1 = await E.push(recs, failing(s, (k, a) => k === 'del' && a[1] === t.id));
     eq([r1.results[0].ok, (await all(s)).map(q => [q.title, E.fieldsOf(q).repeat])], [false, [['Make me repeat', null]]], 'a repeat added by replacing the task: when the old one can\'t be deleted, the new one is taken back');
-    fail = false;
     const r2 = await E.push(r1.records, s);
     eq([r2.results[0].ok, (await all(s)).map(q => [q.title, E.fieldsOf(q).repeat])], [true, [['Make me repeat', 'FREQ=WEEKLY;BYDAY=MO']]], 'so the next sync leaves one repeating task, not two');
   }
@@ -72,13 +70,11 @@ const titles = ts => ts.map(t => t.title).sort();
     const l = E.createList({}, 'Trips');
     let recs = E.create(l.records, task({ title: 'Book hotel' }, l.listId)).records;
     const made = E.create(recs, task({ title: 'Rent car' }, l.listId)); recs = made.records;
-    let fail = true;
-    const r1 = await E.push(recs, failing(s, (k, a) => k === 'insert' && a[1].title === 'Rent car' && fail));
+    const r1 = await E.push(recs, failing(s, (k, a) => k === 'insert' && a[1].title === 'Rent car'));
     const real = (await s.lists())[0].id;
     eq([r1.made[l.listId] === real, Object.keys(r1.records), r1.records[made.key].listId === real], [true, [made.key], true], 'the list and one task are made; the failed task is left with the new list\'s id');
     const st = E.settle(recs, r1.results.filter(x => !x.ok), r1.made);   // as the app does: its own records, less what was sent
     check(Object.values(st).filter(r => r.kind === 'create').every(r => r.listId === real), 'settle gives the app\'s records the new list id too');
-    fail = false;
     const r2 = await E.push(r1.records, s);
     eq([r2.results.map(x => x.ok), titles(await all(s)), (await s.lists()).length], [[true], ['Book hotel', 'Rent car'], 1], 'the next sync adds it to that list');
   }

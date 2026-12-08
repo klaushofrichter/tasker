@@ -3,8 +3,8 @@
 const { sleep, check, results, boot } = require('./helpers.cjs');
 
 /* A fake desktop API: files that exist, what commands print, and what was spawned. */
-/* answers(args) -> what a spawned command prints before it exits with 0 (without it, a spawned
-   command never ends, as before). */
+/* answers(args) -> what a spawned command prints before it exits with 0; without it, a spawned
+   command never ends. */
 function fakeDesktop({ home, files = [], exec = {}, real = {}, answers = null }) {
   const spawned = [];
   return {
@@ -15,8 +15,8 @@ function fakeDesktop({ home, files = [], exec = {}, real = {}, answers = null })
       exec: async cmd => { if (!(cmd in exec)) throw new Error('ENOENT'); return { stdout: exec[cmd], stderr: '', code: 0 }; },
       spawn: (cmd, args, opts) => {
         spawned.push({ cmd, args, opts });
-        const out = answers ? answers(args) : null;
-        return { stdout: { on(ev, cb) { if (answers && ev === 'data' && out) setTimeout(() => cb(out), 0); } }, stderr: { on() {} }, on(ev, cb) { if (answers && ev === 'close') setTimeout(() => cb(0), 5); }, kill: async () => {} };
+        const out = answers?.(args);
+        return { stdout: { on(ev, cb) { if (ev === 'data' && out) setTimeout(() => cb(out), 0); } }, stderr: { on() {} }, on(ev, cb) { if (answers && ev === 'close') setTimeout(() => cb(0), 5); }, kill: async () => {} };
       },
     },
   };

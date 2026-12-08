@@ -66,14 +66,15 @@ async function mcp(name, args) {
   else if (name !== 'list_task_lists') refuse(name);
   calls++; return rawMcp(name, args);
 }
-let mcpDown = false;   // a scenario can take the MCP server away
-let mcpBlind = false;  // or have it list no tasks (as it did for the default list under a wrong id)
-let breaks = null;     // or make single calls fail: breaks('mcp' | 'gws', name or args, arguments) -> true
-const broken = (...a) => breaks?.(...a) ? Promise.reject(new Error('Internal error encountered.')) : null;
-const G = googleBackend({ gws: a => broken('gws', a) || gws(a), mcp: (n, a) => mcpDown ? Promise.reject(Object.assign(new Error('fetch failed'), { unavailable: true }))
-  : mcpBlind && n === 'list_tasks' ? Promise.resolve({ tasks: [] }) : broken('mcp', n, a) || mcp(n, a), tz: () => TZ });
+/* A scenario can answer calls to the MCP server itself: fault(name, args) -> a promise, or nothing. */
+let fault = null;
+const down = () => Promise.reject(Object.assign(new Error('fetch failed'), { unavailable: true }));   // the server is away
+const blind = n => n === 'list_tasks' && Promise.resolve({ tasks: [] });   // it lists no tasks (as it did for the default list under a wrong id)
+const fails = tool => n => n === tool && Promise.reject(new Error('Internal error encountered.'));     // one of its tools fails
+const G = googleBackend({ gws, mcp: (n, a) => fault?.(n, a) || mcp(n, a), tz: () => TZ });
 
 /* ---------- helpers ---------- */
+const memStore = () => E.localStore({ read: async () => null, write: async () => {} });   // a store for tasks on this computer, in memory
 let pass = 0, fail = 0;
 const eq = (a, b, m) => { const A = JSON.stringify(a), B = JSON.stringify(b); if (A !== B) throw new Error(`${m}: expected ${B}, got ${A}`); };
 const ok = (c, m) => { if (!c) throw new Error(m); };
@@ -118,7 +119,7 @@ async function wipe() {
   throw new Error('the test lists could not be emptied: ' + rest.join('; '));
 }
 async function scenario(name, fn) {
-  try { mcpDown = mcpBlind = false; breaks = null; G.retryMcp(); await wipe(); await fn(); pass++; console.log('  ✓', name); }
+  try { fault = null; G.retryMcp(); await wipe(); await fn(); pass++; console.log('  ✓', name); }
   catch (e) { fail++; console.log('  ✗', name, '\n      ', e.message); }
 }
 
@@ -221,7 +222,7 @@ async function scenario(name, fn) {
       t = await change(t, { repeat: null });
       eq(F(t).repeat, `FREQ=DAILY;UNTIL=${D(2).replace(/-/g, '')}`, 'ends on its date');
       t = await change(t, { status: 'completed' });
-      eq(E.upcoming(E.view(await G.recentRepeats([LIST]).then(r => r.map(x => ({ ...x, listId: LIST }))), {})).filter(u => u.title === 'Stop me'), [], 'no next occurrence');
+      eq(E.upcoming(E.view(await G.recentRepeats([LIST]), {})).filter(u => u.title === 'Stop me'), [], 'no next occurrence');
     });
 
     await scenario('delete: a one-off task, and one Google deleted already', async () => {
@@ -262,7 +263,7 @@ async function scenario(name, fn) {
       let t = await make({ title: 'Water plants', due: D(0), time: '08:00', repeat: 'FREQ=DAILY' });
       t = await change(t, { status: 'completed' });
       eq([F(t).status, F(t).repeat], ['completed', 'FREQ=DAILY'], 'completed, still repeating');
-      const done = (await G.recentRepeats([LIST])).map(x => ({ ...x, listId: LIST }));
+      const done = await G.recentRepeats([LIST]);
       ok(done.some(x => x.title === 'Water plants'), 'recentRepeats finds it');
       const up = E.upcoming(E.view([...await remote(), ...done], {})).filter(u => u.title === 'Water plants');
       eq(up.map(u => [u.due, u.time]), [[D(1), '08:00']], 'the next occurrence, with its time');
@@ -301,7 +302,7 @@ async function scenario(name, fn) {
     });
 
     await scenario('turning sync on: a repeating task done before becomes one series, not one per occurrence', async () => {
-      const local = E.localStore({ read: async () => null, write: async () => {} });
+      const local = memStore();
       const ll = await local.insertList(TEST_LIST);
       const base = { title: 'Water plants', notes: '', time: null, deadline: null, repeat: 'FREQ=DAILY' };
       await local.insert(ll.id, E.bodyOf({ ...base, due: D(-2), status: 'completed' }, true));
@@ -317,7 +318,7 @@ async function scenario(name, fn) {
     });
 
     await scenario('turning sync on: a finished repeating task keeps going in Google', async () => {
-      const local = E.localStore({ read: async () => null, write: async () => {} });
+      const local = memStore();
       const ll = await local.insertList(TEST_LIST);
       const base = { title: 'Stretch', notes: '', time: null, deadline: null, repeat: 'FREQ=DAILY' };
       await local.insert(ll.id, E.bodyOf({ ...base, due: D(-2), status: 'completed' }, true));
@@ -346,7 +347,7 @@ async function scenario(name, fn) {
 
     await scenario('the MCP server out of reach: REST edits still sync, new fields are not lost', async () => {
       const t = await make({ title: 'Offline extras', due: D(1), time: '10:00', repeat: 'FREQ=DAILY' });
-      mcpDown = true;
+      fault = down;
       const r = await remote();
       ok(r.every(x => x.extra === null), 'extras unknown');
       const view = E.view([t], {})[0];
@@ -357,7 +358,7 @@ async function scenario(name, fn) {
       ok(!e.results[0].ok && /MCP server/.test(e.results[0].error), 'a time change waits, with a clear message');
       const u = await E.push(E.edit({}, view, { ...view, due: null }), G);
       ok(!u.results[0].ok && /MCP server/.test(u.results[0].error), 'removing a date waits too (the MCP server may hold it)');
-      mcpDown = false; G.retryMcp();
+      fault = null; G.retryMcp();
       const back = await byTitle('Offline extras 2');
       eq([F(back).time, F(back).repeat], ['10:00', 'FREQ=DAILY'], 'time and repeat untouched');
     });
@@ -366,41 +367,41 @@ async function scenario(name, fn) {
       await make({ title: 'Blind 1', due: D(1), time: '10:00' });
       await make({ title: 'Blind 2', due: D(2), repeat: 'FREQ=DAILY' });
       eq(G.mcpState().mismatch, [], 'no warning while both agree');
-      mcpBlind = true;
+      fault = blind;
       const r = await remote();
       ok(r.every(x => x.extra === null), 'extras unknown, not empty');
       eq(G.mcpState().mismatch, [{ listId: LIST, missing: 2, total: 2 }], 'the list is named in the warning');
-      mcpBlind = false;
+      fault = null;
       await remote();
       eq(G.mcpState().mismatch, [], 'gone once they agree again');
     });
 
     await scenario('a new task whose time could not be set is not left behind: the next sync makes one, not two', async () => {
       const { records } = E.create({}, { title: 'Dentist', notes: '', due: D(2), status: 'needsAction', time: '09:30', repeat: null, deadline: null, listId: LIST });
-      breaks = (kind, name) => kind === 'mcp' && name === 'update_task';
+      fault = fails('update_task');
       const r1 = await E.push(records, G);
       ok(!r1.results[0].ok && Object.keys(r1.records).length === 1, 'the change is kept');
       eq((await remote(LIST, true)).filter(x => x.title === 'Dentist').length, 0, 'the task made by the first call is taken back');
-      breaks = null;
+      fault = null;
       await pushOk(r1.records);
       eq((await remote(LIST, true)).filter(x => x.title === 'Dentist').map(x => [F(x).due, F(x).time]), [[D(2), '09:30']], 'one task after the next sync');
     });
 
     await scenario('a new repeating task made completed, completing fails: nothing is left behind', async () => {
       const { records } = E.create({}, { title: 'Done already', notes: '', due: D(0), status: 'completed', time: null, repeat: 'FREQ=DAILY', deadline: null, listId: LIST });
-      breaks = (kind, name) => kind === 'mcp' && name === 'complete_task';
+      fault = fails('complete_task');
       const r1 = await E.push(records, G);
       ok(!r1.results[0].ok, 'the change is kept');
-      breaks = null;
+      fault = null;
       eq((await remote(LIST, true)).filter(x => x.title === 'Done already').length, 0, 'no occurrence of it is left, open or completed');
     });
 
     await scenario('a move whose second call fails: the task is in its new list, and the rest of the change follows it', async () => {
       const t = await make({ title: 'Move and time', due: D(1) });
       const view = E.view([t], {})[0];
-      breaks = (kind, name) => kind === 'mcp' && name === 'update_task';
+      fault = fails('update_task');
       const r1 = await E.push(E.edit({}, view, { ...view, time: '10:00', listId: LIST2 }), G);
-      breaks = null;
+      fault = null;
       const key = E.keyOf(LIST2, t.id);
       ok(!r1.results[0].ok && r1.results[0].moved === LIST2 && r1.records[key], 'the record is the moved task\'s: ' + JSON.stringify(r1.results[0]));
       const now = await remote(LIST2);
@@ -412,7 +413,7 @@ async function scenario(name, fn) {
     await scenario('delete a whole series that has completed occurrences: no next occurrence', async () => {
       let t = await make({ title: 'Gym', due: D(0), repeat: 'FREQ=DAILY' });
       t = await change(t, { status: 'completed' });
-      const next = async (recs = {}, also = []) => E.upcoming(E.view([...await remote(), ...(await G.recentRepeats([LIST])).map(x => ({ ...x, listId: LIST }))], recs), { also }).filter(u => u.title.startsWith('Gym')).map(u => u.due);
+      const next = async (recs = {}, also = []) => E.upcoming(E.view([...await remote(), ...await G.recentRepeats([LIST])], recs), { also }).filter(u => u.title.startsWith('Gym')).map(u => u.due);
       eq(await next(), [D(1)], 'the next time shows while Google has it only as a rule');
       if (LIVE) return;   // the rest needs the day to come
       fake.advance(D(1));
@@ -438,7 +439,7 @@ async function scenario(name, fn) {
       fake.advance(D(1));
       const open = (await remote()).find(x => x.title === 'Report');
       await change(open, { repeat: 'FREQ=WEEKLY;BYDAY=TU' });
-      const done = (await G.recentRepeats([LIST])).map(x => ({ ...x, listId: LIST }));
+      const done = await G.recentRepeats([LIST]);
       eq(done.filter(x => x.title === 'Report').map(x => E.fieldsOf(x).repeat), ['FREQ=WEEKLY;BYDAY=TU'], 'one rule for the series');
       eq(E.upcoming(E.view([...await remote(), ...done], {})).filter(u => u.title === 'Report'), [], 'no stand-in beside the open occurrence');
     });
@@ -447,7 +448,7 @@ async function scenario(name, fn) {
       await make({ title: 'Copy timed', due: D(1), time: '07:30' });
       await make({ title: 'Copy repeat', due: D(0), repeat: 'FREQ=MONTHLY;BYDAY=1MO', time: '18:00' });
       await make({ title: 'Copy deadline', deadline: D(9) });
-      const local = E.localStore({ read: async () => null, write: async () => {} });
+      const local = memStore();
       const only = l => l.id === LIST;
       await E.copyAll(G, local, { only });
       const ll = (await local.lists()).find(l => l.title === TEST_LIST);

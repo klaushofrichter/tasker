@@ -5,7 +5,7 @@
 | Path | What it is |
 | --- | --- |
 | `app/index.html` | The whole app: markup, styles, UI, `gws` bridge, backend switching (Google sync on/off), background check, export/restore, desktop integration |
-| `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document; `replace` makes it an exact copy, used when turning Google sync off), `copyAll` (used when turning Google sync on) and `KNOWN`, every field of the Google Tasks API. No UI, no I/O of its own: the backend and the file access come in as objects. |
+| `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document; `replace` makes it a copy of another backend, used when turning Google sync off), `copyAll` (used when turning Google sync on) and `KNOWN`, every field of the Google Tasks API. No UI, no I/O of its own: the backend and the file access come in as objects. |
 | `app/google.js` | The Google backend: the REST API through `gws` joined with Google's Tasks MCP server for times, repeats and deadlines. See [ARCHITECTURE.md](ARCHITECTURE.md). |
 | `tests/repeat.test.cjs` | Repeat rules: the encoding, Google's form, next dates, plain words, next occurrences |
 | `tests/engine.test.cjs` | The engine with the local store: deleting a list, changes that fail halfway, repeats with sync off, next occurrences |

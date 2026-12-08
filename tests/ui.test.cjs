@@ -6,6 +6,9 @@ const { sleep, check, boot } = require('./helpers.cjs');
   /* A test task in the first list (today's date view needs ones of its own), and taking them away. */
   const addTask = async (title, due = null) => { const m = T.E.create(T.S.records, { title, notes: '', due, status: 'needsAction', listId: T.S.lists[0].id }); T.setRecords(m.records); await sleep(20); return T.S.tasks.find(t => t.key === m.key); };
   const dropTasks = async (...keys) => { T.setRecords(keys.reduce((r, k) => T.E.revert(r, k), T.S.records)); await sleep(20); };
+  /* The question dialog: wait for it, and press one of its buttons by its label. */
+  const waitAsk = async () => { for (let i = 0; i < 20 && !$('#asheet').classList.contains('open'); i++) await sleep(5); };
+  const pickAsk = label => { for (const b of d.querySelectorAll('#askB button')) if (b.textContent === label) return b.click(); throw new Error('no button ' + label); };
   check(d.querySelectorAll('.row').length > 0, 'rows render (' + d.querySelectorAll('.row').length + ')');
   check([...d.querySelectorAll('.chip')].map(c => c.firstChild.textContent).join(',') === 'Default,No date', 'filter chips');
   // toggle done locally
@@ -297,7 +300,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const SS = T.S, gOpen = () => SS.sampleStore.filter(t => t.status !== 'completed').length, gAll = SS.sampleStore.length;
     const shownBefore = SS.tasks.length, listsBefore = SS.sampleLists.length, openBefore = gOpen(), nextBefore = SS.upcoming.map(u => u.title + ' ' + u.due);
-    const pick = label => [...d.querySelectorAll('#askB button')].find(b => b.textContent === label).click();
+    
     // an unsynced change is synced first
     const t1 = SS.tasks.find(t => t.listId === 'b');
     T.setRecords(T.E.edit(SS.records, t1, { ...t1, title: t1.title + ' (edited before turning sync off)' })); await sleep(20);
@@ -305,9 +308,9 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check($('#sStore').textContent === 'in this browser', 'Settings: the browser preview keeps local tasks in this browser, not in a file');
     $('#sSync').checked = false; $('#sform').requestSubmit(); await sleep(50);
     check(/Sync 1 change first/.test($('#askT').textContent), 'turning off asks to sync pending changes first');
-    pick('Sync and turn off'); await sleep(200);
+    pickAsk('Sync and turn off'); await sleep(200);
     check(/Turn off Google sync/.test($('#askT').textContent), 'then confirms turning off');
-    pick('Turn off sync'); await sleep(300);
+    pickAsk('Turn off sync'); await sleep(300);
     const store = T.localStore();
     check(T.SET.backend === 'local' && T.api === store && $('#acct').textContent === 'Tasks on this Mac' && $('#syncBtn').hidden, 'sync is off, no Google button');
     check(SS.sampleStore.some(t => t.title.endsWith('(edited before turning sync off)')), 'the pending change reached Google first');
@@ -321,14 +324,14 @@ const { sleep, check, boot } = require('./helpers.cjs');
     // turning on while Google can't be reached: stays on this Mac
     const keep = SS.sampleLists; SS.sampleLists = null;
     T.openSettings(); $('#sSync').checked = true; $('#sform').requestSubmit(); await sleep(50);
-    pick('Turn on and sync'); await sleep(300);
+    pickAsk('Turn on and sync'); await sleep(300);
     check(T.SET.backend === 'local' && /could not be turned on.*continues on this Mac/.test(SS.error || ''), 'failed sign-in keeps working on this Mac: ' + SS.error);
     check(T.FILTERS.some(f => f.lists.length) && T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:'))) && d.querySelectorAll('.row').length > 0, 'and the filters still show their lists: ' + JSON.stringify(T.FILTERS.map(f => f.lists)));
     SS.sampleLists = keep; SS.error = null;
     // turning on: the new task is added to Google, nothing doubled
     T.openSettings(); $('#sSync').checked = true; $('#sform').requestSubmit(); await sleep(50);
     check(/Turn on Google sync/.test($('#askT').textContent) && /added to Google Tasks/.test($('#askX').textContent), 'turning on explains the sync');
-    pick('Turn on and sync'); await sleep(300);
+    pickAsk('Turn on and sync'); await sleep(300);
     check(T.SET.backend === 'google' && gOpen() === openBefore + 1 && SS.sampleStore.some(t => t.title === 'Made on this Mac'), 'turning on adds only what is new to Google');
     check(/Added 1 task from this Mac/.test(SS.info || ''), 'reports what was added: ' + SS.info);
     check(T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:') || !SS.lists.some(l => l.title === x.slice(6)))), 'filters still point at their lists');
@@ -677,9 +680,10 @@ const { sleep, check, boot } = require('./helpers.cjs');
   }
   /* A stand-in for Google Drive: folders, files (D1, D2, … as uploaded) and the trash. */
   const fakeDrive = () => {
-    const fd = { all: [], nf: 0, nd: 0 };
+    const fd = { all: [], nf: 0, nd: 0, asked: 0 };   // asked: how often a folder was looked up
     return Object.assign(fd, {
       async folder(name, parent) {
+        fd.asked++;
         let f = fd.all.find(x => x.folder && x.name === name && x.parent === parent && !x.trashed);
         if (!f) fd.all.push(f = { id: 'F' + ++fd.nf, name, parent, folder: true });
         return f.id;
@@ -688,6 +692,12 @@ const { sleep, check, boot } = require('./helpers.cjs');
       async files(parent) { return fd.all.filter(x => !x.folder && x.parent === parent && !x.trashed).map(({ id, name, createdTime }) => ({ id, name, createdTime })); },
       async trash(id) { fd.all.find(x => x.id === id).trashed = true; },
       async get(id) { return new Uint8Array(Buffer.from(fd.all.find(x => x.id === id).b64 || '', 'base64')); },
+      /* A file in attachments (three days old unless told otherwise); returns the line that links it. */
+      async attach(id, createdTime = new Date(Date.now() - 3 * 864e5).toISOString()) {
+        fd.all.push({ id, name: id + '.pdf', parent: await fd.folder('attachments', await fd.folder('Tasker', 'root')), createdTime });
+        return `${id}.pdf (https://drive.google.com/file/d/${id}/view)`;
+      },
+      trashed: id => !!fd.all.find(x => x.id === id).trashed,
       in: sub => { const root = fd.all.find(x => x.folder && x.parent === 'root'); const f = root && fd.all.find(x => x.folder && x.name === sub && x.parent === root.id); return f ? fd.all.filter(x => x.parent === f.id) : []; },
     });
   };
@@ -697,7 +707,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const fd = fakeDrive(); T.DRIVE = fd;
     const up = { get length() { return fd.in('attachments').length; }, join: () => fd.in('attachments').map(f => f.name).join() };
     const file = name => new w.File(['x'], name);
-    const answer = async yes => { for (let i = 0; i < 20 && !$('#asheet').classList.contains('open'); i++) await sleep(5); d.querySelector(yes ? '#askB .pri' : '#askB .btn:not(.pri)').click(); };
+    const answer = async yes => { await waitAsk(); d.querySelector(yes ? '#askB .pri' : '#askB .btn:not(.pri)').click(); };
     T.S.sel = null; T.S.picked.clear();
     await T.dropFiles([file('a.pdf')]); await sleep(10);
     check(!$('#asheet').classList.contains('open') && !up.length, 'with no task selected, a drop asks nothing and uploads nothing');
@@ -729,10 +739,10 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const SS = T.S, fd = fakeDrive(); T.DRIVE = fd;
     const old = new Date(Date.now() - 3 * 864e5).toISOString();
-    const att = await fd.folder('attachments', await fd.folder('Tasker', 'root')), bak = await fd.folder('backups', await fd.folder('Tasker', 'root'));
+    const bak = await fd.folder('backups', await fd.folder('Tasker', 'root'));
     for (let i = 0; i < 100; i++) fd.all.push({ id: 'B' + i, name: `Tasker backup 2025-01-01T00-00-${String(i).padStart(2, '0')}Z.json.gz`, parent: bak, createdTime: old });
-    const add = (id, createdTime = old) => fd.all.push({ id, name: id + '.pdf', parent: att, createdTime });
-    add('Dlinked'); add('Dorphan'); add('Dyoung', new Date().toISOString()); add('Dlisted'); add('Dpending');
+    for (const id of ['Dlinked', 'Dorphan', 'Dlisted', 'Dpending']) await fd.attach(id);
+    await fd.attach('Dyoung', new Date().toISOString());
     const lists = SS.lists.filter(l => !l.pending), keepL = lists[0], dropL = lists[lists.length - 1];
     const g1 = SS.sampleStore.find(t => t.listId === keepL.id && t.status !== 'completed' && !SS.records[t.key]);
     const g2 = SS.sampleStore.find(t => t.listId === dropL.id);
@@ -742,16 +752,17 @@ const { sleep, check, boot } = require('./helpers.cjs');
     T.setRecords(T.E.deleteList(SS.records, dropL.id)); await sleep(20);
     const local = SS.records[n.key]; delete SS.records[n.key];   // stays unsent: only the list goes now
     SS.records = { ...SS.records };
+    const asked = fd.asked;
     const sent = T.pushRun(); SS.records = { ...SS.records, [n.key]: local }; await sent; await sleep(50);
+    check(fd.asked - asked === 3, 'a sync looks up each of its Drive folders once (Tasker, backups, attachments): ' + (fd.asked - asked));
     const backups = fd.in('backups').filter(f => !f.trashed);
     const mine = backups.find(f => !f.id.startsWith('B'));
     check(backups.length === 100 && mine && /^Tasker backup \d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ\.json\.gz$/.test(mine.name) && fd.all.find(f => f.id === 'B0').trashed && !fd.all.find(f => f.id === 'B1').trashed,
       'a sync saves a backup named with the UTC time to backups; past 100 the oldest goes to the trash');
     const data = T.readExport(require('zlib').gunzipSync(Buffer.from(mine.b64, 'base64')).toString()).data;
     check(data && data.google.tasks.some(t => t.id === g2.id) && data.google.lists.some(l => l.id === dropL.id), 'the backup is an export (Restore reads it) of everything before the sync, the deleted list included');
-    const trashed = id => !!fd.all.find(f => f.id === id).trashed;
-    check(trashed('Dorphan') && trashed('Dlisted'), 'attachments no task links any more go to the trash, those of a deleted list too');
-    check(!trashed('Dlinked') && !trashed('Dyoung') && !trashed('Dpending'), 'linked ones stay, so do files under a day old and ones a waiting change links');
+    check(fd.trashed('Dorphan') && fd.trashed('Dlisted'), 'attachments no task links any more go to the trash, those of a deleted list too');
+    check(!fd.trashed('Dlinked') && !fd.trashed('Dyoung') && !fd.trashed('Dpending'), 'linked ones stay, so do files under a day old and ones a waiting change links');
     // Restore: the newest Drive backup as a shortcut, and all of them behind "Backups in Google Drive…"
     await T.openRestore(); await sleep(20);
     const latest = d.querySelector('#rsRecent [data-drive]');
@@ -770,8 +781,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   }
   // Delete in the details: last in the button row, red, after a confirmation; hidden at once, deleted at Sync
   {
-    const SS = T.S, pick = label => { for (const b of d.querySelectorAll('#askB button')) if (b.textContent === label) return b.click(); throw new Error('no button ' + label); };
-    const waitAsk = async () => { for (let i = 0; i < 20 && !$('#asheet').classList.contains('open'); i++) await sleep(5); };
+    const SS = T.S;
     SS.sampleStore.push({ id: 'delme', listId: SS.lists[0].id, title: 'Delete me', notes: '', status: 'needsAction', due: T.todayKey() + 'T00:00:00.000Z', updated: new Date().toISOString(), extra: {} });
     await T.refresh('auto'); await sleep(20);
     const t = SS.tasks.find(x => x.id === 'delme');
@@ -780,25 +790,25 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(del && del === $('#detail .dbar').lastElementChild && del.classList.contains('danger') && del.textContent === 'Delete', 'the details have a red Delete button, last in the row with Mark done');
     let p = T.deleteTask(t); await waitAsk();
     check($('#askT').textContent === 'Delete this task?' && /next sync/.test($('#askX').textContent) && !$('#askB .pri'), 'it asks first, says when, and no button is the default');
-    pick('Cancel'); await p;
+    pickAsk('Cancel'); await p;
     check(SS.tasks.some(x => x.key === t.key) && !SS.records[t.key], 'Cancel deletes nothing');
-    p = T.deleteTask(t); await waitAsk(); pick('Delete'); await p; await sleep(20);
+    p = T.deleteTask(t); await waitAsk(); pickAsk('Delete'); await p; await sleep(20);
     check(!SS.tasks.some(x => x.key === t.key) && SS.records[t.key]?.kind === 'delete' && SS.sel !== t.key && SS.sampleStore.some(x => x.id === t.id), 'Delete hides it at once, as a change; Google still has it');
     await T.pushRun(); await sleep(20);
     check(!SS.sampleStore.some(x => x.id === t.id) && !SS.records[t.key], 'Sync deletes it in Google');
     const r = SS.tasks.find(x => !x.pending && x.repeat && x.status !== 'completed' && !x.virtual);
     p = T.deleteTask(r); await waitAsk();
     check($('#askT').textContent === 'Delete this repeating task?' && [...d.querySelectorAll('#askB button')].map(b => b.textContent).join() === 'Cancel,This one,All', 'a repeating task: this one or all');
-    pick('All'); await p; await sleep(20);
+    pickAsk('All'); await p; await sleep(20);
     check(SS.records[r.key]?.kind === 'delete' && SS.records[r.key].changes.series === true, 'All deletes the series');
     T.setRecords(T.E.revert(SS.records, r.key)); await sleep(20);
-    p = T.deleteTask(r); await waitAsk(); pick('This one'); await p; await sleep(20);
+    p = T.deleteTask(r); await waitAsk(); pickAsk('This one'); await p; await sleep(20);
     check(SS.records[r.key]?.kind === 'delete' && !SS.records[r.key].changes.series, 'This one deletes only this occurrence');
     T.setRecords(T.E.revert(SS.records, r.key)); await sleep(20);
     const n = await addTask('Draft to delete');
     p = T.deleteTask(n); await waitAsk();
     check($('#askT').textContent === 'Delete this draft?', 'a new task: a draft to delete');
-    pick('Delete'); await p; await sleep(20);
+    pickAsk('Delete'); await p; await sleep(20);
     check(!SS.records[n.key] && !SS.tasks.some(x => x.key === n.key), 'a draft just goes');
   }
   // unsynced changes in the details: what changed (was → now), dots on the fields, Undo changes
@@ -996,27 +1006,24 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // a deleted task's attachment, and one whose link was taken out, go to the trash at that same sync
   {
     const SS = T.S, fd = fakeDrive(); T.DRIVE = fd;
-    const old = new Date(Date.now() - 3 * 864e5).toISOString(), att = await fd.folder('attachments', await fd.folder('Tasker', 'root'));
-    for (const id of ['Ddeleted', 'Dunlinked', 'Dkept']) fd.all.push({ id, name: id + '.pdf', parent: att, createdTime: old });
-    const link = id => `${id}.pdf (https://drive.google.com/file/d/${id}/view)`;
+    const link = {}; for (const id of ['Ddeleted', 'Dunlinked', 'Dkept']) link[id] = await fd.attach(id);
     const mk = (id, notes) => SS.sampleStore.push({ id, listId: 'a', title: 'File ' + id, status: 'needsAction', notes, extra: {} });
-    mk('fa', link('Ddeleted')); mk('fb', link('Dunlinked') + '\n' + link('Dkept'));
+    mk('fa', link.Ddeleted); mk('fb', link.Dunlinked + '\n' + link.Dkept);
     await T.refresh('auto'); await sleep(50);
     const a = SS.tasks.find(t => t.id === 'fa'), b = SS.tasks.find(t => t.id === 'fb');
-    T.setRecords(T.E.edit(T.E.deleteTask(SS.records, a), b, { ...b, notes: link('Dkept') }));
+    T.setRecords(T.E.edit(T.E.deleteTask(SS.records, a), b, { ...b, notes: link.Dkept }));
     await T.pushRun(); await sleep(50);
-    const trashed = id => !!fd.all.find(x => x.id === id).trashed;
-    check(trashed('Ddeleted') && trashed('Dunlinked') && !trashed('Dkept'), 'attachments of a task deleted, or unlinked, by this sync go to the trash after it; a linked one stays');
+    check(fd.trashed('Ddeleted') && fd.trashed('Dunlinked') && !fd.trashed('Dkept'), 'attachments of a task deleted, or unlinked, by this sync go to the trash after it; a linked one stays');
     T.DRIVE = null; SS.sampleStore = SS.sampleStore.filter(t => t.id !== 'fb'); await T.refresh('auto'); await sleep(30);
   }
   // turning sync off while times, repeats and deadlines can't be read: asked first, nothing copied without them unasked
   {
-    const SS = T.S, pick = label => { for (const b of d.querySelectorAll('#askB button')) if (b.textContent === label) return b.click(); throw new Error('no button ' + label); };
+    const SS = T.S;
     SS.sampleStore.push({ id: 'blind1', listId: 'a', title: 'Extras not known', status: 'completed', extra: null });
     T.openSettings(); $('#sSync').checked = false; $('#sform').requestSubmit(); await sleep(50);
-    pick('Turn off sync'); await sleep(200);
+    pickAsk('Turn off sync'); await sleep(200);
     check(/Copy without times, repeats and deadlines\?/.test($('#askT').textContent) && /1 task would be copied/.test($('#askX').textContent), 'sync off with the MCP server out of reach: asks before copying without times, repeats and deadlines: ' + $('#askT').textContent);
-    pick('Keep sync on'); await sleep(100);
+    pickAsk('Keep sync on'); await sleep(100);
     check(T.SET.backend === 'google' && !$('#syncBtn').hidden, 'and sync stays on');
     SS.sampleStore = SS.sampleStore.filter(t => t.id !== 'blind1');
   }

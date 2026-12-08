@@ -56,7 +56,6 @@
   }
   const one = out => { const i = out.indexOf('{'); return i < 0 ? null : JSON.parse(out.slice(i)); };
   const P = o => JSON.stringify(o);
-  const notFound = e => /404|not ?found/i.test(e.message);
 
   /* What the MCP server says about a task, as task.extra. `date` only when REST has no due date
      (a task dated through the MCP server, by Tasker or another assistant, has none in REST). */
@@ -81,7 +80,8 @@
   function googleBackend({ gws, mcp, tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone, wait = ms => new Promise(r => setTimeout(r, ms)) }) {
     const state = { ok: null, error: null, at: 0, missing: new Map() };   // missing: listId -> { missing, total }
     /* The MCP server: every call goes through here, which keeps its state for Settings. Reads skip
-       a server that couldn't be reached for a minute (retryMcp() ends that); writes always try. */
+       a server that couldn't be reached for a minute (retryMcp() ends that); writes always try,
+       but for a new task that would be made through REST first and need the server after. */
     const resting = () => state.ok === false && Date.now() - state.at < 60e3;
     async function call(name, args, read = false) {
       if (read && resting()) { const e = new Error(state.error); e.unavailable = true; throw e; }
@@ -99,7 +99,7 @@
     const timeArg = t => t ? t + ':00' : '';
 
     const rest = {
-      get: async (listId, id) => { try { return one(await gws(['tasks', 'tasks', 'get', '--params', P({ tasklist: listId, task: id })])); } catch (e) { if (notFound(e)) return null; throw e; } },
+      get: async (listId, id) => { try { return one(await gws(['tasks', 'tasks', 'get', '--params', P({ tasklist: listId, task: id })])); } catch (e) { if (E.isGone(e)) return null; throw e; } },
       insert: async (listId, body) => one(await gws(['tasks', 'tasks', 'insert', '--params', P({ tasklist: listId }), '--json', P(body)])),
       patch: async (listId, id, body) => one(await gws(['tasks', 'tasks', 'patch', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
       update: async (listId, id, body) => one(await gws(['tasks', 'tasks', 'update', '--params', P({ tasklist: listId, task: id }), '--json', P(body)])),
@@ -126,11 +126,9 @@
        the second fails, the task made by the first is deleted again: the change stays whole for
        the next sync, which would otherwise make the task a second time. A repeating one has its
        series ended first, or deleting it would only skip to the next occurrence. */
-    async function undo(listId, id, series) {
-      try {
-        if (series) { const m = await call('get_task', { taskId: toMcp(id) }); if (m.recurrenceRule && m.scheduledDate) await call('update_task', { taskId: m.id, updateSeries: true, recurrenceRule: R.toGoogle(R.endBefore(R.fromGoogle(m.recurrenceRule), m.scheduledDate), m.scheduledDate), timeZone: tz() }); }
-      } catch {}
-      await gws(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]).catch(() => {});
+    async function undo(listId, id, ended) {
+      if (ended) await api.patch(listId, id, { extra: { repeat: ended } }).catch(() => {});
+      await api.del(listId, id).catch(() => {});
     }
 
     const api = {
@@ -180,13 +178,14 @@
             m = await call('create_task', { taskListId: listToMcp(listId), title: b.title || '', description: b.notes || '', scheduledDate: due, ...(x.time && { scheduledTime: timeArg(x.time) }), recurrenceRule: R.toGoogle(x.repeat, due), timeZone: tz() });
             if (b.status === 'completed') await call('complete_task', { taskId: m.id });
           } catch (e) {
-            if (m) await undo(listId, toRest(m.id), true);
+            if (m) await undo(listId, toRest(m.id), R.endBefore(x.repeat, due));
             throw e.unavailable ? needMcp(e) : e;
           }
           return { ...b, id: toRest(m.id), extra: extraOf(m) };   // as written; a refresh reads Google's own view
         }
         /* Anything else is made through REST, so it has its due date there too; the MCP server
            adds the time and the deadline. */
+        if ((x.time || x.deadline) && resting()) throw needMcp(new Error(state.error));   // not made, only to be taken back
         const t = await rest.insert(listId, b);
         if (x.time || x.deadline) {
           try { await call('update_task', { taskId: toMcp(t.id), ...(x.time && due && { scheduledTime: timeArg(x.time) }), ...(x.deadline && { deadlineDate: x.deadline }), timeZone: tz() }); }
