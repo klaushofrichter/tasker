@@ -321,6 +321,19 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const L = (await store.lists())[0];
     T.setRecords(T.E.create(SS.records, { title: 'Made on this Mac', notes: '', due: null, status: 'needsAction', listId: L.id }).records); await sleep(200);
     check(Object.keys(SS.records).length === 0 && (await store.list(L.id, true)).some(t => t.title === 'Made on this Mac') && gOpen() === openBefore, 'on this Mac changes are saved at once, Google untouched');
+    // an edit made while the task is being saved is saved after it: one task, not two
+    {
+      const insert = store.insert; store.insert = async (...a) => { await sleep(40); return insert(...a); };   // a slow disk
+      const made = T.E.create(SS.records, { title: 'Typed fast', notes: '', due: null, status: 'needsAction', listId: L.id });
+      T.setRecords(made.records); await sleep(10);
+      const row = SS.tasks.find(t => t.key === made.key);
+      T.setRecords(T.E.edit(SS.records, row, { ...row, title: 'Typed fast, then more' })); await sleep(300);
+      store.insert = insert;
+      const got = (await store.list(L.id, true)).map(t => t.title).filter(x => x.startsWith('Typed fast'));
+      check(got.join() === 'Typed fast, then more' && !Object.keys(SS.records).length, 'a task edited while it is being saved is one task, with the edit: ' + got.join(' | '));
+      for (const t of await store.list(L.id, true)) if (t.title.startsWith('Typed fast')) await store.del(L.id, t.id);
+      await T.refresh('auto'); await sleep(30);
+    }
     // turning on while Google can't be reached: stays on this Mac
     const keep = SS.sampleLists; SS.sampleLists = null;
     T.openSettings(); $('#sSync').checked = true; $('#sform').requestSubmit(); await sleep(50);

@@ -79,8 +79,33 @@ const titles = ts => ts.map(t => t.title).sort();
     eq([r2.results.map(x => x.ok), titles(await all(s)), (await s.lists()).length], [[true], ['Book hotel', 'Rent car'], 1], 'the next sync adds it to that list');
   }
 
+  // ---------- a record changed while its push ran: what is left is the difference to what was sent
+  {
+    const s = store(), A = (await s.insertList('A')).id;
+    const fields = async () => (await all(s)).map(t => [t.title, t.notes || '', t.status]);
+    // sent: the records the push took; mine: the app's records when it came back
+    const after = async (sent, mine) => { const r = await E.push(sent, s); const left = E.settle(mine, r.results, r.made, sent); await E.push(left, s); return left; };
+    const made = E.create({}, task({ title: 'Typed fast' }, A)), row = () => E.view([], made.records)[0];
+    await after(made.records, E.edit(made.records, row(), { ...row(), title: 'Typed fast, then more' }));
+    eq(await fields(), [['Typed fast, then more', '', 'needsAction']], 'a new task edited while it was saved: one task, with the edit');
+    const t = (await rows(s))[0];
+    let sent = E.edit({}, t, { ...t, notes: 'first' });
+    eq([Object.keys(await after(sent, sent)), await fields()], [[], [['Typed fast, then more', 'first', 'needsAction']]], 'a change that stayed as it was sent is done');
+    const t2 = (await rows(s))[0]; sent = E.edit({}, t2, { ...t2, notes: 'second' });
+    await after(sent, E.edit(sent, t2, { ...t2, notes: 'third', status: 'completed' }));
+    eq(await fields(), [['Typed fast, then more', 'third', 'completed']], 'a change edited further meanwhile: the rest is sent after it');
+    const t3 = (await rows(s))[0]; sent = E.edit({}, t3, { ...t3, notes: 'fourth' });
+    await after(sent, E.revert(sent, t3.key));
+    eq(await fields(), [['Typed fast, then more', 'third', 'completed']], 'a change undone meanwhile is taken back');
+    const again = E.create({}, task({ title: 'Made and dropped' }, A)), r2 = E.view([], again.records)[0];
+    await after(again.records, E.deleteTask(again.records, r2));
+    eq((await fields()).map(f => f[0]), ['Typed fast, then more'], 'a new task deleted while it was saved is deleted');
+  }
+
   // ---------- tasks on this computer: a series that stops has no "next time"
   const next = async s => E.upcoming(await rows(s)).map(u => [u.title, u.due]);
+  /* The "next time" rows the app shows: from the open tasks and what the store gives for them. */
+  const shown = async s => E.upcoming(E.view([...await open(s), ...await s.recentRepeats((await s.lists()).map(l => l.id))], {})).map(u => [u.title, u.due]);
   const weekly = async () => {
     const s = store(), A = (await s.insertList('A')).id;
     const t = await add(s, A, { title: 'Water', due: '2026-12-07', repeat: 'FREQ=WEEKLY;BYDAY=MO' });
@@ -111,6 +136,28 @@ const titles = ts => ts.map(t => t.title).sort();
     eq([(await all(s)).map(t => E.fieldsOf(t).repeat), await next(s)], [['FREQ=DAILY', 'FREQ=DAILY'], []], 'a new rule is the rule of the whole series, as in Google');
   }
   {
+    const s = store(), A = (await s.insertList('A')).id;
+    await add(s, A, { title: 'Pills', due: '2026-12-07', repeat: 'FREQ=DAILY', status: 'completed' });
+    eq((await open(s)).map(t => [t.title, E.fieldsOf(t).due]), [['Pills', '2026-12-08']], 'a repeating task made completed gets its next occurrence as well');
+  }
+  {
+    const { s, A } = await weekly(), done = (await all(s)).find(t => t.status === 'completed');
+    await s.patch(A, done.id, { status: 'needsAction' });
+    await s.patch(A, done.id, { status: 'completed' });
+    eq((await open(s)).map(t => E.fieldsOf(t).due), ['2026-12-14'], 'completed, reopened and completed again: still one next occurrence');
+  }
+  {
+    const { s, A, o } = await weekly();
+    await s.patch(A, o.id, { title: 'Water the plants' });
+    await s.patch(A, o.id, E.bodyOf({ repeat: null }, false));
+    eq([await next(s), await shown(s)], [[], []], 'renamed, then stopped: the occurrences done under the old name have no "next time" either');
+  }
+  {
+    const { s, A, o } = await weekly();
+    await s.patch(A, o.id, { title: 'Water the plants', due: '2026-12-16T00:00:00.000Z' });
+    eq(await shown(s), [], 'renamed and moved to another day: no "next time" beside the open occurrence');
+  }
+  {
     // a copy from Google (replace): a series with everything done gets its next occurrence
     const s = store(), day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), T0 = 'T00:00:00.000Z';
     await s.replace([{ id: 'L', title: 'Home' }], [
@@ -123,8 +170,9 @@ const titles = ts => ts.map(t => t.title).sort();
     eq((await open(s)).map(t => { const f = E.fieldsOf(t); return [f.title, f.due, f.time, f.repeat]; }).sort(),
       [['Going', day(0), null, 'FREQ=DAILY'], ['Trash', day(7), '07:00', 'FREQ=DAILY;INTERVAL=7']], 'copied from Google: a "next time" Google had only as a rule becomes a real task (not one for a day long gone)');
     // and copying back doesn't start that series a second time
-    const g = store(), GL = (await g.insertList('Home')).id;
-    for (const t of [{ title: 'Trash', status: 'completed', due: day(0), repeat: 'FREQ=DAILY;INTERVAL=7', time: '07:00' }]) await g.insert(GL, E.bodyOf(task(t), true));
+    // (the other side as Google is: it holds the done occurrence with its rule, and no next one yet)
+    const held = { app: 'tasker-local', format: 1, lists: [{ id: 'GL', title: 'Home' }], tasks: [{ id: 'd1', listId: 'GL', title: 'Trash', status: 'completed', due: day(0) + T0, extra: { repeat: 'FREQ=DAILY;INTERVAL=7', time: '07:00' } }] };
+    const g = E.localStore({ read: async () => held, write: async () => {} });
     const before = (await all(g)).length;
     const res = await E.copyAll(s, g, { only: l => l.title === 'Home' });
     check(!(await all(g)).some(t => t.title === 'Trash' && t.status !== 'completed') && (await all(g)).filter(t => t.title === 'Trash').length === before, 'copied back: an open occurrence the other side has as a rule is not added again (' + JSON.stringify(res) + ')');
@@ -142,7 +190,13 @@ const titles = ts => ts.map(t => t.title).sort();
     eq(up([done, t('b', 'Vitamins', '2026-12-07', 'completed', 'FREQ=DAILY')]).length, 2, 'another series with the same rule is its own');
     eq(up([done, t('b', 'Vitamins', '2026-12-08', 'needsAction', 'FREQ=DAILY', '08:00')]), [['Gym', '2026-12-08']], 'so is one on that date with another time');
     eq(up([done], { since: '2026-12-08' }).length + up([done], { since: '2026-12-09' }).length, 1, 'none for a day gone by (Google lists it as a task from its date on)');
-    eq(E.upcoming(E.view([done], {}), { also: E.view([t('b', 'Gym', '2026-12-08', 'needsAction', 'FREQ=DAILY')], {}) }), [], 'none while the open occurrence waits to be deleted');
+    // changes that wait for a sync: the series is still the one Google has
+    const open = t('o', 'Gym', '2026-12-08', 'needsAction', 'FREQ=DAILY');
+    const waiting = fields => { const v = E.view([open], {})[0]; return E.upcoming(E.view([done, open], E.edit({}, v, { ...v, ...fields }))).map(u => [u.title, u.due]); };
+    eq(waiting({ repeat: null }), [], 'none beside an open occurrence whose repeat was stopped, before that is synced');
+    eq(waiting({ title: 'Gym (legs)', due: '2026-12-10' }), [], 'nor beside one renamed and moved to another day');
+    eq(waiting({ status: 'completed' }), [['Gym', '2026-12-09']], 'completing it shows the next time at once');
+    eq(up([done, open]), [], 'none while the open occurrence waits to be deleted (the app passes it along, hidden as it is)');
   }
 
   console.log(results.failed ? `\n${results.failed} failed` : '\nall engine checks passed');

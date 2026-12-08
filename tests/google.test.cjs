@@ -74,7 +74,7 @@ const fails = tool => n => n === tool && Promise.reject(new Error('Internal erro
 const G = googleBackend({ gws, mcp: (n, a) => fault?.(n, a) || mcp(n, a), tz: () => TZ });
 
 /* ---------- helpers ---------- */
-const memStore = () => E.localStore({ read: async () => null, write: async () => {} });   // a store for tasks on this computer, in memory
+const memStore = (held = null) => E.localStore({ read: async () => held, write: async () => {} });   // a store for tasks on this computer, in memory (held: what its file has)
 let pass = 0, fail = 0;
 const eq = (a, b, m) => { const A = JSON.stringify(a), B = JSON.stringify(b); if (A !== B) throw new Error(`${m}: expected ${B}, got ${A}`); };
 const ok = (c, m) => { if (!c) throw new Error(m); };
@@ -305,9 +305,9 @@ async function scenario(name, fn) {
       const local = memStore();
       const ll = await local.insertList(TEST_LIST);
       const base = { title: 'Water plants', notes: '', time: null, deadline: null, repeat: 'FREQ=DAILY' };
-      await local.insert(ll.id, E.bodyOf({ ...base, due: D(-2), status: 'completed' }, true));
-      await local.insert(ll.id, E.bodyOf({ ...base, due: D(-1), status: 'completed' }, true));
-      await local.insert(ll.id, E.bodyOf({ ...base, due: D(0), status: 'needsAction' }, true));
+      // done twice on this computer: each time the store makes the next occurrence
+      await local.insert(ll.id, E.bodyOf({ ...base, due: D(-2), status: 'needsAction' }, true));
+      for (let i = 0; i < 2; i++) await local.patch(ll.id, (await local.list(ll.id, false))[0].id, { status: 'completed' });
       await E.copyAll(local, G, { only: l => l.title === TEST_LIST });
       const all = (await remote(LIST, true)).filter(x => x.title === 'Water plants').map(F).sort((a, b) => a.due.localeCompare(b.due));
       eq(all.map(f => [f.due, f.status, f.repeat]), [[D(-2), 'completed', null], [D(-1), 'completed', null], [D(0), 'needsAction', 'FREQ=DAILY']], 'the history, and one series');
@@ -318,11 +318,9 @@ async function scenario(name, fn) {
     });
 
     await scenario('turning sync on: a finished repeating task keeps going in Google', async () => {
-      const local = memStore();
-      const ll = await local.insertList(TEST_LIST);
-      const base = { title: 'Stretch', notes: '', time: null, deadline: null, repeat: 'FREQ=DAILY' };
-      await local.insert(ll.id, E.bodyOf({ ...base, due: D(-2), status: 'completed' }, true));
-      await local.insert(ll.id, E.bodyOf({ ...base, due: D(-1), status: 'completed' }, true));
+      // a series with every occurrence done and none open, as a task file of an earlier Tasker can hold
+      const done = (id, due) => ({ id, listId: 'L', title: 'Stretch', status: 'completed', due: due + 'T00:00:00.000Z', extra: { repeat: 'FREQ=DAILY' } });
+      const local = memStore({ app: 'tasker-local', format: 1, lists: [{ id: 'L', title: TEST_LIST }], tasks: [done('s1', D(-2)), done('s2', D(-1))] });
       await E.copyAll(local, G, { only: l => l.title === TEST_LIST });
       const all = (await remote(LIST, true)).filter(x => x.title === 'Stretch').map(F).sort((a, b) => a.due.localeCompare(b.due));
       eq(all.map(f => [f.due, f.repeat]), [[D(-2), null], [D(-1), 'FREQ=DAILY']], 'only the latest carries the rule');
@@ -413,7 +411,7 @@ async function scenario(name, fn) {
     await scenario('delete a whole series that has completed occurrences: no next occurrence', async () => {
       let t = await make({ title: 'Gym', due: D(0), repeat: 'FREQ=DAILY' });
       t = await change(t, { status: 'completed' });
-      const next = async (recs = {}, also = []) => E.upcoming(E.view([...await remote(), ...await G.recentRepeats([LIST])], recs), { also }).filter(u => u.title.startsWith('Gym')).map(u => u.due);
+      const next = async (recs = {}, hidden = []) => E.upcoming([...E.view([...await remote(), ...await G.recentRepeats([LIST])], recs), ...hidden]).filter(u => u.title.startsWith('Gym')).map(u => u.due);
       eq(await next(), [D(1)], 'the next time shows while Google has it only as a rule');
       if (LIVE) return;   // the rest needs the day to come
       fake.advance(D(1));

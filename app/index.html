@@ -634,11 +634,12 @@ function recompute() {
   setLists();
   S.tasks = E.view(S.remote, S.records).filter(t => t.title || t.notes);
   /* The next occurrence of a repeating task whose current one is done: Google has it only as a rule until its date; Tasker shows it now. */
-  const ids = new Set(S.tasks.map(t => t.id));
-  /* Left out: one for a day gone by (Google would list it by now), and one of a series whose open
-     occurrence waits to be deleted at the next sync. */
+  /* Its series is found among the tasks shown, those hidden because their deletion waits for a
+     sync (Google still has them), and the occurrences done before. None for a day gone by: Google
+     would list that one by now. */
   const going = E.view(S.remote.filter(r => S.records[E.keyOf(r.listId, r.id)]?.kind === 'delete'), {});
-  S.upcoming = E.upcoming([...S.tasks, ...E.view(S.doneRepeats.filter(d => !ids.has(d.id)), {})], { also: going, since: addDays(todayKey(), -1) });
+  const ids = new Set([...S.tasks, ...going].map(t => t.id));
+  S.upcoming = E.upcoming([...S.tasks, ...going, ...E.view(S.doneRepeats.filter(d => !ids.has(d.id)), {})], { since: addDays(todayKey(), -1) });
 }
 
 /* ---------- gws bridge ---------- */
@@ -923,10 +924,9 @@ async function pushRun() {
   const snap = S.records;
   const before = await driveBackup();                   // Google sync only: everything, as it was before
   const r = await E.push(snap, api());
-  const recs = { ...S.records };
-  for (const x of r.results) if (x.ok && recs[x.key] === snap[x.key]) delete recs[x.key];
-  /* What is left knows the lists the sync made by Google's ids, and a task it moved by its new list. */
-  S.records = E.settle(recs, r.results, r.made); saveState();
+  /* What is left: the records as they are now (with sync off, edits go on while this runs), less
+     what was sent; see E.settle. */
+  S.records = E.settle(S.records, r.results, r.made, snap); saveState();
   if (FILTERS.some(f => f.lists.some(x => r.made[x]))) {
     FILTERS = relist(x => r.made[x] || x); saveFilters().catch(() => {});
   }
@@ -945,7 +945,8 @@ async function pushRun() {
 
 /* ---------- local edits ---------- */
 /* Every edit goes through here. While a sync with Google runs, none is taken: an edit to a task
-   being sent would be sent again (a new task twice) or come back as a conflict with itself. */
+   being sent would come back as a conflict with itself at the refresh that follows. With sync off
+   edits go on during a save; what is left to save afterwards is worked out by E.settle. */
 function setRecords(recs) {
   if (googleBusy()) { toast('Wait for the sync to finish', $('#syncBtn')); render(); return false; }
   S.records = recs; saveState(); recompute(); render(); updateTray(); if ($('#lsheet').classList.contains('open')) renderLoad();

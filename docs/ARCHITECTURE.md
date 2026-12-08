@@ -225,15 +225,19 @@ end. Neither API lists it before its date (nor does Gmail's Tasks panel), so Tas
    400 days that have a rule (`state: COMPLETED`, filtered by `COMPLETED_TIME`). The app keeps them
    in `S.doneRepeats` and caches them with the Google copy.
 2. `E.upcoming(rows)` takes displayed rows (`E.view`: Google's tasks with the unsynced changes, plus
-   the recent repeats) and groups occurrences by list, title and `R.base(rule)`. It skips a group with
-   an open occurrence, or one whose `COUNT` is used up. For each remaining group, it returns one row
+   the recent repeats) and groups occurrences by list, title and `R.base(rule)`, as Google has
+   them (a row's `base`): a rename, a new rule or a stopped repeat that waits for Sync leaves the
+   task in its series. A task hidden because its deletion waits for Sync is passed along too. It
+   skips a group with an open occurrence, or one whose `COUNT` is used up. For each remaining group, it returns one row
    dated `R.next(rule, latest due)`, with the time and rule of the latest occurrence.
    Title and rule are all the occurrences of a series share, so a group can be a series that went
    on some other way. Its row is left out when another repeating task in the list has the same
    title and that date or a later one (the rule was changed), or the same rule and time on that
-   very date (the occurrence was renamed); when such a task is hidden by a deletion waiting for
-   Sync (`also`); and when its date is before yesterday (`since`): Google lists an occurrence as a
-   task from its date on, so a row for a day gone by stands for nothing.
+   very date (the occurrence was renamed); and when its date is before yesterday (`since`):
+   Google lists an occurrence as a task from its date on, so a row for a day gone by stands for
+   nothing. The first of these also hides the row of a second series with the same title in the
+   list while that one has an open task dated later; whether it can go depends on what Google
+   lists for a completed occurrence after a rule change, which takes a day to measure.
 3. These rows have `virtual: true`, no id and no checkbox. They are drawn faded, and their details
    say what they are. They can't be edited or completed, because there is nothing in Google to
    change yet. They are not counted in filter badges, the menu bar or Load.
@@ -241,12 +245,18 @@ end. Neither API lists it before its date (nor does Gmail's Tasks panel), so Tas
    gives way to the real task.
 
 With Google sync off, there is no Google to make the next occurrence, so the local store makes it
-itself. When a repeating task is completed (`repeatOn` in `localStore`), the store inserts the next
-occurrence right away, with `COUNT` counted down. A copy from Google (`replace`, when sync is turned
-off) gets the next occurrence of each series whose occurrences are all done (`startSeries`), and
-`copyAll` doesn't add such an occurrence to a backend that has it as a rule. As in Google, the
-store keeps one rule per series: a new rule goes to the completed occurrences too, and stopping
-the repeat or deleting the open occurrence ends theirs (`reseries`).
+itself. The store knows its series: each occurrence carries a `series` id (Google has one too, and
+doesn't tell). A task gets one when it starts to repeat, and the next occurrence inherits it;
+tasks from elsewhere (a copy from Google, a task file of an earlier Tasker) get theirs by list,
+title and rule (`adopt`). When a repeating task is completed, or made completed (`repeatOn` in
+`localStore`), the store inserts the next occurrence right away, with `COUNT` counted down, unless
+the series has an open occurrence already (the task was completed before, and reopened). A copy
+from Google (`replace`, when sync is turned off) gets the next occurrence of each series whose
+occurrences are all done (`startSeries`), and `copyAll` doesn't add such an occurrence to a
+backend that has it as a rule. As in Google, the store keeps one rule per series (`rerule`): a new
+rule goes to the completed occurrences too, and stopping the repeat or deleting the open
+occurrence ends theirs (`endSeries`), also when the open occurrence was renamed. For the "next
+time" rows, the store gives only the completed occurrences of a series without an open one.
 
 ## A change that takes two calls
 
@@ -266,7 +276,10 @@ reach). The change then stays queued, so the first call must not happen again at
 
 `push` returns `{ records, results, made }`. What a push leaves of a record set is worked out in
 one place, `E.settle`: `push` uses it for the records it returns, and the app applies it to its
-own records (they may have changed meanwhile). A result's `to` is the key the task has from now
+own records. Those may have changed meanwhile (with sync off, edits go on while a save runs; with
+Google, edits wait for the sync). A record that is as it was sent is done; one changed since
+becomes the difference to what was sent, for the task as it is now. So a new task edited during
+its save is updated afterwards and not made twice, and one deleted meanwhile is deleted. A result's `to` is the key the task has from now
 on, which the app uses to keep it selected; `made` also goes to the filters.
 
 ## Google Drive: attachments and backups
