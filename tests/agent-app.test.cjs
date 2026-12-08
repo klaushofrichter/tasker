@@ -136,6 +136,20 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   check($('#sAgSnipTok').hidden && $('#sAgSnipCopy').textContent === 'Copy' && G.copies('codex') === G.snippet('codex'), 'for the others there is one button: it copies what is shown, with the token');
   $('#sAgFor').value = 'connector'; $('#sAgFor').dispatchEvent(new w.Event('change'));
   check((await post(PORT, tok, { jsonrpc: '2.0', id: 9, method: 'ping' }, { Host: 'tasks.example.org' })).status === 200 && (await post(PORT, tok, { jsonrpc: '2.0', id: 9, method: 'ping' }, { Host: 'other.example.org' })).status === 403, 'the helper then answers under that name, and no other');
+  // ---------- the person's own notes for agents
+  check(/due date/i.test(A.INSTRUCTIONS) && /always/i.test(A.INSTRUCTIONS.split('\n').find(l => /when you tell/i.test(l)) || '') && /due date/i.test(A.TOOLS.find(t => t.name === 'list_tasks').description), 'by default, agents are told to give each task\'s due date when they report tasks');
+  $('#sAgNotes').value = '  I plan by the due date. Mention the deadline only if I ask.  '; $('#sAgNotes').dispatchEvent(new w.Event('change')); await sleep(80);
+  const NOTE = 'I plan by the due date. Mention the deadline only if I ask.';
+  check(G.config.notes === NOTE && JSON.parse(fs.readFileSync(ROOT + '/agent.json', 'utf8')).notes === NOTE, 'notes for agents are saved with the token');
+  const init2 = await post(G.config.port, tok, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
+  check(init2.json.result.instructions.startsWith(A.INSTRUCTIONS) && init2.json.result.instructions.includes(NOTE), 'they reach an agent with the instructions when it connects');
+  const g2 = await mcp(G.config.port, tok, 'guide'), lt2 = await mcp(G.config.port, tok, 'list_tasks', { limit: 1 }), lf2 = await mcp(G.config.port, tok, 'list_filters');
+  check(g2.text.includes(NOTE) && lt2.data.notesFromThePerson === NOTE && lf2.data.notesFromThePerson === NOTE, 'and in the guide and with every list of tasks or filters');
+  $('#sAgNotes').value = 'x'.repeat(2500); $('#sAgNotes').dispatchEvent(new w.Event('change')); await sleep(60);
+  check(G.config.notes.length === 2000, 'at most 2,000 characters');
+  $('#sAgNotes').value = ''; $('#sAgNotes').dispatchEvent(new w.Event('change')); await sleep(60);
+  const lt3 = await mcp(G.config.port, tok, 'list_tasks', { limit: 1 });
+  check(G.config.notes === '' && !('notesFromThePerson' in lt3.data), 'none: nothing is added');
   $('#sAgHost').value = 'not a host'; $('#sAgHost').dispatchEvent(new w.Event('change')); await sleep(40);
   check(G.config.host === 'tasks.example.org' && /host name/.test($('#sAgMsg').textContent), 'something that is no host name is not taken');
 

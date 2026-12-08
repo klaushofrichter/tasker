@@ -46,6 +46,7 @@ Changes in this window apply at once; there is no Save.
 | **Agents may: Sync with Google** | Send the unsynced changes to Google. **Off for a new token.** Without it an agent can prepare changes, and you sync them yourself. |
 | **Port** | The service's port on this computer, 47800 unless you change it. Agents that were set up with the old port need the new one. |
 | **Public address** | Empty unless a tunnel of yours carries the service further: then the tunnel's host name, such as `tasks.example.com`. The service refuses requests sent to any other name. See [Beyond this computer](#beyond-this-computer). |
+| **Notes for agents** | Your own words on how agents should work with your tasks, up to 2,000 characters, such as "I plan by the due date: always tell me the due date, and the deadline only for a task that has one." Every agent gets them with Tasker's instructions when it connects, in the guide, and with every list of tasks or filters. An agent that is already connected sees them at its next list; some read the instructions only when a conversation starts. |
 | **Show setup for** | Chooses which instructions the box below shows: Claude Code, Codex, a claude.ai connector or another agent. It is not a setting: any number of agents can use the service at the same time. |
 | **Copy** | Copies what the box shows, with the real token. For a claude.ai connector there are two buttons, **Copy URL** and **Copy token**, because its dialog takes them in two fields; they need a public address first. |
 | **Latest calls** | What agents called, and requests refused for the token, the scope, the address or coming from a web page. |
@@ -130,6 +131,14 @@ More to try:
 - "Move everything that is due today to tomorrow."
 - "Mark the dry cleaning as done."
 - "Sync with Google." This works only with the sync scope; without it the agent says so.
+
+### Due date and deadline
+
+Tasker tells every agent that the due date is what you plan by: when it reports tasks it should
+give each task's due date, also when you ask about deadlines or a filter that selects by deadline,
+and name a deadline as the deadline. If an agent still answers differently from how you want it,
+say so once under **Notes for agents** in the Agent Access window, rather than in every
+conversation.
 
 ## Connect an agent
 

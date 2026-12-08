@@ -66,7 +66,7 @@ No arguments.
 
 Scope: `read`.
 
-Open tasks, ordered as Tasker shows them (overdue first). Narrow them by list, by one of the filters, by a day range or by words. Changes made here that are not synced yet are included and marked.
+Open tasks, ordered as Tasker shows them (overdue first). Narrow them by list, by one of the filters, by a day range or by words. Changes made here that are not synced yet are included and marked. When you report tasks, give each one's due date (scheduledDate); a deadline (deadlineDate) is a different, later limit and never stands in for it.
 
 | Argument | |
 |---|---|

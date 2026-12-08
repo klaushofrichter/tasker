@@ -309,6 +309,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 #agentMark{color:var(--acc-ink);width:24px;height:24px;border-radius:50%;margin:0 -4px 0 auto;app-region:no-drag;-webkit-app-region:no-drag}#agentMark.warn{color:var(--late-ink)}
 #agentMark.busy{animation:aghalo 1s ease-out infinite}@keyframes aghalo{0%{box-shadow:0 0 0 0 var(--acc)}100%{box-shadow:0 0 0 7px transparent}}
 @media(prefers-reduced-motion:reduce){#agentMark.busy{animation:none;box-shadow:0 0 0 2px var(--acc)}}
+#sAgNotes{resize:vertical;font:inherit;font-size:13px;line-height:1.4}.agent .fld>span>small{font-weight:400}
 .agsw{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}.agsw input{accent-color:var(--acc)}.unsync .byag{display:block;color:var(--mute);font-size:12px;margin-top:2px}
 .xnote{margin:-4px 0 12px;font-size:12px;color:var(--mute)}.xnote:empty{display:none}.xnote.warn{color:var(--acc-ink)}
 #xRow.off{opacity:.5;pointer-events:none}
@@ -490,6 +491,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
         <div class="agsc"><span>Agents may</span><label><input type="checkbox" id="sAgRead">Read</label><label><input type="checkbox" id="sAgWrite">Change</label><label title="Send the unsynced changes to Google Tasks"><input type="checkbox" id="sAgSync">Sync with Google</label></div>
         <label class="fld side"><span>Port<small>On this computer only (127.0.0.1)</small></span><input class="in" type="number" id="sAgPort" min="1024" max="65535" step="1"></label>
         <label class="fld side"><span>Public address<small>Only if a tunnel of yours carries the service further</small></span><input class="in" id="sAgHost" placeholder="None" spellcheck="false" autocapitalize="off"></label>
+        <label class="fld"><span>Notes for agents<small> · every agent gets them when it connects</small></span><textarea class="in" id="sAgNotes" rows="2" maxlength="2000" placeholder="For example: I plan by the due date. Always tell me the due date, and the deadline only if a task has one."></textarea></label>
         <label class="fld side"><span>Show setup for</span><select class="in" id="sAgFor"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="connector">claude.ai connector</option><option value="other">Another agent</option></select></label>
         <div class="agsnip"><pre id="sAgSnip"></pre><span class="agcp"><button type="button" class="btn" id="sAgSnipCopy">Copy</button><button type="button" class="btn" id="sAgSnipTok" hidden>Copy token</button></span></div>
         <details class="aglog"><summary>Latest calls</summary><div id="sAgLog"></div></details>
@@ -3173,7 +3175,7 @@ function agentStatus() {
   }));
 }
 const AGENT_TOOLS = {
-  guide: () => AG.guide(),
+  guide: () => agentGuide(),
   list_task_lists: () => ({ taskLists: shownLists().map(l => ({ id: l.id, title: lname(l), open: S.tasks.filter(t => t.listId === l.id && t.status !== 'completed').length })) }),
   list_filters: () => ({ filters: FILTERS.map(f => { const c = filterCounts(f); return { id: f.id, name: f.name, open: c.open, dueNow: c.due }; }) }),
   list_tasks(a) {
@@ -3258,7 +3260,8 @@ const AGENT_TOOLS = {
 async function agentCall(tool, args = {}) {
   if (!AGENT_TOOLS[tool]) throw new Error(`Unknown tool: ${tool}`);
   if (tool !== 'guide' && (S.firstRun || S.needsAccess)) throw new Error('Tasker is not set up yet: the person has to finish that in its window.');
-  return AGENT_TOOLS[tool](agentArgs(tool, args));
+  const r = await AGENT_TOOLS[tool](agentArgs(tool, args));
+  return AGENT?.notes && (tool === 'list_tasks' || tool === 'list_filters') ? { ...r, notesFromThePerson: AGENT.notes } : r;   // with what an agent reads first, in case its client drops the instructions
 }
 
 /* ---- the token, the helper and the Agent Access window ---- */
@@ -3289,7 +3292,7 @@ async function agentLoad() {
   agentStop(); AGENT = null;
   if (agentAvail()) try {
     const a = JSON.parse(await desktop.fs.readFile(`${ROOT}/agent.json`, 'utf8'));
-    if (typeof a?.token === 'string' && a.token.length >= 20) AGENT = { token: a.token, scopes: AG.SCOPES.filter(s => a.scopes?.includes(s)), port: fitPort(a.port) || AGENT_PORT, host: fitHost(a.host) || '', on: a.on !== false };
+    if (typeof a?.token === 'string' && a.token.length >= 20) AGENT = { token: a.token, scopes: AG.SCOPES.filter(s => a.scopes?.includes(s)), port: fitPort(a.port) || AGENT_PORT, host: fitHost(a.host) || '', on: a.on !== false, notes: fitNotes(a.notes) };
   } catch {}
   if (AGENT) { agentTrimLog(); await agentStart(); }
   agentUi();
@@ -3312,11 +3315,16 @@ async function findNode() {
 const agentWrite = (b, m) => b.proc?.stdin.write(JSON.stringify(m) + '\n').catch(() => {});
 /* The helper's configuration; sent again whenever the token, scopes, port or address change (it
    moves to a new port without a restart). */
+const fitNotes = v => String(v ?? '').trim().slice(0, 2000);
+/* The person's notes for agents go where an agent reads how to work: the instructions and the guide. */
+const agentNotes = () => AGENT?.notes ? `Notes from the person, on how they want you to use these tools. Follow them:\n${AGENT.notes}` : '';
+const agentGuide = () => AG.guide() + (agentNotes() && '\n## Notes from the person\n\n' + agentNotes() + '\n');
 function agentConfig() {
   const b = BRIDGE; if (!b?.proc || !AGENT) return;
+  const notes = agentNotes();
   if (b.port !== AGENT.port) { b.state = 'starting'; b.error = null; }
   agentWrite(b, { type: 'config', port: AGENT.port, token: AGENT.token, scopes: AGENT.scopes, hosts: AGENT.host ? [AGENT.host] : [],
-    tools: AG.TOOLS.map(({ name, scope, description, inputSchema }) => ({ name, scope, description, inputSchema })), instructions: AG.INSTRUCTIONS, guide: AG.guide(), version: version() });
+    tools: AG.TOOLS.map(({ name, scope, description, inputSchema }) => ({ name, scope, description, inputSchema })), instructions: AG.INSTRUCTIONS + (notes && '\n\n' + notes), guide: agentGuide(), version: version() });
 }
 async function agentStart() {
   agentStop();
@@ -3408,6 +3416,7 @@ function agentUi() {
   $('#sAgRead').checked = AGENT.scopes.includes('read'); $('#sAgWrite').checked = AGENT.scopes.includes('write'); $('#sAgSync').checked = AGENT.scopes.includes('sync');
   if (document.activeElement !== $('#sAgPort')) $('#sAgPort').value = AGENT.port;
   if (document.activeElement !== $('#sAgHost')) $('#sAgHost').value = AGENT.host;
+  if (document.activeElement !== $('#sAgNotes')) $('#sAgNotes').value = AGENT.notes;
   $('#sAgSnip').textContent = agentSnippet($('#sAgFor').value, true);
   $('#sAgSnipCopy').textContent = $('#sAgFor').value === 'connector' ? 'Copy URL' : 'Copy'; $('#sAgSnipCopy').disabled = !agentCopies($('#sAgFor').value);
   $('#sAgSnipTok').hidden = !($('#sAgFor').value === 'connector' && AGENT.host);   // a connector takes two values in two fields
@@ -3415,6 +3424,7 @@ function agentUi() {
 }
 /* Everything in the window applies at once: there is no Save. */
 async function agentSet(change) {
+  if (!AGENT) return;
   $('#sAgMsg').textContent = '';
   AGENT = { ...AGENT, ...change };
   try { await agentSave(); } catch (e) { $('#sAgMsg').textContent = 'Not saved: ' + e.message; }
@@ -3424,7 +3434,7 @@ $('#sAgGen').onclick = async () => {
   if (!agentAvail()) return;
   if (!(await ask('Turn agent access on?', `Tasker starts a small service on ${here()}. Any program that has the token can read and change your tasks through it. Agents can't sync with Google unless you allow that too. You can turn it off here at any time.`,
     [{ label: 'Cancel', value: false }, { label: 'Turn on', value: true, pri: true }]))) return;
-  AGENT = { token: agentToken(), scopes: ['read', 'write'], port: AGENT_DEFAULT_PORT, host: '', on: true };
+  AGENT = { token: agentToken(), scopes: ['read', 'write'], port: AGENT_DEFAULT_PORT, host: '', on: true, notes: '' };
   try { await agentSave(); } catch (e) { AGENT = null; $('#sAgMsg').textContent = 'Not turned on: ' + e.message; return agentUi(); }
   agentUi(); await agentStart();
 };
@@ -3444,6 +3454,7 @@ $('#sAgSnipCopy').onclick = e => copyText(agentCopies($('#sAgFor').value), e.cur
 $('#sAgFor').onchange = () => agentUi();
 for (const [id, scope] of [['#sAgRead', 'read'], ['#sAgWrite', 'write'], ['#sAgSync', 'sync']])
   $(id).onchange = e => agentSet({ scopes: AG.SCOPES.filter(s => s === scope ? e.target.checked : AGENT.scopes.includes(s)) });
+$('#sAgNotes').onchange = e => agentSet({ notes: fitNotes(e.target.value) });
 $('#sAgPort').onchange = e => { const p = fitPort(e.target.value); if (!p) { $('#sAgMsg').textContent = 'The port is a number from 1024 to 65535.'; e.target.value = AGENT.port; return; } agentSet({ port: p }); };
 $('#sAgHost').onchange = e => { const h = fitHost(e.target.value); if (h === null) { $('#sAgMsg').textContent = 'The public address is a host name, such as tasks.example.com.'; return; } e.target.value = h; agentSet({ host: h }); };
 /* The add-on's own window (File → Agent Access…), apart from Tasker Settings. */

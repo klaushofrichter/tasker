@@ -23,6 +23,10 @@ They are two dates with different meanings:
 - `scheduledDate`, the **due date**: the day the person plans to do the task. It may have a time.
 - `deadlineDate`, the **deadline**: the last day the task can still be done. No time.
 
+The person plans by the due date. **When you report tasks, always give each task's due date**, also
+when the question is about deadlines or about a filter that selects by deadline; add the deadline,
+named as such, for a task that has one. Never present a deadline as the due date.
+
 "Do it on the 12th, it must be done before January 1" is `scheduledDate: "2026-12-12"`,
 `deadlineDate: "2026-12-31"`. Either may be missing. Use the one the person means: "by Friday"
 is a deadline, "on Friday" or "Friday" is a due date.
@@ -73,7 +77,7 @@ No arguments.
 
 ### list_tasks
 
-Scope: `read`. Open tasks, ordered as Tasker shows them (overdue first). Narrow them by list, by one of the filters, by a day range or by words. Changes made here that are not synced yet are included and marked.
+Scope: `read`. Open tasks, ordered as Tasker shows them (overdue first). Narrow them by list, by one of the filters, by a day range or by words. Changes made here that are not synced yet are included and marked. When you report tasks, give each one's due date (scheduledDate); a deadline (deadlineDate) is a different, later limit and never stands in for it.
 
 - `taskListId`: Only this list.
 - `filterId`: Only what this filter shows (an id from list_filters).

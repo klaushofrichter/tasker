@@ -177,6 +177,7 @@ try {
       const T = window.__taskerSample, wait = ms => new Promise(r => setTimeout(r, ms));
       document.querySelector('#sAgGen').click(); await wait(60);
       [...document.querySelectorAll('#askB [data-i]')].find(b => b.textContent === 'Turn on').click(); await wait(200);
+      const n = document.querySelector('#sAgNotes'); n.value = 'I plan by the due date: always tell me the due date, and the deadline only for a task that has one.'; n.dispatchEvent(new Event('change'));
       // what an agent did: a look at the tasks, a change, and a sync that the token doesn't allow
       const t = T.S.tasks.find(x => x.title.startsWith('Call the plumber'));
       await T.agent.call('update_task', { id: t.key, description: (t.notes ? t.notes + '\n' : '') + 'The boiler is in the basement.', deadlineDate: T.addDays(T.todayKey(), 3) });

@@ -150,7 +150,7 @@ Everything lives in `~/.config/tasker/` (see the README):
 | `state.json` (unsynced changes) | The record format at the top of `app/engine.js` |
 | `tasks.json` (tasks with sync off) | `localStore` in `app/engine.js`: `{ app: 'tasker-local', format: 1, lists, tasks }`, tasks as Google Tasks returns them plus `listId` |
 | `google-cache.json` (last copy read from Google) | `saveCache` in `app/index.html`: `{ at, account, lists, tasks, doneRepeats }` |
-| `agent.json` (agent access, once a token exists) | `agentSave` in `app/index.html`: `{ token, scopes, port, host, on }` (`on: false`: switched off, token kept), mode 600 (macOS and Linux), never exported |
+| `agent.json` (agent access, once a token exists) | `agentSave` in `app/index.html`: `{ token, scopes, port, host, on, notes }` (`on: false`: switched off, token kept), mode 600 (macOS and Linux), never exported |
 | `agent-log.jsonl` | `agentLog` in `app/index.html`: one line per call, `{ at, tool, ok, ms }` or `{ at, refused }` (with `tool` when a scope was refused) |
 | `filters.json`, `settings.json` | `DEFAULT_FILTERS` and `SETTINGS_DEFAULT` in `app/index.html` |
 | `sample/` (while trying sample tasks) | The same files for the sample tasks; `trySample` and `startUsing` in `app/index.html`. Tasker is in that mode while `sample/tasks.json` exists. When none of `settings.json`, `state.json`, `filters.json`, `google-cache.json` or `tasks.json` is in `~/.config/tasker/`, it shows the welcome screen (`hasRealData`) |
