@@ -47,6 +47,18 @@ own tasks wait untouched, unsynced changes included.
   filter for a summary of its lists and counts. ⌘1 to ⌘9 switch filters. When they don't all fit,
   the row scrolls sideways: drag it with the mouse, or use the wheel or a touchpad (a fade marks
   the side with more).
+- **Search** is always the last in the filter row (⌘F). It asks for words and shows the tasks of
+  all lists that have one of them in the title or description, matched as a filter's words are:
+  whole words, any case, several separated by commas. Enter shows the matches; Search stays
+  highlighted until you choose a filter. It is not saved as a filter, and its words are kept until
+  you quit; click Search again to change them.
+
+  ![Search](images/search.png)
+
+- A task stays open in the details when you switch filters. To see where it belongs, the filters
+  that show it are **bold** in the row, and a small button next to the details' × names the filter
+  you picked it from (click it to go back there). It reads **No filter match** when none of your
+  filters shows the task.
 - **Rows by day:** overdue days first (in orange, with how many days late), then Today, Tomorrow
   and the following days; tasks without a date last, under **Without Due Date**. A task with a
   deadline is listed under the earlier of its due date and its deadline
@@ -370,7 +382,7 @@ Restore never changes or deletes an existing task, and restoring twice adds noth
 | --- | --- |
 | File | New Task ⌘N · New List… · Delete List… · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Sign in to Google… · Try Sample Tasks… (**Start Using Tasker…** while you try them) · Export… · Restore… |
 | Edit | The usual editing commands |
-| View | Your first nine filters (⌘1 to ⌘9) · Briefing… · Load… ⌘L · Edit Filters… |
+| View | Your first nine filters (⌘1 to ⌘9) · Search… ⌘F · Briefing… · Load… ⌘L · Edit Filters… |
 | Help | About Tasker · Tasker on GitHub · Setting up Google sync |
 
 The first menu, **Tasker**, is Claude's own (its About, Settings, Permissions and Quit), which an

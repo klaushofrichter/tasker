@@ -11,7 +11,7 @@ Names and fields follow Google's Tasks MCP server where it has them. **+** marks
 | [`guide`](#guide) **+** | read | Returns the full instructions for these tools: the fields, the rules for due dates and deadlines, syncing, and examples |
 | [`list_task_lists`](#list_task_lists) | read | The person's task lists: id, title and the number of open tasks |
 | [`list_filters`](#list_filters) **+** | read | The person's filters in Tasker (saved views across lists): id, name, how many open tasks each shows and how many of those are due today or overdue |
-| [`list_tasks`](#list_tasks) | read | Open tasks, ordered as Tasker shows them (overdue first) |
+| [`list_tasks`](#list_tasks) | read | Lists and searches tasks: the open ones, ordered as Tasker shows them (overdue first) |
 | [`get_task`](#get_task) | read | One task with everything Tasker knows about it, including where its unsynced change stands and when a repeating task comes up next |
 | [`create_task`](#create_task) | write | Makes a task |
 | [`update_task`](#update_task) | write | Changes a task: give only the fields that change |
@@ -66,7 +66,7 @@ No arguments.
 
 Scope: `read`.
 
-Open tasks, ordered as Tasker shows them (overdue first). Narrow them by list, by one of the filters, by a day range or by words. Changes made here that are not synced yet are included and marked. When you report tasks, give each one's due date (scheduledDate); a deadline (deadlineDate) is a different, later limit and never stands in for it.
+Lists and searches tasks: the open ones, ordered as Tasker shows them (overdue first). Narrow them by list, by one of the person's filters, by words, by due date, by deadline or by repeat; all criteria given must hold. Search here rather than fetching every task and looking through them yourself; countOnly answers "how many". Changes made here that are not synced yet are included and marked. When you report tasks, give each one's due date (scheduledDate); a deadline (deadlineDate) is a different, later limit and never stands in for it.
 
 | Argument | |
 |---|---|
@@ -74,7 +74,17 @@ Open tasks, ordered as Tasker shows them (overdue first). Narrow them by list, b
 | `filterId` | Only what this filter shows (an id from list_filters). |
 | `from` | Only tasks placed on or after this day (YYYY-MM-DD). A task is placed by the earlier of its due date and deadline. |
 | `to` | Only tasks placed on or before this day (YYYY-MM-DD). "to": today gives what is due today or overdue. |
-| `text` | Only tasks with this text in the title or description (any case). |
+| `text` | Only tasks with this text in the title or description (any case, parts of words too). |
+| `words` | Only tasks with one of these words or phrases in the title or description, as Tasker's own Search and filters match: separated by commas, whole words, any case. "car, very urgent" finds tasks with "car" or with "very urgent", but not "carpet". |
+| `hasDueDate` | true: only tasks with a due date; false: only tasks without one. |
+| `dueFrom` | Only tasks with a due date (scheduledDate) on or after this day. |
+| `dueTo` | Only tasks with a due date (scheduledDate) on or before this day. |
+| `hasDeadline` | true: only tasks with a deadline; false: only tasks without one. |
+| `deadlineFrom` | Only tasks with a deadline (deadlineDate) on or after this day. |
+| `deadlineTo` | Only tasks with a deadline (deadlineDate) on or before this day. Yesterday gives the passed deadlines. |
+| `repeating` | true: only repeating tasks; false: only tasks that do not repeat. |
+| `status` | Which tasks: "open" (the default), "completed" or "all". |
+| `countOnly` | true: answer with the number of matching tasks (count) and no tasks. |
 | `limit` | At most this many (default 100). |
 
 ## get_task

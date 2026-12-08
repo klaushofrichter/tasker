@@ -40,13 +40,23 @@
       description: "The person's filters in Tasker (saved views across lists): id, name, how many open tasks each shows and how many of those are due today or overdue.",
       inputSchema: obj({}) },
     { name: 'list_tasks', scope: 'read',
-      description: 'Open tasks, ordered as Tasker shows them (overdue first). Narrow them by list, by one of the filters, by a day range or by words. Changes made here that are not synced yet are included and marked. When you report tasks, give each one\'s due date (scheduledDate); a deadline (deadlineDate) is a different, later limit and never stands in for it.',
+      description: 'Lists and searches tasks: the open ones, ordered as Tasker shows them (overdue first). Narrow them by list, by one of the person\'s filters, by words, by due date, by deadline or by repeat; all criteria given must hold. Search here rather than fetching every task and looking through them yourself; countOnly answers "how many". Changes made here that are not synced yet are included and marked. When you report tasks, give each one\'s due date (scheduledDate); a deadline (deadlineDate) is a different, later limit and never stands in for it.',
       inputSchema: obj({
         taskListId: { type: 'string', description: 'Only this list.' },
         filterId: { type: 'string', description: 'Only what this filter shows (an id from list_filters).' },
         from: { ...DATE, description: 'Only tasks placed on or after this day (YYYY-MM-DD). A task is placed by the earlier of its due date and deadline.' },
         to: { ...DATE, description: 'Only tasks placed on or before this day (YYYY-MM-DD). "to": today gives what is due today or overdue.' },
-        text: { type: 'string', description: 'Only tasks with this text in the title or description (any case).' },
+        text: { type: 'string', description: 'Only tasks with this text in the title or description (any case, parts of words too).' },
+        words: { type: 'string', description: 'Only tasks with one of these words or phrases in the title or description, as Tasker\'s own Search and filters match: separated by commas, whole words, any case. "car, very urgent" finds tasks with "car" or with "very urgent", but not "carpet".' },
+        hasDueDate: { type: 'boolean', description: 'true: only tasks with a due date; false: only tasks without one.' },
+        dueFrom: { ...DATE, description: 'Only tasks with a due date (scheduledDate) on or after this day.' },
+        dueTo: { ...DATE, description: 'Only tasks with a due date (scheduledDate) on or before this day.' },
+        hasDeadline: { type: 'boolean', description: 'true: only tasks with a deadline; false: only tasks without one.' },
+        deadlineFrom: { ...DATE, description: 'Only tasks with a deadline (deadlineDate) on or after this day.' },
+        deadlineTo: { ...DATE, description: 'Only tasks with a deadline (deadlineDate) on or before this day. Yesterday gives the passed deadlines.' },
+        repeating: { type: 'boolean', description: 'true: only repeating tasks; false: only tasks that do not repeat.' },
+        status: { type: 'string', enum: ['open', 'completed', 'all'], description: 'Which tasks: "open" (the default), "completed" or "all".' },
+        countOnly: { type: 'boolean', description: 'true: answer with the number of matching tasks (count) and no tasks.' },
         limit: { type: 'integer', minimum: 1, maximum: 500, description: 'At most this many (default 100).' },
       }) },
     { name: 'get_task', scope: 'read',
@@ -174,6 +184,14 @@ What is due today or overdue:
 {"name": "list_tasks", "arguments": {"to": "2026-12-08"}}
 \`\`\`
 
+Search, instead of fetching every task: the tasks about the car or the boiler that have a deadline
+this month, and how many repeating tasks there are:
+
+\`\`\`json
+{"name": "list_tasks", "arguments": {"words": "car, boiler", "deadlineTo": "2026-12-31"}}
+{"name": "list_tasks", "arguments": {"repeating": true, "countOnly": true}}
+\`\`\`
+
 Move a task to next Monday and give it a time:
 
 \`\`\`json
@@ -205,8 +223,10 @@ The answer says why, and what to do. The common ones:
 
 ## What these tools don't do
 
-- \`list_tasks\` gives open tasks only. A completed task can still be read with \`get_task\` while
-  Tasker shows it.
+- \`list_tasks\` gives open tasks unless \`status\` asks for completed ones; it has only
+  those that Tasker still shows.
+- Two syncs never run at once: while one runs (the person's or an agent's), \`sync\` and the
+  write tools answer "A sync is running"; call again a few seconds later.
 - Lists and filters are read-only: no tool makes, renames or deletes them.
 - Conflicts with Google (a task changed in both places) are shown to the person in Tasker;
   \`sync\` stops and reports them.

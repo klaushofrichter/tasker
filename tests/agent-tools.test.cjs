@@ -32,6 +32,26 @@ const A = require('../app/agent.js');
   await fails('list_tasks', { taskListId: 'nope' }, /No list/, 'an unknown list is refused');
   await fails('list_tasks', { filterId: 'nope' }, /No filter/, 'an unknown filter is refused');
   await fails('list_tasks', { from: 'tomorrow' }, /YYYY-MM-DD/, 'a date that is not YYYY-MM-DD is refused');
+  // ---------- searching, with a filter's criteria, so that no agent has to fetch everything
+  { const ids = r => r.tasks.map(t => t.id).sort().join(), keys = f => open.filter(f).map(t => t.key).sort().join(), tk = T.todayKey(), S5 = { limit: 500 };
+    const word = open.find(t => /^[A-Za-z]{5,}/.test(t.title)).title.match(/^[A-Za-z]+/)[0], re = new RegExp(`\\b(${word}|zzqx)\\b`, 'i');
+    check(ids(await call('list_tasks', { words: `zzqx, ${word.toUpperCase()}`, ...S5 })) === keys(t => re.test(t.title + '\n' + (t.notes || ''))) && keys(t => re.test(t.title + '\n' + (t.notes || ''))) !== '', 'words: as a filter\'s words (any of them, whole words, any case)');
+    check(ids(await call('list_tasks', { words: word.slice(0, 3), ...S5 })) === keys(t => new RegExp(`\\b${word.slice(0, 3)}\\b`, 'i').test(t.title + '\n' + (t.notes || ''))), '(part of a word is not a match)');
+    check(ids(await call('list_tasks', { hasDueDate: false, ...S5 })) === keys(t => !t.due) && ids(await call('list_tasks', { hasDueDate: true, ...S5 })) === keys(t => !!t.due), 'hasDueDate: with or without a due date');
+    check(ids(await call('list_tasks', { dueFrom: tk, dueTo: T.addDays(tk, 3), ...S5 })) === keys(t => t.due && t.due >= tk && t.due <= T.addDays(tk, 3)), 'dueFrom, dueTo: by the due date alone');
+    check(ids(await call('list_tasks', { hasDeadline: true, ...S5 })) === keys(t => !!t.deadline) && keys(t => !!t.deadline) !== '' && ids(await call('list_tasks', { hasDeadline: false, ...S5 })) === keys(t => !t.deadline), 'hasDeadline: with or without a deadline');
+    const dl = open.find(t => t.deadline).deadline;
+    check(ids(await call('list_tasks', { deadlineFrom: dl, deadlineTo: dl, ...S5 })) === keys(t => t.deadline === dl), 'deadlineFrom, deadlineTo: by the deadline');
+    check(ids(await call('list_tasks', { repeating: true, ...S5 })) === keys(t => !!t.repeat) && keys(t => !!t.repeat) !== '' && ids(await call('list_tasks', { repeating: false, ...S5 })) === keys(t => !t.repeat), 'repeating: only repeating tasks, or none of them');
+    check(ids(await call('list_tasks', { repeating: true, hasDueDate: true, taskListId: L, ...S5 })) === keys(t => !!t.repeat && !!t.due && t.listId === L), 'criteria combine: all must hold');
+    const done = T.S.tasks.filter(t => t.status === 'completed');
+    check(ids(await call('list_tasks', { status: 'completed', ...S5 })) === done.map(t => t.key).sort().join() && (await call('list_tasks', { status: 'all', ...S5 })).tasks.length === open.length + done.length, 'status: completed tasks, or all');
+    const cnt = await call('list_tasks', { repeating: true, countOnly: true });
+    check(cnt.count === open.filter(t => t.repeat).length && !('tasks' in cnt), 'countOnly: the number alone');
+    await fails('list_tasks', { hasDueDate: 'yes' }, /hasDueDate.*true or false/, 'a flag that is not true or false is refused');
+    await fails('list_tasks', { status: 'late' }, /status/, 'an unknown status is refused');
+    check(/search/i.test(A.TOOLS.find(t => t.name === 'list_tasks').description), 'the tool says that it searches');
+  }
   await fails('list_tasks', { colour: 'red' }, /colour/, 'an argument the tool doesn\'t have is refused by name');
   await fails('get_task', { id: 'nope' }, /No task with that id/, 'get_task: an unknown id');
   await fails('drop_all', {}, /Unknown tool/, 'an unknown tool');
@@ -138,7 +158,8 @@ const A = require('../app/agent.js');
 
   // ---------- sync
   const before = (await call('sync_status')).unsynced.length;
-  const s = await call('sync');
+  const sp = call('sync'), mine = await T.sync(), s = await sp;   // the person presses Sync while the agent's sync runs
+  check(mine === undefined && T.S.syncing === false, 'two syncs never run at once: the person\'s Sync during an agent\'s does nothing');
   check(s.sent === before && s.failed.length === 0 && s.stillUnsynced === 0, `sync: sends the ${before} unsynced changes`);
   const nb = s.ids.find(x => x.from === b.id);
   check(!!nb && nb.to !== b.id && (await call('get_task', { id: nb.to })).title === 'Agent: full' && !(await call('get_task', { id: nb.to })).unsynced, 'tasks made here have a new id after it; the answer maps old to new');

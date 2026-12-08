@@ -36,6 +36,7 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .chip{border:0;background:transparent;border-radius:7px;padding:5px 11px;font-size:13px;font-weight:550;color:var(--mute);cursor:pointer;white-space:nowrap}
 .chip:hover{background:var(--hover);color:var(--ink)}
 .chip.dlate{box-shadow:inset 0 0 0 1.5px var(--late-ink)}
+.chip.has{font-weight:800}.chip.has:not([aria-pressed=true]){color:var(--ink)}.chip.srch svg{vertical-align:-1px;margin-right:5px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .chip[aria-pressed=true]:hover{background:var(--ink);color:var(--bg)}
 .chip .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--hover);color:var(--ink);font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
@@ -218,7 +219,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 #askB .btn.danger{background:light-dark(#d70015,#c4252b);border-color:transparent;color:#fff}
 .btn.pri:hover{background:#ec4c12}
 .btn:disabled{opacity:.5;cursor:default}
-.x{float:right}
+.x{float:right}.btn.from{float:right;margin:2px 6px 0 10px;padding:3px 10px;font-size:12px;min-height:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btn.from:disabled{color:var(--mute);cursor:default;border-style:dashed}
 /* sheet */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
 .modal.open{display:flex}
@@ -517,6 +518,13 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
     <div class="foot"><a class="btn" id="abGitHub" href="https://github.com/klaushofrichter/tasker" target="_blank" rel="noopener">Tasker on GitHub</a><button type="button" class="btn pri" id="abClose">OK</button></div>
   </div>
 </div>
+<div id="qsheet" class="modal" role="dialog" aria-modal="true" aria-labelledby="qT">
+  <form class="sh" id="qForm" style="width:min(440px,100%)">
+    <h4 id="qT">Search</h4>
+    <input class="in" id="qIn" type="search" autocomplete="off" spellcheck="false" aria-label="Words in the title or description" placeholder="Words in the title or description">
+    <p style="margin:10px 0 0;font-size:12px;color:var(--mute)">Whole words, any case. Separate several with commas: a task with any of them matches. Enter shows the matches; Esc cancels.</p>
+  </form>
+</div>
 <div id="asheet" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="askT">
   <div class="sh" style="width:min(440px,100%)">
     <h4 id="askT"></h4><p id="askX" style="margin:0;font-size:14px;color:var(--mute)"></p>
@@ -581,7 +589,7 @@ const S = { lists: [], remoteLists: [], remote: [], records: {}, tasks: [], conf
   gen: 0, googleAhead: false, checkedAt: 0, checkError: null,   // background check (gen counts finished reads)
   offerLocal: false, newFields: null, failedRecords: null, prog: null,
   trying: false, firstRun: false,   // trying: sample tasks in their own folder; firstRun: no Tasker files yet
-  doneRepeats: [], upcoming: [], mcp: null, picked: new Set() };   // doneRepeats: completed occurrences of repeating tasks; upcoming: their next ones (E.upcoming); mcp: the MCP server's state; picked: tasks selected together (⌘-click, Shift-click)
+  doneRepeats: [], upcoming: [], mcp: null, picked: new Set(), search: '', from: null };   // doneRepeats: completed occurrences of repeating tasks; upcoming: their next ones (E.upcoming); mcp: the MCP server's state; picked: tasks selected together (⌘-click, Shift-click)
 const SETTINGS_DEFAULT = { hideTesting: false, trayFilter: 'all', autoRefresh: 5, confirmQuit: true, theme: 'system', split: 0.5, loadDays: 14, backend: 'google', briefing: true, briefModel: 'sonnet', briefEffort: 'medium', driveFolder: 'Tasker', maxUploadMB: 10 };
 let SET = { ...SETTINGS_DEFAULT };
 const DEFAULT_FILTERS = () => [
@@ -691,7 +699,11 @@ const dlClass = (t, tk) => dlLevel(t, tk) && ' ' + dlLevel(t, tk);
 /* The filters the window shows: the saved ones, or the filter editor's draft while it is open (a
    preview). Only the window reads the draft; the tray, menus and files keep the saved filters. */
 const shownFilters = () => feOpen ? { list: FD, id: FSel } : { list: FILTERS, id: S.filter };
-const curF = () => { const s = shownFilters(); return s.list.find(f => f.id === s.id) || s.list[0]; };
+/* Search: a filter of its own, always last in the row and never saved. Its words (matched as a
+   filter's words are) stay for the session. */
+const SEARCH_ID = '__search';
+const searchF = () => ({ id: SEARCH_ID, name: 'Search', lists: [], dates: 'any', words: S.search || '' });
+const curF = () => { const s = shownFilters(); return !feOpen && s.id === SEARCH_ID ? searchF() : s.list.find(f => f.id === s.id) || s.list[0]; };
 const ALL = { lists: [], dates: 'any' };   // every list (still minus hidden test lists)
 const openPlaced = f => S.tasks.filter(t => t.status !== 'completed' && placeOf(t) && matchF(f || ALL, t));   // open, with a place
 const dueNow = () => openPlaced().filter(t => placeOf(t) <= todayKey()).length;
@@ -1213,7 +1225,8 @@ function render() {
   $('#filters').innerHTML = shownFilters().list.map(f => {
     const c = filterCounts(f);
     return `<button class="chip${c.overdue ? ' late' : ''}${c.deadline ? ' dlate' : ''}" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}" title="${esc(filterTip(f, c))}">${esc(f.name)}${c.due ? `<span class="n" aria-label="${c.due} due">${c.due}</span>` : ''}</button>`;
-  }).join('');
+  }).join('') + `<button class="chip srch" id="searchChip" aria-pressed="${F.id === SEARCH_ID}" title="${S.search ? `Search: ${esc(S.search)}. Click to change the words.` : `Search the titles and descriptions of all tasks (${keyName('F')})`}">${SEARCH_ICON}Search</button>`;
+  markFilters();
   $('#filters [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); filterEdges();
   const np = nPending();
   /* Google mode: Sync is always there; a dot marks that a sync is needed (local changes, or Google
@@ -1244,7 +1257,7 @@ function render() {
     <button type="button" class="wopt pri" data-start="google"><b>Google Tasks</b><span>Synced with Google, so your tasks are also in Gmail, Calendar, the Google Tasks apps and Tasker on your other computers, signed in to the same Google account. Needs a one-time setup of the gws tool and a Google Cloud project.</span></button>
     <button type="button" class="wopt" data-start="local"><b>Only on ${here()}</b><span>No account, setup or Google sign-in needed, but no other computer, phone or Google app sees your tasks. You can turn Google sync on later.</span></button>
     <button type="button" class="wopt" data-start="sample"><b>Try it with sample tasks</b><span>Look around with made-up tasks first. When you're done, choose where your own tasks live.</span></button></div>`;
-  if (!items.length && !S.loading && !S.needsAccess && !S.firstRun) html += `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
+  if (!items.length && !S.loading && !S.needsAccess && !S.firstRun) html += F.id === SEARCH_ID ? `<div class="empty"><b>Nothing matches “${esc(S.search)}”</b>Click Search to change the words.</div>` : `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
   /* Rows by day: each task's place (byDue sorts them); tasks without one last, under "Without Due Date". */
   const rc = rowCtx(ck);
   const groups = new Map();
@@ -1262,6 +1275,27 @@ function render() {
 
 /* Counts for a filter: open tasks it shows; of those, the ones whose place is today or earlier,
    and the ones with a deadline today or passed (the chip's red border). */
+const SEARCH_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>`;
+/* The filters that show the task in the details are bold in the row (Search too, once it has words). */
+function markFilters() {
+  const t = S.picked.size > 1 ? null : findTask(S.sel), list = shownFilters().list;
+  for (const c of document.querySelectorAll('#filters .chip')) {
+    const f = c.id === 'searchChip' ? S.search && searchF() : list.find(x => x.id === c.dataset.f);
+    c.classList.toggle('has', !!t && !!f && matchF(f, t));
+  }
+}
+/* The filter the task in the details was picked from, while it still shows it; else the current
+   one or the first that does; null: none shows it. */
+function fromFilter(t) {
+  const ok = f => !!f && matchF(f, t), from = S.from?.key === t.key && (S.from.f === SEARCH_ID ? S.search && searchF() : FILTERS.find(f => f.id === S.from.f));
+  return ok(from) ? from : ok(curF()) ? curF() : FILTERS.find(ok) || null;
+}
+function fromBtn(t) {
+  const f = fromFilter(t);
+  return f ? `<button type="button" class="btn from" id="fromF" data-go="${esc(f.id)}" title="${f.id === S.filter ? 'This filter shows the task' : `Show the task in ${esc(f.name)}`}">${esc(f.name)}</button>`
+    : `<button type="button" class="btn from" id="fromF" disabled title="None of your filters shows this task">No filter match</button>`;
+}
+function openSearch() { $('#qIn').value = S.search || ''; $('#qsheet').classList.add('open'); $('#qIn').focus(); $('#qIn').select(); }
 function filterCounts(f) {
   const tk = todayKey(), open = S.tasks.filter(t => t.status !== 'completed' && matchF(f, t));
   const overdue = open.filter(t => placeOf(t) && placeOf(t) < tk).length, today = open.filter(t => placeOf(t) === tk).length;
@@ -1548,7 +1582,7 @@ function renderDetail() {
   if (!t) { $('#detail').innerHTML = ''; return; }
   const k = dueOf(t), tk = todayKey();
   if (t.virtual) {
-    $('#detail').innerHTML = `${CLOSE_BTN}<h3>${esc(t.title || '(untitled)')}</h3>
+    $('#detail').innerHTML = `${CLOSE_BTN}${fromBtn(t)}<h3>${esc(t.title || '(untitled)')}</h3>
       <div class="meta"><span class="pill">${esc(dayLabel(k))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</span><span class="pill">${REPEAT_ICON} ${esc(repeatText(t.repeat))}</span></div>
       <p class="vnote">The next time this repeating task comes up. ${isLocal() ? '' : 'Google makes it a task of its own on its date; then it can be changed and completed here too.'}</p>
       <div class="dbar"><button class="btn" id="dLast">Show the last one</button></div>`;
@@ -1580,7 +1614,7 @@ function renderDetail() {
   /* In conflict: said here, with Align (the due date to the deadline, unless that day has passed). */
   const dwarn = !conflict(t) ? '' : `<div class="dwarn"><span><b>Deadline before due date</b>Due ${esc(fmtShort(k))}, deadline ${esc(fmtShort(t.deadline))}${t.deadline < tk ? ', which has passed' : ''}.</span>${t.deadline < tk ? '' : `<button type="button" class="btn" id="dAlign" title="Set the due date to the deadline, ${esc(fmtShort(t.deadline))}">Align</button>`}</div>`;
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
-  $('#detail').innerHTML = `${CLOSE_BTN}
+  $('#detail').innerHTML = `${CLOSE_BTN}${fromBtn(t)}
     <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>
     <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}${deadline}</div>${moves && `<div class="mv">${moves}</div>`}${dwarn}
     ${unsync}<div class="notes${dot('notes')}" title="Click to edit the description">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
@@ -1617,11 +1651,11 @@ const rowEl = key => key && document.querySelector(`.row[data-key="${CSS.escape(
 function showSel() {
   for (const r of document.querySelectorAll('.row.on')) r.classList.remove('on');
   for (const k of [S.sel, ...S.picked]) rowEl(k)?.classList.add('on');
-  renderDetail();
+  markFilters(); renderDetail();
 }
 const clearSel = () => { S.sel = null; S.picked.clear(); showSel(); };
-function select(key) { S.sel = key; S.anchor = key; S.picked.clear(); showSel(); rowEl(key)?.scrollIntoView?.({ block: 'nearest' }); }
-function setFilter(f) { S.filter = f; try { localStorage.setItem('tasker.filter', f); } catch {} render(); }
+function select(key) { S.sel = key; S.anchor = key; S.from = { key, f: S.filter }; S.picked.clear(); showSel(); rowEl(key)?.scrollIntoView?.({ block: 'nearest' }); }
+function setFilter(f) { S.filter = f; if (f !== SEARCH_ID) try { localStorage.setItem('tasker.filter', f); } catch {} render(); }
 /* Selects a task, first switching to a filter that shows it if the current one doesn't. */
 function reveal(key) {
   const t = S.tasks.find(x => x.key === key);
@@ -2503,8 +2537,10 @@ $('#discard').onclick = async () => {
 };
 $('#filters').addEventListener('click', e => {
   if (fDrag.moved) { fDrag.moved = false; return; }   // the end of a drag, not a click
+  if (e.target.closest('#searchChip')) return openSearch();
   const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f);
 });
+$('#qForm').addEventListener('submit', e => { e.preventDefault(); S.search = $('#qIn').value.trim(); closeModal($('#qsheet')); setFilter(SEARCH_ID); });
 /* The row can also be dragged sideways with the mouse (a touchpad and touch scroll it natively). */
 const fDrag = { x: 0, left: 0, on: false, moved: false };
 $('#filters').addEventListener('pointerdown', e => {
@@ -2621,6 +2657,7 @@ $('#list').addEventListener('keydown', e => { const r = e.target.closest('.row')
 $('#detail').addEventListener('click', e => {
   const t = S.tasks.find(x => x.key === S.sel), v = S.upcoming.find(x => x.key === S.sel);
   if (e.target.closest('#close')) clearSel();
+  const go = e.target.closest('#fromF[data-go]'); if (go) { const k = S.sel, from = S.from; setFilter(go.dataset.go); S.from = from; rowEl(k)?.scrollIntoView?.({ block: 'nearest' }); }
   else if (v && e.target.closest('#dLast')) { const last = S.tasks.find(x => x.id === v.of); if (last) reveal(last.key); else { S.info = `The last "${v.title}" was completed on ${fmtShort(dueOf(S.doneRepeats.find(d => d.id === v.of)) || v.due)}; completed tasks aren't shown.`; render(); } }
   else if (t && e.target.closest('#dDone')) setDone(t, t.status !== 'completed');
   else if (t && e.target.closest('#dDel')) deleteTask(t);
@@ -2823,7 +2860,7 @@ document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase(), app = !!desktop?.fs;   // the browser preview keeps the browser's own reload and tab keys
   const act = k === 'n' ? () => openSheet() : k === 's' ? () => sync()
     : !app ? null : k === 'r' ? () => refresh('manual') : k === 'l' ? () => openLoad() : k === ',' ? () => openSettings()
-    : /^[1-9]$/.test(k) && FILTERS[+k - 1] ? () => setFilter(FILTERS[+k - 1].id) : null;
+    : k === 'f' ? () => openSearch() : /^[1-9]$/.test(k) && FILTERS[+k - 1] ? () => setFilter(FILTERS[+k - 1].id) : null;
   if (act && !$('.modal.open, #asheet.open, #csheet.open')) { e.preventDefault(); act(); }
 });
 /* Back at the window: a check after a minute, or with an interval of an hour or more, after that interval. */
@@ -2934,7 +2971,7 @@ function menuTemplate() {
       { label: 'Export…', click: () => exportToFile() },
       { label: 'Restore…', click: () => openRestore() } ] },
     { role: 'editMenu' },
-    { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { type: 'separator' }, { label: 'Briefing…', visible: briefOn(), click: () => openBrief() }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
+    { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { label: 'Search…', accelerator: 'CmdOrCtrl+F', click: () => openSearch() }, { type: 'separator' }, { label: 'Briefing…', visible: briefOn(), click: () => openBrief() }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
     { label: 'Help', submenu: [
       { label: 'About Tasker', click: () => openAbout() },
       { label: 'Tasker on GitHub', href: GITHUB, click: () => {} },
@@ -3186,9 +3223,19 @@ const AGENT_TOOLS = {
     const words = a.text == null ? '' : String(a.text).toLowerCase().trim();
     const limit = a.limit === undefined ? 100 : a.limit;
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error('"limit" is a whole number from 1 to 500.');
-    const all = S.tasks.filter(t => t.status !== 'completed' && agentSeen(t) && (!f || matchF(f, t)) && (a.taskListId === undefined || t.listId === a.taskListId)
+    const flag = k => { if (a[k] !== undefined && typeof a[k] !== 'boolean') throw new Error(`"${k}" is true or false.`); return a[k]; };
+    const day = k => a[k] === undefined ? null : agentDay(a, k), yes = (want, has) => want === undefined || want === !!has;
+    const hasDue = flag('hasDueDate'), hasDl = flag('hasDeadline'), rep = flag('repeating'), countOnly = flag('countOnly');
+    const dueFrom = day('dueFrom'), dueTo = day('dueTo'), dlFrom = day('deadlineFrom'), dlTo = day('deadlineTo'), status = a.status ?? 'open';
+    if (!['open', 'completed', 'all'].includes(status)) throw new Error('"status" is "open", "completed" or "all".');
+    const ws = a.words == null ? null : { words: String(a.words) };
+    const all = S.tasks.filter(t => (status === 'all' || (status === 'completed') === (t.status === 'completed')) && agentSeen(t) && (!f || matchF(f, t)) && (a.taskListId === undefined || t.listId === a.taskListId)
       && (!from || (placeOf(t) && placeOf(t) >= from)) && (!to || (placeOf(t) && placeOf(t) <= to))
-      && (!words || `${t.title || ''}\n${t.notes || ''}`.toLowerCase().includes(words))).sort(byDue);
+      && (!words || `${t.title || ''}\n${t.notes || ''}`.toLowerCase().includes(words)) && (!ws || matchWords(ws, t))
+      && yes(hasDue, dueOf(t)) && (!dueFrom || (dueOf(t) && dueOf(t) >= dueFrom)) && (!dueTo || (dueOf(t) && dueOf(t) <= dueTo))
+      && yes(hasDl, t.deadline) && (!dlFrom || (t.deadline && t.deadline >= dlFrom)) && (!dlTo || (t.deadline && t.deadline <= dlTo))
+      && yes(rep, t.repeat)).sort(byDue);
+    if (countOnly) return { count: all.length };
     return { tasks: all.slice(0, limit).map(agentTask), ...(all.length > limit && { more: all.length - limit }) };
   },
   get_task: a => agentTask(agentFind(a.id)),

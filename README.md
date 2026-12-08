@@ -278,8 +278,8 @@ The same artifact installs as a Windows or Linux app; nothing to build separatel
 
 - There is no app menu bar: the **≡** button in the toolbar opens the same menu (About, New Task,
   New List, Delete List, Refresh, Sync, Settings, Agent Access, Sign in, sample tasks, Export, Restore, then View
-  with the filters, Briefing, Load and Edit Filters, and Help).
-  Shortcuts use **Ctrl** instead of ⌘ (Ctrl+N, Ctrl+R, Ctrl+S, Ctrl+L, Ctrl+1…9, Ctrl+,).
+  with the filters, Search, Briefing, Load and Edit Filters, and Help).
+  Shortcuts use **Ctrl** instead of ⌘ (Ctrl+N, Ctrl+R, Ctrl+S, Ctrl+L, Ctrl+F, Ctrl+1…9, Ctrl+,).
 - The menu-bar list is a **system tray icon** (the app's colored icon, with the number of tasks due
   today or overdue on it); its menu is the same.
 - Files are in the same place under your home folder (`~/.config/tasker`, on Windows

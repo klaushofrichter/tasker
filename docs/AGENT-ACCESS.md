@@ -130,7 +130,11 @@ More to try:
 - "Add 'Renew passport' for Thursday; it must be done by the end of the month."
 - "Move everything that is due today to tomorrow."
 - "Mark the dry cleaning as done."
-- "Sync with Google." This works only with the sync scope; without it the agent says so.
+- "Which tasks mention the car or the boiler and have a deadline this month?" The agent searches in
+  Tasker (by words, due date, deadline, repeat, list or filter) and gets only the matches.
+- "Sync with Google." This works only with the sync scope; without it the agent says so. Two
+  syncs never run at once: while yours runs, an agent's is refused and it tries again later, and
+  while an agent's runs, your Sync button waits.
 
 ### Due date and deadline
 

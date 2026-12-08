@@ -10,7 +10,40 @@ const { sleep, check, boot } = require('./helpers.cjs');
   const waitAsk = async () => { for (let i = 0; i < 20 && !$('#asheet').classList.contains('open'); i++) await sleep(5); };
   const pickAsk = label => { for (const b of d.querySelectorAll('#askB button')) if (b.textContent === label) return b.click(); throw new Error('no button ' + label); };
   check(d.querySelectorAll('.row').length > 0, 'rows render (' + d.querySelectorAll('.row').length + ')');
-  check([...d.querySelectorAll('.chip')].map(c => c.firstChild.textContent).join(',') === 'Default,No date', 'filter chips');
+  check([...d.querySelectorAll('.chip[data-f]')].map(c => c.firstChild.textContent).join(',') === 'Default,No date', 'filter chips');
+  { // ---------- Search: a filter of its own, always last, not saved
+    const chips = () => [...d.querySelectorAll('#filters .chip')], rows = () => [...d.querySelectorAll('.row')], pressed = () => d.querySelector('#filters .chip[aria-pressed="true"]');
+    const search = async term => { $('#searchChip').click(); await sleep(20); $('#qIn').value = term; $('#qForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(30); };
+    const word = T.S.tasks.find(t => /^[A-Za-z]{5,}/.test(t.title)).title.match(/^[A-Za-z]+/)[0], hits = T.S.tasks.filter(t => new RegExp(`\\b${word}\\b`, 'i').test(t.title + '\n' + (t.notes || ''))).length;
+    check(chips().at(-1).id === 'searchChip' && /Search/.test(chips().at(-1).textContent), 'Search is the last chip in the filter row');
+    $('#searchChip').click(); await sleep(20);
+    check($('#qsheet').classList.contains('open') && d.activeElement === $('#qIn') && pressed().dataset.f === 'default', 'a click opens a small window with a text field; the list waits');
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
+    check(!$('#qsheet').classList.contains('open') && pressed().dataset.f === 'default', 'Esc closes it and nothing changes');
+    await search(word.toUpperCase());
+    check(!$('#qsheet').classList.contains('open') && pressed()?.id === 'searchChip' && rows().length === hits && hits > 0, `Enter closes it, Search is highlighted and the list shows the matches ("${word}": ${hits})`);
+    check(T.FILTERS.every(f => f.id !== T.S.filter) && T.FILTERS.length === 2, 'it is not saved as a filter');
+    d.querySelector('.chip[data-f="nodate"]').click(); await sleep(20); $('#searchChip').click(); await sleep(20);
+    check($('#qIn').value === word.toUpperCase(), 'the search words are remembered for the session');
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
+    await search('zzqx-nothing');
+    check(rows().length === 0 && /zzqx-nothing/.test($('.empty').textContent), 'no match: the list says so, with the words');
+    // ---------- which filter holds the task in the details
+    d.querySelector('.chip[data-f="default"]').click(); await sleep(20);
+    const first = rows()[0].dataset.key; T.select(first); await sleep(20);
+    check(d.querySelector('.chip[data-f="default"]').classList.contains('has') && $('#fromF').textContent === 'Default', 'a selected task: its filters are bold in the row, and the details name the filter it was picked from');
+    const inNoDate = d.querySelector('.chip[data-f="nodate"]').classList.contains('has');
+    d.querySelector('.chip[data-f="nodate"]').click(); await sleep(20);
+    check(T.S.sel === first && $('#fromF').textContent === 'Default' && d.querySelector('.chip[data-f="default"]').classList.contains('has') && d.querySelector('.chip[data-f="nodate"]').classList.contains('has') === inNoDate, 'in another filter the task stays, and both still say where it belongs');
+    $('#fromF').click(); await sleep(20);
+    check(pressed().dataset.f === 'default' && T.S.sel === first && !!T.rowEl(first), 'a click on the name goes back to that filter');
+    const none = T.S.tasks.find(t => t.due && !/Current/.test(T.S.lists.find(l => l.id === t.listId)?.title || ''));
+    T.select(none.key); await sleep(20);
+    check(!d.querySelector('#filters .chip.has') && $('#fromF').textContent === 'No filter match' && $('#fromF').disabled, 'a task that no filter shows: "No filter match"');
+    await search(none.title.match(/[A-Za-z]{4,}/)[0]); T.select(none.key); await sleep(20);
+    check($('#fromF').textContent === 'Search' && $('#searchChip').classList.contains('has'), 'picked from a search: it says Search');
+    $('#close').click(); d.querySelector('.chip[data-f="default"]').click(); await sleep(20);
+  }
   // toggle done locally
   const ck = $('.row .ck'); ck.checked = true; ck.dispatchEvent(new w.Event('click', { bubbles: true }));
   await sleep(50);
@@ -821,7 +854,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   }
   // the filter editor previews in the window: the filter picked, each change at once; Cancel restores
   {
-    const SS = T.S, before = SS.filter, chips = () => [...d.querySelectorAll('#filters .chip')].map(c => c.firstChild.textContent);
+    const SS = T.S, before = SS.filter, chips = () => [...d.querySelectorAll('#filters .chip[data-f]')].map(c => c.firstChild.textContent);
     const was = chips();
     $('#editF').click(); await sleep(20);
     $('#feNew').click(); await sleep(20);
@@ -1261,4 +1294,4 @@ const { sleep, check, boot } = require('./helpers.cjs');
   check(w.getComputedStyle($('#settingsBtn')).display === 'none', 'hidden toolbar button really is hidden');
   check(errors.length === 0, 'no script errors ' + errors.join('; '));
   process.exit();
-})().catch(e => { console.error('FATAL', e); process.exit(2); });
+})().catch(e => { console.error('FATAL', e, e && e.message, e && e.stack); process.exit(2); });

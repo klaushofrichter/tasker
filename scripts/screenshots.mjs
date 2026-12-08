@@ -118,6 +118,16 @@ try {
     await shot(page, `new-task${sfx}.png`);
     await page.click('#cancel');
 
+    // Search: its small window, then the matches (a task of another filter stays in the details).
+    if (scheme === 'light') {
+      const was = await page.evaluate(() => window.__taskerSample.S.filter);
+      await page.click('#searchChip'); await page.fill('#qIn', 'boiler, invoice');
+      await shot(page, 'search-window.png');
+      await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+      await shot(page, 'search.png');
+      await page.click(`.chip[data-f="${was}"]`);
+    }
+
     // Filter editor.
     await page.click('#editF');
     await page.click('#feList [data-fid="home"]');
