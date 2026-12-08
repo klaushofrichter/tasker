@@ -68,8 +68,10 @@ async function mcp(name, args) {
 }
 let mcpDown = false;   // a scenario can take the MCP server away
 let mcpBlind = false;  // or have it list no tasks (as it did for the default list under a wrong id)
-const G = googleBackend({ gws, mcp: (n, a) => mcpDown ? Promise.reject(Object.assign(new Error('fetch failed'), { unavailable: true }))
-  : mcpBlind && n === 'list_tasks' ? Promise.resolve({ tasks: [] }) : mcp(n, a), tz: () => TZ });
+let breaks = null;     // or make single calls fail: breaks('mcp' | 'gws', name or args, arguments) -> true
+const broken = (...a) => breaks?.(...a) ? Promise.reject(new Error('Internal error encountered.')) : null;
+const G = googleBackend({ gws: a => broken('gws', a) || gws(a), mcp: (n, a) => mcpDown ? Promise.reject(Object.assign(new Error('fetch failed'), { unavailable: true }))
+  : mcpBlind && n === 'list_tasks' ? Promise.resolve({ tasks: [] }) : broken('mcp', n, a) || mcp(n, a), tz: () => TZ });
 
 /* ---------- helpers ---------- */
 let pass = 0, fail = 0;
@@ -116,7 +118,7 @@ async function wipe() {
   throw new Error('the test lists could not be emptied: ' + rest.join('; '));
 }
 async function scenario(name, fn) {
-  try { mcpDown = mcpBlind = false; G.retryMcp(); await wipe(); await fn(); pass++; console.log('  ✓', name); }
+  try { mcpDown = mcpBlind = false; breaks = null; G.retryMcp(); await wipe(); await fn(); pass++; console.log('  ✓', name); }
   catch (e) { fail++; console.log('  ✗', name, '\n      ', e.message); }
 }
 
@@ -371,6 +373,74 @@ async function scenario(name, fn) {
       mcpBlind = false;
       await remote();
       eq(G.mcpState().mismatch, [], 'gone once they agree again');
+    });
+
+    await scenario('a new task whose time could not be set is not left behind: the next sync makes one, not two', async () => {
+      const { records } = E.create({}, { title: 'Dentist', notes: '', due: D(2), status: 'needsAction', time: '09:30', repeat: null, deadline: null, listId: LIST });
+      breaks = (kind, name) => kind === 'mcp' && name === 'update_task';
+      const r1 = await E.push(records, G);
+      ok(!r1.results[0].ok && Object.keys(r1.records).length === 1, 'the change is kept');
+      eq((await remote(LIST, true)).filter(x => x.title === 'Dentist').length, 0, 'the task made by the first call is taken back');
+      breaks = null;
+      await pushOk(r1.records);
+      eq((await remote(LIST, true)).filter(x => x.title === 'Dentist').map(x => [F(x).due, F(x).time]), [[D(2), '09:30']], 'one task after the next sync');
+    });
+
+    await scenario('a new repeating task made completed, completing fails: nothing is left behind', async () => {
+      const { records } = E.create({}, { title: 'Done already', notes: '', due: D(0), status: 'completed', time: null, repeat: 'FREQ=DAILY', deadline: null, listId: LIST });
+      breaks = (kind, name) => kind === 'mcp' && name === 'complete_task';
+      const r1 = await E.push(records, G);
+      ok(!r1.results[0].ok, 'the change is kept');
+      breaks = null;
+      eq((await remote(LIST, true)).filter(x => x.title === 'Done already').length, 0, 'no occurrence of it is left, open or completed');
+    });
+
+    await scenario('a move whose second call fails: the task is in its new list, and the rest of the change follows it', async () => {
+      const t = await make({ title: 'Move and time', due: D(1) });
+      const view = E.view([t], {})[0];
+      breaks = (kind, name) => kind === 'mcp' && name === 'update_task';
+      const r1 = await E.push(E.edit({}, view, { ...view, time: '10:00', listId: LIST2 }), G);
+      breaks = null;
+      const key = E.keyOf(LIST2, t.id);
+      ok(!r1.results[0].ok && r1.results[0].moved === LIST2 && r1.records[key], 'the record is the moved task\'s: ' + JSON.stringify(r1.results[0]));
+      const now = await remote(LIST2);
+      eq((await E.detect(now, r1.records, G)).conflicts, [], 'no conflict at the next refresh');
+      await pushOk(r1.records);
+      eq([(await byTitle('Move and time', LIST2)) && F(await byTitle('Move and time', LIST2)).time, !!(await byTitle('Move and time', LIST))], ['10:00', false], 'the next sync sets the time there');
+    });
+
+    await scenario('delete a whole series that has completed occurrences: no next occurrence', async () => {
+      let t = await make({ title: 'Gym', due: D(0), repeat: 'FREQ=DAILY' });
+      t = await change(t, { status: 'completed' });
+      const next = async (recs = {}, also = []) => E.upcoming(E.view([...await remote(), ...(await G.recentRepeats([LIST])).map(x => ({ ...x, listId: LIST }))], recs), { also }).filter(u => u.title.startsWith('Gym')).map(u => u.due);
+      eq(await next(), [D(1)], 'the next time shows while Google has it only as a rule');
+      if (LIVE) return;   // the rest needs the day to come
+      fake.advance(D(1));
+      const open = (await remote()).find(x => x.title === 'Gym');
+      ok(open && F(open).due === D(1), 'on its day it is a task');
+      eq(await next(), [], 'and the stand-in goes');
+      // renamed: Google renames this occurrence only
+      const renamed = await change(open, { title: 'Gym (legs)' });
+      eq(await next(), [], 'renaming that occurrence brings no stand-in back');
+      // delete all: hidden at once, and after the sync the series has ended for the done ones too
+      const view = E.view([renamed], {})[0], recs = E.deleteTask({}, view, { series: true });
+      eq(await next(recs, [view]), [], 'no stand-in while the deletion waits for the sync');
+      await pushOk(recs);
+      eq([(await remote()).filter(x => x.title.startsWith('Gym')).length, await next()], [0, []], 'none after it');
+      const done = (await G.recentRepeats([LIST])).find(x => x.title === 'Gym');
+      eq(E.fieldsOf(done).repeat, `FREQ=DAILY;UNTIL=${D(0).replace(/-/g, '')}`, 'the series ended the day before the deleted occurrence');
+    });
+
+    await scenario('a new rule for a series is the rule of its completed occurrences too', async () => {
+      let t = await make({ title: 'Report', due: D(0), repeat: 'FREQ=DAILY' });
+      if (LIVE) return;   // needs a completed occurrence beside an open one: the day has to come
+      await change(t, { status: 'completed' });
+      fake.advance(D(1));
+      const open = (await remote()).find(x => x.title === 'Report');
+      await change(open, { repeat: 'FREQ=WEEKLY;BYDAY=TU' });
+      const done = (await G.recentRepeats([LIST])).map(x => ({ ...x, listId: LIST }));
+      eq(done.filter(x => x.title === 'Report').map(x => E.fieldsOf(x).repeat), ['FREQ=WEEKLY;BYDAY=TU'], 'one rule for the series');
+      eq(E.upcoming(E.view([...await remote(), ...done], {})).filter(u => u.title === 'Report'), [], 'no stand-in beside the open occurrence');
     });
 
     await scenario('Google → this computer → Google: times, repeats and deadlines copied', async () => {

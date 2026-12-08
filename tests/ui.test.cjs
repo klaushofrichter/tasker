@@ -296,7 +296,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // Google sync off and on again
   {
     const SS = T.S, gOpen = () => SS.sampleStore.filter(t => t.status !== 'completed').length, gAll = SS.sampleStore.length;
-    const shownBefore = SS.tasks.length, listsBefore = SS.sampleLists.length, openBefore = gOpen();
+    const shownBefore = SS.tasks.length, listsBefore = SS.sampleLists.length, openBefore = gOpen(), nextBefore = SS.upcoming.map(u => u.title + ' ' + u.due);
     const pick = label => [...d.querySelectorAll('#askB button')].find(b => b.textContent === label).click();
     // an unsynced change is synced first
     const t1 = SS.tasks.find(t => t.listId === 'b');
@@ -312,7 +312,8 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(T.SET.backend === 'local' && T.api === store && $('#acct').textContent === 'Tasks on this Mac' && $('#syncBtn').hidden, 'sync is off, no Google button');
     check(SS.sampleStore.some(t => t.title.endsWith('(edited before turning sync off)')), 'the pending change reached Google first');
     const mine = (await Promise.all((await store.lists()).map(l => store.list(l.id, true)))).flat();
-    check((await store.lists()).length === listsBefore && mine.length === gAll && SS.tasks.length === shownBefore, 'this Mac has an exact copy (' + mine.length + '/' + gAll + ')');
+    check((await store.lists()).length === listsBefore && mine.length === gAll + nextBefore.length && SS.tasks.length === shownBefore + nextBefore.length, 'this Mac has a copy of everything (' + mine.length + '/' + gAll + ')');
+    check(nextBefore.length > 0 && !SS.upcoming.length && nextBefore.every(n => SS.tasks.some(t => t.repeat && t.title + ' ' + t.due === n)), 'a "next time" Google had only as a rule is a real task on this Mac: ' + nextBefore.join());
     // working on this Mac: saved at once, Google untouched
     const L = (await store.lists())[0];
     T.setRecords(T.E.create(SS.records, { title: 'Made on this Mac', notes: '', due: null, status: 'needsAction', listId: L.id }).records); await sleep(200);
@@ -322,6 +323,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     T.openSettings(); $('#sSync').checked = true; $('#sform').requestSubmit(); await sleep(50);
     pick('Turn on and sync'); await sleep(300);
     check(T.SET.backend === 'local' && /could not be turned on.*continues on this Mac/.test(SS.error || ''), 'failed sign-in keeps working on this Mac: ' + SS.error);
+    check(T.FILTERS.some(f => f.lists.length) && T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:'))) && d.querySelectorAll('.row').length > 0, 'and the filters still show their lists: ' + JSON.stringify(T.FILTERS.map(f => f.lists)));
     SS.sampleLists = keep; SS.error = null;
     // turning on: the new task is added to Google, nothing doubled
     T.openSettings(); $('#sSync').checked = true; $('#sform').requestSubmit(); await sleep(50);
@@ -960,6 +962,63 @@ const { sleep, check, boot } = require('./helpers.cjs');
     await T.sync(); await sleep(100);
     check(/could not be synced and is kept.*503/.test(SS.error || '') && Object.keys(SS.records).length === 1, 'failed sync reports an error: ' + SS.error);
     SS.sampleStore = store; T.setRecords({}); SS.error = null;
+  }
+  // a link is left alone by bold and italic, in its address and in what is shown
+  {
+    const h = T.inline('See https://web.archive.org/web/*/example.com/* for old copies, *really*');
+    check(h.includes('<a href="https://web.archive.org/web/*/example.com/*" target="_blank" rel="noopener">https://web.archive.org/web/*/example.com/*</a>') && h.endsWith('<i>really</i>'), 'notes: asterisks in an address stay as they are: ' + h);
+    const k = T.inline('[**the** list](https://x.example/a*b*c) and *more*');
+    check(k === '<a href="https://x.example/a*b*c" target="_blank" rel="noopener"><b>the</b> list</a> and <i>more</i>', 'notes: a link\'s text can still be bold: ' + k);
+  }
+  // a new list whose task failed to sync: the task, a filter on the list and the selection all follow the list's new id
+  {
+    const SS = T.S, store = SS.sampleStore, blank = { notes: '', due: null, status: 'needsAction' };
+    const l = T.E.createList(SS.records, 'Trips');
+    const hotel = T.E.create(l.records, { ...blank, title: 'Book hotel', listId: l.listId });
+    const car = T.E.create(hotel.records, { ...blank, title: 'Rent car', listId: l.listId });
+    T.setRecords(car.records); await sleep(20);
+    const f = T.FILTERS[0], lists = f.lists; f.lists = [l.listId];
+    T.select(hotel.key);
+    let fail = true;
+    SS.sampleStore = Object.assign([...store], { push(t) { if (t.title === 'Rent car' && fail) throw new Error('503 Google is busy'); return Array.prototype.push.call(this, t); } });
+    await T.sync(); await sleep(100);
+    const real = SS.sampleLists.find(x => x.title === 'Trips')?.id, left = Object.values(SS.records);
+    check(real && /1 change could not be synced/.test(SS.error || '') && left.length === 1 && left[0].listId === real, 'new list: its failed task is kept for the list as Google has it: ' + JSON.stringify(left.map(r => r.listId)));
+    check(T.FILTERS[0].lists.join() === real, 'new list: a filter on it follows');
+    check(SS.tasks.some(t => t.key === SS.sel && t.title === 'Book hotel' && !t.isNew), 'a new task stays selected once it is synced');
+    fail = false;
+    await T.sync(); await sleep(100);
+    check(!SS.error && !Object.keys(SS.records).length && SS.sampleStore.filter(t => t.listId === real).map(t => t.title).sort().join() === 'Book hotel,Rent car', 'new list: the next sync sends the task: ' + SS.error);
+    T.FILTERS[0].lists = lists;
+    SS.sampleStore = SS.sampleStore.filter(t => t.listId !== real); SS.sampleLists = SS.sampleLists.filter(x => x.id !== real);
+    SS.sel = null; await T.refresh('auto'); await sleep(50);
+  }
+  // a deleted task's attachment, and one whose link was taken out, go to the trash at that same sync
+  {
+    const SS = T.S, fd = fakeDrive(); T.DRIVE = fd;
+    const old = new Date(Date.now() - 3 * 864e5).toISOString(), att = await fd.folder('attachments', await fd.folder('Tasker', 'root'));
+    for (const id of ['Ddeleted', 'Dunlinked', 'Dkept']) fd.all.push({ id, name: id + '.pdf', parent: att, createdTime: old });
+    const link = id => `${id}.pdf (https://drive.google.com/file/d/${id}/view)`;
+    const mk = (id, notes) => SS.sampleStore.push({ id, listId: 'a', title: 'File ' + id, status: 'needsAction', notes, extra: {} });
+    mk('fa', link('Ddeleted')); mk('fb', link('Dunlinked') + '\n' + link('Dkept'));
+    await T.refresh('auto'); await sleep(50);
+    const a = SS.tasks.find(t => t.id === 'fa'), b = SS.tasks.find(t => t.id === 'fb');
+    T.setRecords(T.E.edit(T.E.deleteTask(SS.records, a), b, { ...b, notes: link('Dkept') }));
+    await T.pushRun(); await sleep(50);
+    const trashed = id => !!fd.all.find(x => x.id === id).trashed;
+    check(trashed('Ddeleted') && trashed('Dunlinked') && !trashed('Dkept'), 'attachments of a task deleted, or unlinked, by this sync go to the trash after it; a linked one stays');
+    T.DRIVE = null; SS.sampleStore = SS.sampleStore.filter(t => t.id !== 'fb'); await T.refresh('auto'); await sleep(30);
+  }
+  // turning sync off while times, repeats and deadlines can't be read: asked first, nothing copied without them unasked
+  {
+    const SS = T.S, pick = label => { for (const b of d.querySelectorAll('#askB button')) if (b.textContent === label) return b.click(); throw new Error('no button ' + label); };
+    SS.sampleStore.push({ id: 'blind1', listId: 'a', title: 'Extras not known', status: 'completed', extra: null });
+    T.openSettings(); $('#sSync').checked = false; $('#sform').requestSubmit(); await sleep(50);
+    pick('Turn off sync'); await sleep(200);
+    check(/Copy without times, repeats and deadlines\?/.test($('#askT').textContent) && /1 task would be copied/.test($('#askX').textContent), 'sync off with the MCP server out of reach: asks before copying without times, repeats and deadlines: ' + $('#askT').textContent);
+    pick('Keep sync on'); await sleep(100);
+    check(T.SET.backend === 'google' && !$('#syncBtn').hidden, 'and sync stays on');
+    SS.sampleStore = SS.sampleStore.filter(t => t.id !== 'blind1');
   }
   // in the app the Settings button is hidden; the [hidden] rule must beat .ib{display:grid}
   $('#settingsBtn').hidden = true;

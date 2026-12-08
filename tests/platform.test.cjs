@@ -3,7 +3,9 @@
 const { sleep, check, results, boot } = require('./helpers.cjs');
 
 /* A fake desktop API: files that exist, what commands print, and what was spawned. */
-function fakeDesktop({ home, files = [], exec = {}, real = {} }) {
+/* answers(args) -> what a spawned command prints before it exits with 0 (without it, a spawned
+   command never ends, as before). */
+function fakeDesktop({ home, files = [], exec = {}, real = {}, answers = null }) {
   const spawned = [];
   return {
     spawned,
@@ -11,7 +13,11 @@ function fakeDesktop({ home, files = [], exec = {}, real = {} }) {
     fs: { exists: async p => files.includes(p), realpath: async p => real[p] || p },
     childProcess: {
       exec: async cmd => { if (!(cmd in exec)) throw new Error('ENOENT'); return { stdout: exec[cmd], stderr: '', code: 0 }; },
-      spawn: (cmd, args, opts) => { spawned.push({ cmd, args, opts }); return { stdout: { on() {} }, stderr: { on() {} }, on() {}, kill: async () => {} }; },
+      spawn: (cmd, args, opts) => {
+        spawned.push({ cmd, args, opts });
+        const out = answers ? answers(args) : null;
+        return { stdout: { on(ev, cb) { if (answers && ev === 'data' && out) setTimeout(() => cb(out), 0); } }, stderr: { on() {} }, on(ev, cb) { if (answers && ev === 'close') setTimeout(() => cb(0), 5); }, kill: async () => {} };
+      },
     },
   };
 }
@@ -92,6 +98,20 @@ function fakeDesktop({ home, files = [], exec = {}, real = {} }) {
     const P = T.platform;
     P.setDesktop(fakeDesktop({ home: '/Users/pat', files: ['/opt/homebrew/bin/gws'] }));
     check(await P.findGws() === '/opt/homebrew/bin/gws', 'Mac: still finds gws from Homebrew');
+  }
+  // ---------- signing in from inside Tasker: from then on gws runs with Tasker's profile
+  {
+    const { T, errors } = await boot('');
+    const P = T.platform, H = '/Users/pat', profile = 'GOOGLE_WORKSPACE_CLI_CONFIG_DIR=' + H + '/.config/gws-tasker';
+    const fd = fakeDesktop({ home: H, files: ['/opt/homebrew/bin/gws', H + '/.config/gws-tasker/client_secret.json'], answers: args => args.includes('status') ? '{"user":"pat@example.com"}' : '' });
+    P.setDesktop(fd); T.S.trying = true;   // no refresh after it: the preview has no Google behind it
+    P.token = { value: 'a token of the account before', until: Date.now() + 3600e3 };
+    await P.signIn(); await sleep(30);
+    const login = fd.spawned.find(x => x.args.includes('login')), after = fd.spawned.at(-1);
+    check(login?.args.includes(profile) && /Signed in to Google as pat@example\.com/.test(T.S.info || ''), 'sign-in: finishes and says who is signed in: ' + (T.S.info || T.S.error || errors.join('; ')));
+    check(after.args.includes('status') && after.args.includes(profile), 'sign-in: gws runs with Tasker\'s profile from then on');
+    check(P.token === null, 'sign-in: the token of the sign-in before is dropped (the account may be another)');
+    check(!errors.length, 'sign-in: no script errors' + (errors.length ? ': ' + errors.join('; ') : ''));
   }
   console.log(results.failed ? `\n${results.failed} failed` : '\nall platform checks passed');
   process.exit(results.failed ? 1 : 0);

@@ -19,6 +19,9 @@
 //   - completing a repeating task doesn't list its next occurrence until that date (advance)
 //   - deleting one occurrence skips it: the series goes on; the MCP server refuses to delete a
 //     whole series (deleteSeries)
+//   - a series has one rule: changed or ended through its open occurrence, the completed
+//     occurrences show the new rule too (their titles are their own: a rename is for one occurrence);
+//     a series may end before its open occurrence's date
 const E = require('../app/engine.js');
 
 function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
@@ -171,7 +174,7 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
         if (a.scheduledDate !== undefined) { if (a.scheduledDate) t.scheduledDate = a.scheduledDate; else { delete t.scheduledDate; delete t.scheduledTime; } }
         if (a.scheduledTime !== undefined) { if (a.scheduledTime) t.scheduledTime = a.scheduledTime; else delete t.scheduledTime; }
         if (a.deadlineDate !== undefined && !t.rule) { if (a.deadlineDate) t.deadlineDate = a.deadlineDate; else delete t.deadlineDate; }
-        if (a.recurrenceRule) t.rule = validRule(a.recurrenceRule);
+        if (a.recurrenceRule) { const rule = validRule(a.recurrenceRule); for (const o of T) if ((o.series || o.id) === (t.series || t.id)) o.rule = JSON.parse(JSON.stringify(rule)); }   // one rule for the whole series
         if (a.timeZone) t.tz = a.timeZone;
         t.updated = now(); return mcpTask(t);
       }

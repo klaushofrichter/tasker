@@ -561,14 +561,20 @@ async function readJSON(name, fallback) {
   try { const raw = DIR ? await desktop.fs.readFile(`${DIR}/${name}`, 'utf8') : localStorage.getItem(lsKey(name)); return raw ? JSON.parse(raw) : fallback; }
   catch { return fallback; }
 }
-async function writeJSON(name, value) {
-  const json = JSON.stringify(value, null, 2);
-  if (DIR) {   // write a temporary file, then rename: a crash mid-write never leaves a half-written file
-    await desktop.fs.mkdir(DIR, { recursive: true });
-    await desktop.fs.writeFile(`${DIR}/${name}.tmp`, json, 'utf8');
-    await desktop.fs.rename(`${DIR}/${name}.tmp`, `${DIR}/${name}`);
-  }
-  else try { localStorage.setItem(lsKey(name), json); } catch {}
+const WRITES = new Map();   // file -> its last write
+function writeJSON(name, value) {
+  const json = JSON.stringify(value, null, 2);   // as it is now, whenever it gets written
+  if (!DIR) { try { localStorage.setItem(lsKey(name), json); } catch {} return Promise.resolve(); }
+  /* Write a temporary file, then rename: a crash mid-write never leaves a half-written file. The
+     writes of one file go one after the other (they share the temporary file), the latest last. */
+  const dir = DIR, path = `${dir}/${name}`;
+  const p = (WRITES.get(path) || Promise.resolve()).catch(() => {}).then(async () => {
+    await desktop.fs.mkdir(dir, { recursive: true });
+    await desktop.fs.writeFile(path + '.tmp', json, 'utf8');
+    await desktop.fs.rename(path + '.tmp', path);
+  });
+  WRITES.set(path, p);
+  return p;
 }
 const saveState = () => writeJSON('state.json', { records: S.records }).catch(e => { S.error = 'Could not save local changes: ' + e.message; render(); });
 const saveFilters = () => writeJSON('filters.json', FILTERS);
@@ -628,7 +634,10 @@ function recompute() {
   S.tasks = E.view(S.remote, S.records).filter(t => t.title || t.notes);
   /* The next occurrence of a repeating task whose current one is done: Google has it only as a rule until its date; Tasker shows it now. */
   const ids = new Set(S.tasks.map(t => t.id));
-  S.upcoming = E.upcoming([...S.tasks, ...E.view(S.doneRepeats.filter(d => !ids.has(d.id)), {})]);
+  /* Left out: one for a day gone by (Google would list it by now), and one of a series whose open
+     occurrence waits to be deleted at the next sync. */
+  const going = E.view(S.remote.filter(r => S.records[E.keyOf(r.listId, r.id)]?.kind === 'delete'), {});
+  S.upcoming = E.upcoming([...S.tasks, ...E.view(S.doneRepeats.filter(d => !ids.has(d.id)), {})], { also: going, since: addDays(todayKey(), -1) });
 }
 
 /* ---------- gws bridge ---------- */
@@ -813,12 +822,18 @@ async function fetchFrom(b, completed, { extras = true, repeats = false } = {}) 
   }
   return { lists, tasks, done, cut: all.length > MAX_LISTS };
 }
+/* Times, repeats and deadlines the MCP server couldn't give this time (extra: null, "not known"):
+   the last known ones are filled in. Returns how many tasks are still without. */
+function lastExtras(tasks) {
+  const prev = new Map([...S.doneRepeats, ...S.remote].map(t => [t.id, t.extra]));
+  let blind = 0;
+  for (const t of tasks) if (t.extra === null) { if (prev.get(t.id)) t.extra = prev.get(t.id); else blind++; }
+  return blind;
+}
 async function fetchRemote({ completed = false } = {}) {
   const b = api(), r = await fetchFrom(b, completed, { repeats: true });
   setLists(r.lists);
-  /* Times, repeats and deadlines the MCP server couldn't give this time (extra: null): the last known. */
-  const prev = new Map(S.remote.map(t => [t.id, t.extra]));
-  for (const t of r.tasks) if (t.extra === null && prev.get(t.id)) t.extra = prev.get(t.id);
+  lastExtras(r.tasks);
   if (r.done) S.doneRepeats = r.done;
   S.mcp = b.mcpState?.() || null;
   return r.tasks;
@@ -835,7 +850,7 @@ async function loadCache() {
 /* Background check: has Google changed since Tasker last read it? Marks the Sync button; reads only. */
 const stateSig = (lists, tasks) => JSON.stringify([lists.map(l => [l.id, l.title]).sort(), tasks.map(t => [t.listId, t.id, t.updated || '', t.title, t.notes || '', t.due || '', t.status]).sort()]);
 async function checkGoogle() {
-  if (isLocal() || S.loading || S.syncing || S.needsAccess) return;
+  if (S.firstRun || isLocal() || S.loading || S.syncing || S.needsAccess) return;   // not before the welcome choice
   const gen = S.gen, was = { ahead: S.googleAhead, error: S.checkError };
   try {
     const r = await fetchFrom(googleApi(), false, { extras: false });   // the check compares REST fields only
@@ -909,7 +924,14 @@ async function pushRun() {
   const r = await E.push(snap, api());
   const recs = { ...S.records };
   for (const x of r.results) if (x.ok && recs[x.key] === snap[x.key]) delete recs[x.key];
-  S.records = recs; saveState();
+  /* What is left knows the lists the sync made by Google's ids, and a task it moved by its new list. */
+  S.records = E.settle(recs, r.results, r.made); saveState();
+  if (Object.keys(r.made).length && FILTERS.some(f => f.lists.some(x => r.made[x]))) {
+    FILTERS = FILTERS.map(f => ({ ...f, lists: f.lists.map(x => r.made[x] || x) })); saveFilters().catch(() => {});
+  }
+  /* The task shown in the details stays selected under the key it has from now on. */
+  const mine = r.results.find(x => x.key === S.sel && (x.ok ? x.id && x.listId : x.to));
+  if (mine) { const key = mine.ok ? E.keyOf(mine.listId, mine.id) : mine.to; if (S.anchor === S.sel) S.anchor = key; S.sel = key; }
   const fails = r.results.filter(x => !x.ok);
   S.failedRecords = fails.length ? S.records : null;   // not retried automatically until something changes
   S.syncing = false;
@@ -986,16 +1008,21 @@ const unesc = s => s.replace(/&(amp|lt|gt|quot|#39);/g, (m, e) => ({ amp: '&', l
 function shortUrl(url) { const raw = unesc(url); return raw.length > LINK_SHOWN + 4 ? esc(raw.slice(0, LINK_SHOWN)) + '…' : url; }
 /* short: shorten long bare addresses (for display; the editor shows them whole, so it saves them as they are). */
 function inline(s, short = false) {
-  /* [text](url) and bare URLs in one pass, so a URL in a link's text is not linked again inside it. */
-  return esc(s)
-    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, text, href, pre, url) => {
-      if (text) return `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
-      const shown = short ? shortUrl(url) : url;
-      return `${pre}<a href="${url}"${shown !== url ? ` title="${url}"` : ''} target="_blank" rel="noopener">${shown}</a>`;
-    })
+  /* Links are set aside while bold, italic and underline are applied, so that an address is never
+     changed by them (one with two asterisks in it would become italic, in the link itself too). */
+  const links = [], keep = html => `\u0000${links.push(html) - 1}\u0000`;
+  const emph = x => x
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
     .replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/g, '<u>$1</u>');
+  /* [text](url) and bare URLs in one pass, so a URL in a link's text is not linked again inside it. */
+  const text = esc(s.replace(/\u0000/g, ''))
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, text, href, pre, url) => {
+      if (text) return keep(`<a href="${href}" target="_blank" rel="noopener">${emph(text)}</a>`);
+      const shown = short ? shortUrl(url) : url;
+      return pre + keep(`<a href="${url}"${shown !== url ? ` title="${url}"` : ''} target="_blank" rel="noopener">${shown}</a>`);
+    });
+  return emph(text).replace(/\u0000(\d+)\u0000/g, (m, i) => links[i]);
 }
 /* For display (paragraphs), or for the editor (lines = true: one div per line, as the editor makes
    them, so toMd gives back the same text: blank lines, line breaks and bullet markers included). */
@@ -1900,25 +1927,41 @@ async function switchBackend(to) {
     [{ label: 'Cancel', value: false }, { label: to === 'google' ? 'Turn on and sync' : 'Turn off sync', value: true, pri: true }]);
   if (!ok) return false;
   $('#ssheet').classList.remove('open');
-  const titled = lists => { FILTERS = FILTERS.map(f => ({ ...f, lists: f.lists.map(x => x.startsWith('title:') ? x : 'title:' + (lname(lists.find(l => l.id === x)) || x)) })); };
+  /* The filters name their lists by title across the switch (the ids differ); only once the copy is made. */
+  const titled = lists => FILTERS.map(f => ({ ...f, lists: f.lists.map(x => x.startsWith('title:') ? x : 'title:' + (lname(lists.find(l => l.id === x)) || x)) }));
   let msg;
   try {
     if (to === 'google') {
       busy('Signing in to Google Tasks and syncing…');
-      titled(await local.lists());
+      const named = titled(await local.lists());
       const r = await E.copyAll(local, google);
+      FILTERS = named;
       msg = `Google sync is on.${r.tasks ? ` Added ${plural(r.tasks, 'task')} from ${here()} to Google Tasks${r.lists ? `, with ${plural(r.lists, 'new list')}` : ''}.` : ''}`;
     } else {
       busy(`Copying your Google tasks to ${here()}…`);
       let lists, tasks, note = '';
-      try { tasks = await fetchFrom(google, true); lists = tasks.lists; tasks = tasks.tasks; }
+      google.retryMcp?.();
+      try {
+        tasks = await fetchFrom(google, true); lists = tasks.lists; tasks = tasks.tasks;
+        /* Times, repeats and deadlines the MCP server didn't give (extra: null): the last known,
+           and for the rest the copy would be without them, so that is asked first. */
+        const blind = lastExtras(tasks);
+        if (blind) {
+          busy();
+          const go = await ask('Copy without times, repeats and deadlines?', `Google's Tasks MCP server can't be read right now, so ${plural(blind, 'task')} would be copied to ${here()} without ${blind === 1 ? 'its' : 'their'} time, repeat and deadline. Google sync is still on; try again in a minute, or turn it off without them.`,
+            [{ label: 'Keep sync on', value: false, pri: true }, { label: 'Turn off without them', value: true, danger: true }]);
+          if (!go) return false;
+          busy(`Copying your Google tasks to ${here()}…`);
+        }
+      }
       catch (e) {
         const c = await readJSON('google-cache.json', null);
         if (!c || !Array.isArray(c.lists) || !Array.isArray(c.tasks)) throw e;
         lists = c.lists; tasks = c.tasks; note = ` Google Tasks could not be reached, so the copy from ${new Date(c.at).toLocaleString()} was used (open tasks only).`;
       }
-      titled(lists);
+      const named = titled(lists);
       await local.replace(lists, tasks);
+      FILTERS = named;
       if (!lists.length) await local.insertList('My Tasks');
       msg = `Google sync is off. ${plural(tasks.length, 'task')} in ${plural(lists.length, 'list')} are now on ${here()}.` + note;
     }
@@ -2025,7 +2068,8 @@ async function signIn() {
     if (!cancelled) S.error = 'Signing in to Google did not finish: ' + (gwsText(out).split('\n').pop() || `gws exited with code ${code}`);
     return render();
   }
-  ENV = env;
+  ENV = profileEnv(dir);            // from now on gws runs with Tasker's profile
+  TOKEN = null; gapi.retryMcp();    // the account may be another one: no token of the last sign-in
   S.account = one(await run(['auth', 'status']).catch(() => '{}'))?.user || '';
   S.error = null; S.offerLocal = false; S.info = `Signed in to Google${S.account ? ' as ' + S.account : ''}.`;
   if (!isLocal() && !S.trying) return refresh('manual');
@@ -2107,7 +2151,8 @@ function exportData(google = null) {
 /* Everything in the current backend (completed tasks too), every field as the backend returns it. */
 async function fetchAll() {
   const r = await fetchFrom(api(), true);
-  return { source: isLocal() ? 'local' : 'google', lists: r.lists, tasks: r.tasks, cut: r.cut };
+  const blind = lastExtras(r.tasks);   // without the MCP server: the last known times, repeats and deadlines
+  return { source: isLocal() ? 'local' : 'google', lists: r.lists, tasks: r.tasks, cut: r.cut, ...(blind && { blind }) };
 }
 /* Checks an export file and returns { data } or { error }. */
 function readExport(text) {
@@ -2141,6 +2186,7 @@ async function uniquePath(dir, base) {
 async function writeExport(dir) {
   let google = null, note = '';
   try { google = await fetchAll(); } catch (e) { note = ` ${backendName()} could not be read, so only Tasker's settings and changes were exported: ` + e.message; }
+  if (google?.blind) note = ` Google's Tasks MCP server could not be read, so ${plural(google.blind, 'task')} ${google.blind === 1 ? 'is' : 'are'} in it without time, repeat and deadline.`;
   const path = await uniquePath(dir, `Tasker ${stamp()}`);
   await desktop.fs.writeFile(path, JSON.stringify(exportData(google), null, 2), 'utf8');
   return { path, google, note };
@@ -2501,15 +2547,24 @@ async function driveBackup() {
   return all;
 }
 /* After a sync: an attachment no task links to any more (its task or list deleted, here or in
-   Google, or its link taken out) goes to Drive's trash. Links are looked for in every task as it was
-   before the sync, without the lists this sync deleted, and in every change sent or waiting. Files
+   Google, or its link taken out) goes to Drive's trash. Links are looked for in every task as it is
+   after the sync (as read before it, with what the sync sent: without the tasks and lists it
+   deleted, with the descriptions it changed), and in every change that still waits. Files
    younger than a day are left alone: another computer may not have synced the task that links them. */
 async function cleanAttachments(before, snap, results) {
   if (before.cut) return;   // not every list was read
   const ok = new Set(results.filter(x => x.ok).map(x => x.key));
   const gone = new Set(Object.values(snap).filter(r => r.kind === 'dellist' && ok.has(r.key)).map(r => r.listId));
-  const text = [...before.tasks.filter(t => !gone.has(t.listId)).map(t => t.notes || ''),
-    ...[snap, S.records].flatMap(rs => Object.values(rs)).filter(r => !gone.has(r.listId)).map(r => (r.changes?.notes || '') + ' ' + (r.base?.notes || ''))].join('\n');
+  const notes = r => (r.changes?.notes || '') + ' ' + (r.base?.notes || '');
+  const text = [
+    ...before.tasks.map(t => {
+      const r = snap[E.keyOf(t.listId, t.id)], sent = r && ok.has(r.key);
+      if ((sent && r.kind === 'delete') || gone.has((sent && r.changes.listId) || t.listId)) return '';
+      return (sent && 'notes' in r.changes ? r.changes.notes : t.notes) || '';
+    }),
+    ...Object.values(snap).filter(r => ok.has(r.key) && r.kind === 'create' && !gone.has(r.listId)).map(r => r.changes.notes || ''),
+    ...Object.values(snap).filter(r => !ok.has(r.key)).map(notes), ...Object.values(S.records).map(notes),
+  ].join('\n');
   const folder = await driveFolder('attachments');
   for (const f of await drive().files(folder)) {
     if (text.includes(f.id) || Date.now() - Date.parse(f.createdTime || 0) < ATTACH_GRACE) continue;
@@ -2632,8 +2687,8 @@ window.addEventListener('beforeunload', e => {
 });
 
 /* ---------- desktop: icon, menus, menu bar ---------- */
-function drawIcon() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+/* The app icon, painted on a 256 × 256 area. */
+function paintIcon(g) {
   const grd = g.createLinearGradient(0, 0, 0, 256); grd.addColorStop(0, '#ff7a3d'); grd.addColorStop(1, '#f2470f');
   g.fillStyle = grd; g.beginPath(); g.roundRect(16, 16, 224, 224, 52); g.fill();
   g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(58, 50, 140, 160, 18); g.fill();
@@ -2641,6 +2696,10 @@ function drawIcon() {
   g.beginPath(); g.moveTo(84, 104); g.lineTo(104, 124); g.lineTo(140, 84); g.stroke();
   g.strokeStyle = '#ffc4ad'; g.lineWidth = 11;
   for (const y of [156, 182]) { g.beginPath(); g.moveTo(84, y); g.lineTo(y === 156 ? 172 : 144, y); g.stroke(); }
+}
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  paintIcon(c.getContext('2d'));
   return c.toDataURL('image/png');
 }
 let TRAY_ICON = null;
@@ -2657,9 +2716,7 @@ const TRAY_COLOR = {};
 function drawTrayColor(n) {
   if (TRAY_COLOR[n]) return TRAY_COLOR[n];
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  const img = new Image(); img.src = APP_ICON ||= drawIcon();
-  try { g.drawImage(img, 0, 0, 64, 64); } catch {}
-  if (!img.complete) { g.fillStyle = '#f2470f'; g.beginPath(); g.roundRect(4, 4, 56, 56, 13); g.fill(); }
+  g.save(); g.scale(.25, .25); paintIcon(g); g.restore();   // painted here: an image of it would not be loaded yet
   if (n) {
     const t = n > 99 ? '99+' : String(n), w = Math.max(34, 14 + 13 * t.length);
     g.fillStyle = '#c8102e'; g.beginPath(); g.roundRect(64 - w, 0, w, 34, 17); g.fill();
@@ -2859,7 +2916,7 @@ async function sample() {
   /* Mock user for the browser preview, tests and screenshots (fictional people and data). */
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: () => { const sm = S.sample; S.sample = false; return initGws().finally(() => { S.sample = sm; }); }, signIn: () => { const sm = S.sample; S.sample = false; return signIn().finally(() => { S.sample = sm; }); }, get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

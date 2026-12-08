@@ -180,6 +180,13 @@ the offline tests hold the code to them.
   or the MCP server until its date, and Gmail's Tasks panel doesn't show it either. Observed: a task
   repeating every two days, completed a day late, appeared in both APIs early on its next date (by
   06:20 local time), open and with the rule; the completed occurrence was no longer listed.
+- **A series has one rule; a title belongs to one occurrence.** Changing or ending the rule through
+  the open occurrence (`updateSeries`) shows on the completed occurrences too (`get_task` on one
+  returns the new rule, `endDate` included). Renaming the open occurrence renames only that one.
+  The MCP server gives the occurrences of a series nothing else in common (no series id). A rule
+  may end before its open occurrence's date; that occurrence stays until it is deleted. Tasker's
+  Delete → All does that: it ends the rule the day before the occurrence (`R.endBefore`), so the
+  completed occurrences have no next one, then deletes it. (Measured on a test list.)
 - **Stars** are in neither API: a starred task has no extra field in REST or MCP, and no MCP tool
   mentions them. Google's apps reach them through internal, cookie-authenticated interfaces, which
   Tasker deliberately doesn't use. (Google's issue tracker has an open request for API support.)
@@ -187,7 +194,9 @@ the offline tests hold the code to them.
   it; nothing is moved to another list, and the tasks can't be read afterwards ("Task list not
   found"). Measured on a test list. Tasker does the same: File → Delete List… records a
   `dellist` record (`E.deleteList`, which drops changes to the list's tasks); until the push its
-  list and tasks are hidden, and push deletes lists last. The default list (Google's first) isn't
+  list and tasks are hidden, and push deletes lists last. A task with an unsynced move out of the
+  list is not one of its tasks any more: its record is kept, it shows in its new list, push moves
+  it first, and the list is kept if that move fails. The default list (Google's first) isn't
   offered; with sync off, the last list can't be deleted.
 - **Limits in Tasker** (against extreme cases; Google's own list limit isn't documented): up to
   100 lists are read and made, 30 filters, filter names of 20 characters.
@@ -219,6 +228,12 @@ end. Neither API lists it before its date (nor does Gmail's Tasks panel), so Tas
    the recent repeats) and groups occurrences by list, title and `R.base(rule)`. It skips a group with
    an open occurrence, or one whose `COUNT` is used up. For each remaining group, it returns one row
    dated `R.next(rule, latest due)`, with the time and rule of the latest occurrence.
+   Title and rule are all the occurrences of a series share, so a group can be a series that went
+   on some other way. Its row is left out when another repeating task in the list has the same
+   title and that date or a later one (the rule was changed), or the same rule and time on that
+   very date (the occurrence was renamed); when such a task is hidden by a deletion waiting for
+   Sync (`also`); and when its date is before yesterday (`since`): Google lists an occurrence as a
+   task from its date on, so a row for a day gone by stands for nothing.
 3. These rows have `virtual: true`, no id and no checkbox. They are drawn faded, and their details
    say what they are. They can't be edited or completed, because there is nothing in Google to
    change yet. They are not counted in filter badges, the menu bar or Load.
@@ -227,7 +242,28 @@ end. Neither API lists it before its date (nor does Gmail's Tasks panel), so Tas
 
 With Google sync off, there is no Google to make the next occurrence, so the local store makes it
 itself. When a repeating task is completed (`repeatOn` in `localStore`), the store inserts the next
-occurrence right away, with `COUNT` counted down.
+occurrence right away, with `COUNT` counted down. A copy from Google (`replace`, when sync is turned
+off) gets the next occurrence of each series whose occurrences are all done (`startSeries`), and
+`copyAll` doesn't add such an occurrence to a backend that has it as a rule. As in Google, the
+store keeps one rule per series: a new rule goes to the completed occurrences too, and stopping
+the repeat or deleting the open occurrence ends theirs (`reseries`).
+
+## A change that takes two calls
+
+Some changes take two calls, and the second can fail (the write quota, the MCP server out of
+reach). The change then stays queued, so the first call must not happen again at the next sync:
+
+- **A new task with a time or deadline** (REST insert, then MCP `update_task`), or a repeating one
+  made completed: when the second call fails, `google.js` deletes the task again (`undo`).
+- **A repeat added to an existing task**, which replaces it (insert, then delete): when the old
+  task can't be deleted, the engine takes the new one back (`replaceTask`).
+- **A move with other changes** (move, then update): the task stays moved, and the rest of the
+  change becomes a record for the task in its new list. `push` reports it as `{ ok: false, moved,
+  to }`.
+- **A new list with tasks:** the tasks left over carry Google's id for the list afterwards.
+
+`push` returns `{ records, results, made }`; the app applies the last two to its own records with
+`E.settle` (they may have changed meanwhile), and to the filters and the selection.
 
 ## Google Drive: attachments and backups
 
@@ -239,8 +275,8 @@ default) holds two of its own:
   a line `name (https://drive.google.com/file/d/<id>/view)`, a change like any other. An
   attachment belongs to its task. After each Sync that sends changes, every file in the folder
   whose id no task's description contains is moved to Drive's trash: the descriptions looked at are
-  every task (completed too) as read just before the sync, without the lists the sync deleted,
-  plus every change sent or still waiting. Files less than a day old are skipped, because another
+  every task (completed too) as it is after the sync (read just before it, without the tasks and
+  lists the sync deleted, with the descriptions it changed), plus every change still waiting. Files less than a day old are skipped, because another
   computer may hold the change that links them; so is the whole check when not every list was read.
 - **backups:** before a Sync sends changes, everything is read (completed tasks too) and saved in
   the Export format, gzipped, as `Tasker backup <UTC time>.json.gz`; past 100, the oldest go to the
@@ -287,8 +323,9 @@ the live tests, a function for the fake.
 | Test | Backend | What it covers |
 | --- | --- | --- |
 | `tests/repeat.test.cjs` | none | the encoding, Google's form both ways, next dates, plain words, `E.upcoming` |
+| `tests/engine.test.cjs` | the local store, in memory | deleting a list, changes that fail halfway (`push`, `settle`), repeats with sync off, when a next occurrence is left out |
 | `tests/sync.test.cjs` | in-memory REST fake, or live (through `google.js`'s `restPatch`) | the sync engine, conflicts, local store, `copyAll` |
-| `tests/google.test.cjs` | **`tests/fake-google.cjs`**, or live with `TASKER_LIVE=1` | `google.js` and the engine together: 25 scenarios for times, repeats, deadlines, series edits, stopping, replacing, completed series and next occurrences, moves, conflicts on the new fields, the MCP server out of reach, and copying Google ⇄ this computer |
+| `tests/google.test.cjs` | **`tests/fake-google.cjs`**, or live with `TASKER_LIVE=1` | `google.js` and the engine together: 33 scenarios for times, repeats, deadlines, series edits, stopping, replacing, completed series and next occurrences, moves, conflicts on the new fields, the MCP server out of reach, and copying Google ⇄ this computer |
 | `tests/ui.test.cjs` | the preview's mock | rows, details, the editor (presets, custom rule, notes, refusals), virtual rows, the MCP-unavailable state |
 
 ### The fake Google (CI)
@@ -308,7 +345,7 @@ offline run fails the same way, and the code is fixed against both.
 
 ### Live tests
 
-`TASKER_LIVE=1 node tests/google.test.cjs` (part of `npm run test:live`) runs the same 25 scenarios
+`TASKER_LIVE=1 node tests/google.test.cjs` (part of `npm run test:live`) runs the same 33 scenarios
 against the real Google Tasks, through `gws` and through the MCP server with Node's `fetch`. It
 uses the `~/.config/gws-tasker` profile and touches only the "Tasker Testing" lists:
 

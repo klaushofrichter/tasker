@@ -121,7 +121,8 @@ The editor shows it whole.
 **File → New List…** makes a list (with Google sync on, in Google at the next sync). **File →
 Delete List…** deletes a list **and its tasks**, open and completed, as Google Tasks does; the
 dialog says how many. With sync on that happens at the next sync, and until then the list and its
-tasks are hidden (Discard brings them back). Google's first list, its default, can't be deleted,
+tasks are hidden (Discard brings them back). A task you moved to another list stays there, also
+when that move isn't synced yet. Google's first list, its default, can't be deleted,
 nor the last list on this Mac. Tasker handles up to 100 lists and 30 filters; a filter's name has
 up to 20 characters.
 
@@ -154,8 +155,9 @@ What these do in Google Tasks:
 - **Completing a repeating task** keeps the series going. The next time comes up as a faded row with
   a repeat icon instead of a checkbox, right away (Gmail's Tasks panel shows it only on its date).
   Once Google lists it as a task of its own, Tasker shows that task at the next refresh, and it can
-  be changed and ticked off like any task. The faded row's details have **Show the last one**, which
-  opens the occurrence you completed.
+  be changed and ticked off like any task. The faded row's details have **Show the last one**: it
+  opens the occurrence you completed while that is still in the list (until the next sync), and
+  afterwards says when it was completed.
 - **Changing the repeat or time** of a repeating task changes it for every coming occurrence. The
   date and title change only this one.
 - **Doesn't repeat**, chosen for a repeating task, ends the series with this occurrence.
@@ -286,9 +288,12 @@ tasks belong to that one Tasker; there is no sync between computers.
   Tasks from this Mac, completed ones included, are added to Google Tasks without doubling any
   that are already there (same title, due date and open/done status in a list of the same name). If Google can't be
   reached, Tasker stays on this Mac.
-- **Turning sync off** syncs your pending changes first, then keeps an exact copy of your Google
-  tasks on this Mac, every field included. If Google can't be reached at that moment, the last copy
-  Tasker read is used (open tasks only), and Tasker says so.
+- **Turning sync off** syncs your pending changes first, then keeps a copy of your Google
+  tasks on this Mac, every field included. A repeating task whose current occurrence is done gets
+  its next one as a real task (Google would make it on its date; with sync off, nobody else does).
+  If Google can't be reached at that moment, the last copy Tasker read is used (open tasks only),
+  and Tasker says so. If only times, repeats and deadlines can't be read (Google's Tasks MCP
+  server is out of reach), Tasker asks before it copies tasks without them.
 - Filters keep their lists across a switch (matched by name). With no lists at all, sync off starts
   with "My Tasks".
 

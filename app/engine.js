@@ -139,6 +139,8 @@
     base(s) { const r = R.parse(s); return r && R.format({ ...r, count: undefined, until: undefined }); },
     /* The rule ending with the occurrence on `last` (what stopping a repeat means in Google). */
     endAt(s, last) { const r = R.parse(s); return r && R.format({ ...r, count: undefined, until: last }); },
+    /* The rule ended the day before `day`: no occurrence on that day or after it. */
+    endBefore(s, day) { return R.endAt(s, plusDays(day, -1)); },
     /* The occurrence after `from` (YYYY-MM-DD), or null when the rule ends before. COUNT is not
        counted here: the local store counts it down on each new occurrence. */
     next(s, from) {
@@ -182,17 +184,31 @@
      tasks (from view, with their unsynced changes), completed ones of repeating series included.
      Returns one stand-in per series
      whose occurrences are all completed: { virtual: true, key, listId, title, notes, due, time,
-     repeat, of: id of the latest occurrence }. */
-  /* The occurrences of one repeating task share title and rule (R.base: the rule without its end). */
+     repeat, of: id of the latest occurrence }.
+     Google gives the occurrences of a series nothing in common but their rule (one for the whole
+     series) and, unless one was renamed, their title. So a series is found by title and rule
+     (R.base: the rule without its end), and a stand-in is left out when the series plainly went on
+     some other way:
+       - another repeating task in the list has the same title and that date or a later one (the
+         rule was changed), or the same rule and time and that very date (the occurrence was renamed);
+       - opts.also: such a task among those hidden by a deletion that waits for a sync;
+       - opts.since: the date is before that day. Google lists an occurrence as a real task once its
+         date has come, so a stand-in for a past day stands for nothing. */
   const seriesKey = f => f.title + '\u0000' + R.base(f.repeat);
-  function upcoming(rows) {
-    const groups = new Map();
-    for (const t of rows) {
-      if (!t.repeat || !t.due) continue;
-      const k = t.listId + '\u0000' + seriesKey(t);
+  function upcoming(rows, { also = [], since = '' } = {}) {
+    const groups = new Map(), byList = new Map();
+    const note = (t, hidden) => {
+      if (!t.repeat || !t.due) return;
+      const o = { t, base: R.base(t.repeat) };
+      if (!byList.has(t.listId)) byList.set(t.listId, []);
+      byList.get(t.listId).push(o);
+      if (hidden) return;
+      const k = t.listId + '\u0000' + t.title + '\u0000' + o.base;
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(t);
-    }
+    };
+    for (const t of rows) note(t, false);
+    for (const t of also) note(t, true);
     const out = [];
     for (const g of groups.values()) {
       if (g.some(t => t.status !== 'completed')) continue;
@@ -200,7 +216,9 @@
       const r = R.parse(last.repeat);
       if (!r || (r.count && g.length >= r.count)) continue;   // not a rule Tasker can read
       const due = R.next(last.repeat, last.due);
-      if (!due) continue;
+      if (!due || due < since) continue;
+      const base = R.base(last.repeat), mine = new Set(g);
+      if (byList.get(last.listId).some(o => !mine.has(o.t) && (o.t.title === last.title ? o.t.due >= due : o.t.due === due && o.base === base && (o.t.time || null) === (last.time || null)))) continue;
       out.push({ virtual: true, key: 'next:' + keyOf(last.listId, last.id), id: null, listId: last.listId, title: last.title, notes: last.notes, due, time: last.time, repeat: last.repeat, deadline: null, status: 'needsAction', of: last.id, pending: false, isNew: false });
     }
     return out;
@@ -245,11 +263,14 @@
   }
   const isNewList = id => typeof id === 'string' && id.startsWith('newlist:');
   /* Deleting a list (Google deletes its tasks with it). Changes to its tasks, and tasks on their
-     way into it, are dropped. A list made here and not pushed yet just goes, with its tasks. */
+     way into it, are dropped. A task on its way out of it keeps its move: it is shown in the other
+     list, so it stays (push moves it before the list goes). A list made here and not pushed yet
+     just goes, with its tasks. */
+  const movesOut = (r, listId) => r.kind === 'update' && r.listId === listId && !!r.changes.listId && r.changes.listId !== listId;
   function deleteList(records, listId) {
     const recs = {};
     for (const [k, r] of Object.entries(records))
-      if (r.listId !== listId && r.changes?.listId !== listId) recs[k] = r;
+      if (r.listId === listId ? movesOut(r, listId) : r.changes?.listId !== listId) recs[k] = r;
     if (!isNewList(listId)) recs['dellist:' + listId] = { key: 'dellist:' + listId, kind: 'dellist', listId, id: null, base: null, changes: {}, at: Date.now() };
     return recs;
   }
@@ -268,8 +289,8 @@
   function view(remote, records) {
     const out = [], seen = new Set(), gone = deleting(records);
     for (const r of remote) {
-      if (gone.has(r.listId)) continue;   // its list is being deleted
       const key = keyOf(r.listId, r.id), rec = records[key], base = fieldsOf(r);
+      if (gone.has(r.listId) && !(rec && movesOut(rec, r.listId) && !gone.has(rec.changes.listId))) continue;   // its list is being deleted
       seen.add(key);
       if (rec?.kind === 'delete') continue;
       const cur = rec ? { ...base, ...rec.base, ...pickF(rec.changes) } : base;   // a field older records lack: Google's
@@ -338,7 +359,28 @@
   }
   const writeUpdate = (api, rec) => api.patch(rec.listId, rec.id, bodyOf(pickF(rec.changes), false));
 
-  /* Write every record to Google. Successful ones leave the record set. */
+  /* Write every record to Google. Successful ones leave the record set.
+     Returns { records: what is left, results: one per record ({ key, ok, … }), made: the ids of the
+     lists created (temporary id -> Google's) }. The records left carry the new list ids.
+     A change that takes two calls must not be sent twice when the second fails: a task inserted
+     only to replace another is taken back, and a task that was moved keeps the rest of its change
+     as a record for its new list (the result says `moved: listId`, `to: the new key`). */
+  const isGone = e => /\b404\b|not found/i.test(e.message);
+  const delIfThere = async (api, listId, id) => { try { await api.del(listId, id); } catch (e) { if (!isGone(e)) throw e; } };   // gone already
+  /* Insert a task in place of another, which is deleted. If that fails, the new one goes again
+     (a repeating one with its series: deleting an occurrence alone would only skip it). */
+  async function replaceTask(api, rec, target) {
+    const f = current(rec), t = await api.insert(target, bodyOf(f, true));
+    try { await delIfThere(api, rec.listId, rec.id); }
+    catch (e) {
+      try {
+        if (t?.id && f.repeat && f.due) await api.patch(target, t.id, bodyOf({ repeat: R.endBefore(f.repeat, f.due) }, false));
+        if (t?.id) await api.del(target, t.id);
+      } catch {}
+      throw e;
+    }
+    return t;
+  }
   async function push(records, api) {
     const left = { ...records }, results = [], made = {};
     /* New lists first: the tasks in them need Google's list id. */
@@ -356,42 +398,72 @@
       try {
         if (isNewList(rec.listId) || isNewList(rec.changes.listId)) throw new Error('Its new list could not be created in Google');
         if (rec.kind === 'delete') {
-          /* The whole series: its repeat ends with this occurrence first (as Stop repeating does). */
-          if (rec.changes.series && rec.base?.repeat) await api.patch(rec.listId, rec.id, bodyOf({ repeat: null }, false));
-          try { await api.del(rec.listId, rec.id); } catch (e) { if (!/\b404\b|not found/i.test(e.message)) throw e; }   // gone already
+          /* The whole series: its repeat ends first, the day before this occurrence, so that the
+             occurrences done before it (they share the rule) have no next one. */
+          if (rec.changes.series && rec.base?.repeat) await api.patch(rec.listId, rec.id, bodyOf({ repeat: rec.base.due ? R.endBefore(rec.base.repeat, rec.base.due) : null }, false));
+          await delIfThere(api, rec.listId, rec.id);
           results.push({ key: rec.key, ok: true, deleted: true }); delete left[rec.key]; continue;
         }
         const target = rec.changes.listId || rec.listId;
         /* Google can't make an existing task repeat: it is replaced by a new repeating task. */
         const addsRepeat = rec.kind !== 'create' && rec.changes.repeat && !rec.base?.repeat && api.canAddRepeat === false;
         if (addsRepeat) {
-          const t = await api.insert(target, bodyOf(current(rec), true));
-          await api.del(rec.listId, rec.id);
-          results.push({ key: rec.key, ok: true, id: t && t.id, replaced: true });
+          const t = await replaceTask(api, rec, target);
+          results.push({ key: rec.key, ok: true, id: t && t.id, listId: target, replaced: true });
         } else if (rec.kind !== 'create' && target !== rec.listId && api.move) {
           /* A real move keeps the task itself (its id, and what only Google can set, such as the
              link to the email it was made from); then the other changes are written there. */
           await api.move(rec.listId, rec.id, target);
           const ch = pickF(rec.changes);
-          if (Object.keys(ch).length) await writeUpdate(api, { ...rec, listId: target, changes: ch });
-          results.push({ key: rec.key, ok: true, id: rec.id });
-        } else if (rec.kind === 'create' || target !== rec.listId) {
+          if (Object.keys(ch).length) {
+            try { await writeUpdate(api, { ...rec, listId: target, changes: ch }); }
+            catch (e) {
+              const key = keyOf(target, rec.id);
+              delete left[rec.key]; left[key] = { ...rec, key, listId: target, changes: ch };
+              results.push({ key: rec.key, ok: false, error: e.message, moved: target, to: key }); continue;
+            }
+          }
+          results.push({ key: rec.key, ok: true, id: rec.id, listId: target });
+        } else if (rec.kind === 'create') {
           const t = await api.insert(target, bodyOf(current(rec), true));
-          if (rec.kind !== 'create') await api.del(rec.listId, rec.id);
-          results.push({ key: rec.key, ok: true, id: t && t.id });
+          results.push({ key: rec.key, ok: true, id: t && t.id, listId: target });
+        } else if (target !== rec.listId) {
+          const t = await replaceTask(api, rec, target);
+          results.push({ key: rec.key, ok: true, id: t && t.id, listId: target });
         } else {
           await writeUpdate(api, rec);
-          results.push({ key: rec.key, ok: true, id: rec.id });
+          results.push({ key: rec.key, ok: true, id: rec.id, listId: target });
         }
         delete left[rec.key];
       } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); if (rec.key in left) left[rec.key] = rec; }
     }
-    /* Lists to delete last, with their tasks. */
+    /* Lists to delete last, with their tasks; not while a task on its way out is still in one. */
     for (const rec of Object.values(records).filter(r => r.kind === 'dellist')) {
-      try { await api.deleteList(rec.listId); delete left[rec.key]; results.push({ key: rec.key, ok: true }); }
-      catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); }
+      try {
+        if (Object.values(left).some(r => movesOut(r, rec.listId))) throw new Error('A task moved out of the list could not be moved, so the list was kept');
+        await api.deleteList(rec.listId); delete left[rec.key]; results.push({ key: rec.key, ok: true });
+      } catch (e) { results.push({ key: rec.key, ok: false, error: e.message }); }
     }
-    return { records: left, results };
+    return { records: left, results, made };
+  }
+  /* After a push, in records made or changed meanwhile: a list id of a list made by the push
+     becomes Google's, and a task the push moved before the rest of its change failed has its
+     record under its new list. `results` and `made` as push returns them. */
+  function settle(records, results, made = {}) {
+    const recs = { ...records };
+    for (const x of results) {
+      const rec = recs[x.key];
+      if (x.ok || !x.moved || !rec) continue;
+      const { listId, ...ch } = rec.changes;
+      delete recs[x.key];
+      recs[x.to] = { ...rec, key: x.to, listId: x.moved, changes: listId && listId !== x.moved ? { ...ch, listId } : ch };
+    }
+    for (const [k, r] of Object.entries(recs)) {
+      if (r.kind === 'list') continue;
+      const l = made[r.listId], c = made[r.changes?.listId];
+      if (l || c) recs[k] = { ...r, ...(l && { listId: l }), ...(c && { changes: { ...r.changes, listId: c } }) };
+    }
+    return recs;
   }
 
   /* ---------- backends ----------
@@ -442,6 +514,29 @@
       const repeat = r.count ? R.format({ ...r, count: r.count - 1 }) : rule;
       data.tasks.push(norm({ title: t.title, ...(t.notes && { notes: t.notes }), due: nd + 'T00:00:00.000Z', extra: { ...t.extra, repeat }, status: 'needsAction', id: nid('T'), listId: t.listId, updated: now(), position: top(t.listId) }));
     };
+    /* As in Google, a series has one rule: when it changes through the open occurrence (`was`:
+       the task's fields before), the occurrences done before get it too; when it stops, or the
+       open occurrence is deleted, their rule ends with them. So none of them has a next one. */
+    const day = t => t.due && String(t.due).slice(0, 10);
+    const reseries = (t, was, rule) => {
+      if (!was.repeat) return;
+      const k = seriesKey(was);
+      for (const o of data.tasks) {
+        if (o === t || o.listId !== t.listId || o.status !== 'completed' || !o.extra?.repeat || seriesKey({ title: o.title, repeat: o.extra.repeat }) !== k) continue;
+        o.extra.repeat = rule || (day(o) ? R.endAt(o.extra.repeat, day(o)) : o.extra.repeat);
+      }
+    };
+    /* A copy from Google can hold a series whose occurrences are all done: Google makes the next
+       one on its date, this store when one is completed. So the next one is made now (not one for
+       a day well gone by: Google would have made that one itself). */
+    const startSeries = () => {
+      const rows = data.tasks.map(t => ({ ...fieldsOf(t), id: t.id, listId: t.listId }));
+      for (const u of upcoming(rows, { since: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) })) {
+        const last = data.tasks.find(t => t.listId === u.listId && t.id === u.of), r = R.parse(u.repeat);
+        const left = r.count ? r.count - rows.filter(x => x.listId === u.listId && x.repeat && seriesKey(x) === seriesKey(u)).length : 0;
+        data.tasks.push(norm({ title: u.title, ...(u.notes && { notes: u.notes }), due: u.due + 'T00:00:00.000Z', extra: { ...last.extra, repeat: r.count ? R.format({ ...r, count: left }) : u.repeat }, status: 'needsAction', id: nid('T'), listId: u.listId, updated: now(), position: top(u.listId) }));
+      }
+    };
     const missing = () => new Error('404 not found');
     const pos = i => String(i).padStart(20, '0');
     /* A position above every task in the list (new tasks go on top, as in Google). Positions from
@@ -460,7 +555,7 @@
         await load(); data.lists = lists.map(l => ({ ...l }));
         data.tasks = tasks.map(t => JSON.parse(JSON.stringify(t)));
         for (const t of data.tasks) t.position ??= pos(1e9);
-        n = data.tasks.length; await save();
+        n = data.tasks.length; startSeries(); await save();
       },
       async insertList(title) { await load(); const l = { id: nid('L'), title, updated: now() }; data.lists.push(l); await save(); return { ...l }; },
       async deleteList(id) { await load(); data.lists = data.lists.filter(l => l.id !== id); data.tasks = data.tasks.filter(t => t.listId !== id); await save(); },
@@ -473,13 +568,24 @@
         const t = norm({ title: '', ...JSON.parse(JSON.stringify(body)), id: nid('T'), listId, updated: now(), position: top(listId) });
         data.tasks.push(t); await save(); return out(t);
       },
-      async patch(listId, id, body) { await load(); const t = find(listId, id); if (!t) throw missing(); const was = t.status; applyPatch(t, { ...body, updated: now() }); norm(t); repeatOn(t, was); await save(); return out(t); },
+      async patch(listId, id, body) {
+        await load(); const t = find(listId, id); if (!t) throw missing();
+        const was = { status: t.status, title: t.title, repeat: t.extra?.repeat };
+        applyPatch(t, { ...body, updated: now() }); norm(t);
+        if (body.extra && 'repeat' in body.extra && t.status !== 'completed') reseries(t, was, t.extra?.repeat || null);
+        repeatOn(t, was.status); await save(); return out(t);
+      },
       /* Moves the task itself to the top of another list, every field kept. */
       async move(listId, id, dest) {
         await load(); const t = find(listId, id); if (!t) throw missing(); if (!data.lists.some(l => l.id === dest)) throw missing();
         t.listId = dest; t.position = top(dest); t.updated = now(); await save(); return out(t);
       },
-      async del(listId, id) { await load(); const i = data.tasks.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw missing(); data.tasks.splice(i, 1); await save(); },
+      async del(listId, id) {
+        await load(); const i = data.tasks.findIndex(t => t.listId === listId && t.id === id); if (i < 0) throw missing();
+        const [t] = data.tasks.splice(i, 1);
+        if (t.status !== 'completed') reseries(t, { title: t.title, repeat: t.extra?.repeat }, null);
+        await save();
+      },
     };
   }
 
@@ -503,8 +609,11 @@
       groups.set(d.id, [...(groups.get(d.id) || []), l]);
     }
     await Promise.all([...groups].map(async ([id, sources]) => {
-      const have = new Map();
-      for (const t of await to.list(id, true)) have.set(sig(t), (have.get(sig(t)) || 0) + 1);
+      const have = new Map(), there = await to.list(id, true);
+      for (const t of there) have.set(sig(t), (have.get(sig(t)) || 0) + 1);
+      /* The next occurrences the target has only as a rule (its series whose occurrences are all
+         done): an open task that is one of them is there already, in effect. */
+      const coming = new Set(upcoming(there.map(t => ({ ...fieldsOf(t), id: t.id, listId: id }))).map(u => seriesKey(u) + '\u0000' + u.due));
       for (const l of sources) {
         const tasks = await from.list(l.id, true);
         /* A repeating task's done occurrences each keep its rule. Copied with it, each would start
@@ -522,6 +631,7 @@
           const k = sig(t);
           if (have.get(k) > 0) { have.set(k, have.get(k) - 1); res.skipped++; continue; }
           const f = fieldsOf(t);
+          if (f.repeat && f.status !== 'completed' && coming.has(seriesKey(f) + '\u0000' + f.due)) { res.skipped++; continue; }
           await to.insert(id, bodyOf(f.repeat && !keeps.has(t) ? { ...f, repeat: null } : f, true));
           res.tasks++;
         }
@@ -541,7 +651,7 @@
   /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
   const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && k !== 'extra' && !known.includes(k)).sort();
 
-  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, deleteTask, create, createList, deleteList, lists, revert, view, detect, resolve, push, bodyOf, applyPatch, localStore, copyAll, R, upcoming };
+  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, deleteTask, create, createList, deleteList, lists, revert, view, detect, resolve, push, settle, bodyOf, applyPatch, localStore, copyAll, R, upcoming };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

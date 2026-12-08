@@ -8,6 +8,7 @@
 | `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document; `replace` makes it an exact copy, used when turning Google sync off), `copyAll` (used when turning Google sync on) and `KNOWN`, every field of the Google Tasks API. No UI, no I/O of its own: the backend and the file access come in as objects. |
 | `app/google.js` | The Google backend: the REST API through `gws` joined with Google's Tasks MCP server for times, repeats and deadlines. See [ARCHITECTURE.md](ARCHITECTURE.md). |
 | `tests/repeat.test.cjs` | Repeat rules: the encoding, Google's form, next dates, plain words, next occurrences |
+| `tests/engine.test.cjs` | The engine with the local store: deleting a list, changes that fail halfway, repeats with sync off, next occurrences |
 | `tests/sync.test.cjs` | Sync scenarios, offline (in-memory Google) or live (real Google Tasks) |
 | `tests/google.test.cjs` | `google.js` with the engine: times, repeats, deadlines; offline against `tests/fake-google.cjs`, or live |
 | `tests/fake-google.cjs` | An in-memory Google Tasks behind both the `gws` command lines and the MCP tools, with Google's quirks |
@@ -17,7 +18,7 @@
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
 | `scripts/release-notes.sh` | The release notes, from the commit messages since the previous release |
 | `scripts/screenshots.mjs` | Takes the screenshots in `docs/images/` from the mock user, and renders the overview picture |
-| `scripts/video/` | Two videos, recorded in a browser and narrated (`record.mjs` does the recording and the encode). The tour (about 1:48): `make.mjs` on `stage.html` with the sample tasks, narration in `vo/` (`npm run video` → `dist/video/tasker-tour.mp4`). How it works: `tech.mjs` on `tech.html`, mostly diagrams, narration in `vo-tech/` (`npm run video:tech` → `dist/video/tasker-how-it-works.mp4`). `script.md` and `script-tech.md` have the scripts and the YouTube text |
+| `scripts/video/` | Two videos, recorded in a browser and narrated (`record.mjs` does the recording and the encode). The tour (about 1:55): `make.mjs` on `stage.html` with the sample tasks, narration in `vo/` (`npm run video` → `dist/video/tasker-tour.mp4`). How it works: `tech.mjs` on `tech.html`, mostly diagrams, narration in `vo-tech/` (`npm run video:tech` → `dist/video/tasker-how-it-works.mp4`). `script.md` and `script-tech.md` have the scripts and the YouTube text |
 | `scripts/overview.html` | The README's overview picture (real screenshots, cropped) |
 | `docs/GUIDE.md` | The illustrated user guide |
 | `docs/SETUP.md` | User setup for `gws` and the Cloud project |
@@ -32,7 +33,7 @@ Node 26 (`.nvmrc`, `engines` in `package.json`):
 
 ```sh
 npm ci
-npm test            # repeat rules, offline sync and Google scenarios, UI test, platform test; this is what CI runs
+npm test            # repeat rules, engine, offline sync and Google scenarios, UI test, platform test; this is what CI runs
 npm run test:live   # the sync and Google scenarios against the real Google Tasks (REST and MCP server)
 ```
 

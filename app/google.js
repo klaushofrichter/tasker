@@ -122,6 +122,17 @@
       return m ? merge(t, m) : { ...t, extra: null };
     }
 
+    /* A new task takes two calls when it has a time, a deadline or (made completed) a repeat. If
+       the second fails, the task made by the first is deleted again: the change stays whole for
+       the next sync, which would otherwise make the task a second time. A repeating one has its
+       series ended first, or deleting it would only skip to the next occurrence. */
+    async function undo(listId, id, series) {
+      try {
+        if (series) { const m = await call('get_task', { taskId: toMcp(id) }); if (m.recurrenceRule && m.scheduledDate) await call('update_task', { taskId: m.id, updateSeries: true, recurrenceRule: R.toGoogle(R.endBefore(R.fromGoogle(m.recurrenceRule), m.scheduledDate), m.scheduledDate), timeZone: tz() }); }
+      } catch {}
+      await gws(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]).catch(() => {});
+    }
+
     const api = {
       kind: 'google',
       canAddRepeat: false,
@@ -168,7 +179,10 @@
           try {
             m = await call('create_task', { taskListId: listToMcp(listId), title: b.title || '', description: b.notes || '', scheduledDate: due, ...(x.time && { scheduledTime: timeArg(x.time) }), recurrenceRule: R.toGoogle(x.repeat, due), timeZone: tz() });
             if (b.status === 'completed') await call('complete_task', { taskId: m.id });
-          } catch (e) { throw e.unavailable ? needMcp(e) : e; }
+          } catch (e) {
+            if (m) await undo(listId, toRest(m.id), true);
+            throw e.unavailable ? needMcp(e) : e;
+          }
           return { ...b, id: toRest(m.id), extra: extraOf(m) };   // as written; a refresh reads Google's own view
         }
         /* Anything else is made through REST, so it has its due date there too; the MCP server
@@ -176,7 +190,7 @@
         const t = await rest.insert(listId, b);
         if (x.time || x.deadline) {
           try { await call('update_task', { taskId: toMcp(t.id), ...(x.time && due && { scheduledTime: timeArg(x.time) }), ...(x.deadline && { deadlineDate: x.deadline }), timeZone: tz() }); }
-          catch (e) { throw e.unavailable ? needMcp(e) : e; }
+          catch (e) { await undo(listId, t.id); throw e.unavailable ? needMcp(e) : e; }
           return { ...t, extra: x };
         }
         return t;
