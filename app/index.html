@@ -305,7 +305,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .agsc{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px;margin:0 0 12px}.agsc label{display:flex;gap:6px;align-items:center;cursor:pointer}.agsc input{accent-color:var(--acc)}
 .agsnip{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}.agcp{display:flex;flex-direction:column;gap:8px;flex:none}.agsnip pre{flex:1;margin:0;font-size:12px;background:var(--hover);padding:10px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 .aglog{font-size:12px;color:var(--mute);margin:0 0 10px}.aglog summary{cursor:pointer}.aglog>div{max-height:110px;overflow:auto;margin-top:6px;font-variant-numeric:tabular-nums}
-#agentMark{color:var(--acc-ink)}#agentMark.warn{color:var(--late-ink)}.unsync .byag{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+#agentMark{color:var(--acc-ink);width:24px;height:24px;border-radius:50%;margin:0 -4px 0 auto;app-region:no-drag;-webkit-app-region:no-drag}#agentMark.warn{color:var(--late-ink)}
+#agentMark.busy{animation:aghalo 1s ease-out infinite}@keyframes aghalo{0%{box-shadow:0 0 0 0 var(--acc)}100%{box-shadow:0 0 0 7px transparent}}
+@media(prefers-reduced-motion:reduce){#agentMark.busy{animation:none;box-shadow:0 0 0 2px var(--acc)}}
+.agsw{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}.agsw input{accent-color:var(--acc)}.unsync .byag{display:block;color:var(--mute);font-size:12px;margin-top:2px}
 .xnote{margin:-4px 0 12px;font-size:12px;color:var(--mute)}.xnote:empty{display:none}.xnote.warn{color:var(--acc-ink)}
 #xRow.off{opacity:.5;pointer-events:none}
 .row .tm{font-variant-numeric:tabular-nums;color:var(--acc-ink);font-weight:600;font-size:12px;margin-right:7px}
@@ -358,7 +361,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
 </style>
 </head>
 <body>
-<div class="tbar"><h1>Tasker</h1><span class="acct" id="acct"></span></div>
+<div class="tbar"><h1>Tasker</h1><button class="ib" id="agentMark" aria-label="Agent access" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v2M15 13v2"/><circle cx="12" cy="3.5" r="1"/></svg></button><span class="acct" id="acct"></span></div>
 <header>
   <nav class="filters" id="filters" aria-label="Filters"></nav>
   <button class="ib" id="briefBtn" title="Briefing: Claude sums up what is overdue, due today and coming up" aria-label="Briefing" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></button>
@@ -366,7 +369,6 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
   <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button></span>
   <button class="ib" id="loadBtn" title="Load: open tasks per day" aria-label="Load"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-4M11 16V7M15 16v-6M19 16v-9"/></svg></button>
   <button class="ib" id="refresh" title="Refresh: get the latest from Google Tasks (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
-  <button class="ib" id="agentMark" aria-label="Agent access" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v2M15 13v2"/><circle cx="12" cy="3.5" r="1"/></svg></button>
   <button class="ib gbtn" id="syncBtn" aria-label="Sync with Google"><span class="prog" aria-hidden="true"><i></i></span><svg class="g" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span class="sbadge" hidden></span></button>
   <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="ib add" id="addBtn" title="New task (⌘N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New task</span></button>
@@ -482,7 +484,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
       <p class="xnote" id="sAgNote"></p>
       <div id="sAgOff"><button type="button" class="btn" id="sAgGen">Generate token</button></div>
       <div id="sAgOn" hidden>
-        <p class="agst"><span id="sAgState"></span> <button type="button" class="btn" id="sAgRestart" hidden>Start again</button></p>
+        <p class="agst"><label class="agsw" title="Stop or start the service; the token and its settings are kept"><input type="checkbox" id="sAgEnabled">On</label><span id="sAgState"></span> <button type="button" class="btn" id="sAgRestart" hidden>Start again</button></p>
         <div class="agrow"><code id="sAgTok"></code><button type="button" class="btn" id="sAgCopy">Copy token</button><button type="button" class="btn" id="sAgRegen" title="Replace the token; the current one stops working">Regenerate</button><button type="button" class="btn" id="sAgRemove" title="Delete the token and stop the service">Remove</button></div>
         <div class="agsc"><span>Agents may</span><label><input type="checkbox" id="sAgRead">Read</label><label><input type="checkbox" id="sAgWrite">Change</label><label title="Send the unsynced changes to Google Tasks"><input type="checkbox" id="sAgSync">Sync with Google</label></div>
         <label class="fld side"><span>Port<small>On this computer only (127.0.0.1)</small></span><input class="in" type="number" id="sAgPort" min="1024" max="65535" step="1"></label>
@@ -3042,7 +3044,7 @@ async function demoSetup(settings) { const d = exportData(); await applyImport({
    local edit like any other: shown at once, "not synced yet", undoable. Nothing here runs, and no
    file is written, until a token is generated under File → Agent Access…. */
 const AG = TaskerAgent, AGENT_PORT = 47800;
-let AGENT = null;                 // { token, scopes, port, host } while it is on; null: off
+let AGENT = null;                 // { token, scopes, port, host, on } once a token exists (on: false, switched off for now); null: none
 let BRIDGE = null;                // the helper: { proc, state: 'starting' | 'ready' | 'error', error, buf }
 let LAST_PUSH = null;             // what the last sync sent (pushRun), for the sync tool's answer
 const AGENT_KEYS = new Set();     // the unsynced changes an agent made, by task key
@@ -3268,12 +3270,12 @@ async function agentSave() {
   if (PLATFORM !== 'win32') await desktop.childProcess.exec(`chmod 600 '${file.replace(/'/g, `'\\''`)}'`).catch(() => {});
   await desktop.fs.writeFile(file, JSON.stringify(AGENT, null, 2), 'utf8');
 }
-/* At start: on only if a token was generated before. */
+/* At start: on only if a token was generated before, and not switched off since. */
 async function agentLoad() {
   agentStop(); AGENT = null;
   if (agentAvail()) try {
     const a = JSON.parse(await desktop.fs.readFile(`${ROOT}/agent.json`, 'utf8'));
-    if (typeof a?.token === 'string' && a.token.length >= 20) AGENT = { token: a.token, scopes: AG.SCOPES.filter(s => a.scopes?.includes(s)), port: fitPort(a.port) || AGENT_PORT, host: fitHost(a.host) || '' };
+    if (typeof a?.token === 'string' && a.token.length >= 20) AGENT = { token: a.token, scopes: AG.SCOPES.filter(s => a.scopes?.includes(s)), port: fitPort(a.port) || AGENT_PORT, host: fitHost(a.host) || '', on: a.on !== false };
   } catch {}
   if (AGENT) { agentTrimLog(); await agentStart(); }
   agentUi();
@@ -3304,7 +3306,7 @@ function agentConfig() {
 }
 async function agentStart() {
   agentStop();
-  if (!AGENT || !agentAvail()) return;
+  if (!AGENT?.on || !agentAvail()) return;
   const b = BRIDGE = { proc: null, state: 'starting', error: null, buf: '', port: null };
   const down = msg => { if (BRIDGE !== b) return; b.state = 'error'; b.error = msg; b.proc = null; agentUi(); };
   try {
@@ -3334,7 +3336,15 @@ function agentMessage(b, line) {
   if (m.type === 'ready') { b.state = 'ready'; b.error = null; b.port = m.port; agentUi(); }
   else if (m.type === 'error') { b.state = 'error'; b.error = m.message; b.port = null; agentUi(); }
   else if (m.type === 'log') agentLog(m);
-  else if (m.type === 'call') agentCall(m.tool, m.args).then(result => agentWrite(b, { type: 'result', id: m.id, result }), e => agentWrite(b, { type: 'result', id: m.id, error: e.message || String(e) }));
+  else if (m.type === 'call') agentBusy(agentCall(m.tool, m.args)).then(result => agentWrite(b, { type: 'result', id: m.id, result }), e => agentWrite(b, { type: 'result', id: m.id, error: e.message || String(e) }));
+}
+/* The mark's halo: for as long as any call runs, and half a second at least so that it is seen. */
+let AGENT_BUSY = 0;
+function agentBusy(call) {
+  const done = () => { if (!--AGENT_BUSY) $('#agentMark').classList.remove('busy'); };
+  AGENT_BUSY++; $('#agentMark').classList.add('busy');
+  Promise.allSettled([call, new Promise(r => setTimeout(r, 500))]).then(done);
+  return call;
 }
 /* One line per call or refusal: when, which tool, how it ended. Never the token or task text. */
 function agentLog(m) {
@@ -3369,15 +3379,16 @@ function agentLogUi() {
 }
 /* The Agent Access window and the toolbar mark, as things are now. */
 function agentUi() {
-  const mark = $('#agentMark'), bad = !!AGENT && BRIDGE?.state !== 'ready' && BRIDGE?.state !== 'starting';
-  mark.hidden = !AGENT; mark.classList.toggle('warn', bad);
-  mark.title = !AGENT ? '' : bad ? 'Agent access is on, but not running: ' + (BRIDGE?.error || 'stopped') : `Agent access is on: programs that have the token can ${AGENT.scopes.includes('write') ? 'read and change' : 'read'} your tasks`;
+  const mark = $('#agentMark'), on = !!AGENT?.on, bad = on && BRIDGE?.state !== 'ready' && BRIDGE?.state !== 'starting';
+  mark.hidden = !on; mark.classList.toggle('warn', bad);
+  mark.title = !on ? '' : bad ? 'Agent access is on, but not running: ' + (BRIDGE?.error || 'stopped') : `Agent access is on: programs that have the token can ${AGENT.scopes.includes('write') ? 'read and change' : 'read'} your tasks`;
   $('#sAgNote').innerHTML = `An add-on, off unless you turn it on: AI agents such as Claude Code can then read and change your tasks through a small service on ${esc(here())}, with a token. Tasker doesn't need it. ${agentAvail() ? '' : '<b>It works in the installed app only.</b> '}<a href="${AGENT_DOCS}" target="_blank" rel="noopener">How it works</a>`;
   $('#sAgOff').hidden = !!AGENT; $('#sAgOn').hidden = !AGENT; $('#sAgGen').disabled = !agentAvail();
   if (!AGENT) return;
   const st = $('#sAgState');
   st.classList.toggle('warn', bad);
-  st.textContent = BRIDGE?.state === 'ready' ? `Running: ${agentBase()}/mcp` : BRIDGE?.state === 'starting' ? 'Starting…' : 'Not running: ' + (BRIDGE?.error || 'stopped.');
+  $('#sAgEnabled').checked = on;
+  st.textContent = !on ? 'Off. The token and these settings are kept.' : BRIDGE?.state === 'ready' ? `Running: ${agentBase()}/mcp` : BRIDGE?.state === 'starting' ? 'Starting…' : 'Not running: ' + (BRIDGE?.error || 'stopped.');
   $('#sAgRestart').hidden = !bad;
   $('#sAgTok').textContent = agentMask(AGENT.token);
   $('#sAgRead').checked = AGENT.scopes.includes('read'); $('#sAgWrite').checked = AGENT.scopes.includes('write'); $('#sAgSync').checked = AGENT.scopes.includes('sync');
@@ -3399,7 +3410,7 @@ $('#sAgGen').onclick = async () => {
   if (!agentAvail()) return;
   if (!(await ask('Turn agent access on?', `Tasker starts a small service on ${here()}. Any program that has the token can read and change your tasks through it. Agents can't sync with Google unless you allow that too. You can turn it off here at any time.`,
     [{ label: 'Cancel', value: false }, { label: 'Turn on', value: true, pri: true }]))) return;
-  AGENT = { token: agentToken(), scopes: ['read', 'write'], port: AGENT_DEFAULT_PORT, host: '' };
+  AGENT = { token: agentToken(), scopes: ['read', 'write'], port: AGENT_DEFAULT_PORT, host: '', on: true };
   try { await agentSave(); } catch (e) { AGENT = null; $('#sAgMsg').textContent = 'Not turned on: ' + e.message; return agentUi(); }
   agentUi(); await agentStart();
 };
@@ -3407,11 +3418,12 @@ $('#sAgRegen').onclick = async () => {
   if (await ask('Make a new token?', 'The current token stops working at once. Every agent that uses it needs the new one.', [{ label: 'Cancel', value: false }, { label: 'Regenerate', value: true, pri: true }])) await agentSet({ token: agentToken() });
 };
 $('#sAgRemove').onclick = async () => {
-  if (!(await ask('Turn agent access off?', 'The token is deleted and the service stops. Agents can no longer reach your tasks; changes they made stay.', [{ label: 'Cancel', value: false }, { label: 'Turn off', value: true, danger: true }]))) return;
+  if (!(await ask('Remove the token?', 'The token is deleted and the service stops. Agents can no longer reach your tasks; changes they made stay. To stop for a while and keep the token, switch agent access off instead.', [{ label: 'Cancel', value: false }, { label: 'Remove', value: true, danger: true }]))) return;
   agentStop(); AGENT = null; AGENT_LOG.length = 0; $('#sAgMsg').textContent = '';
   await agentSave().catch(() => {}); agentUi();
 };
 $('#sAgRestart').onclick = () => agentStart();
+$('#sAgEnabled').onchange = async e => { await agentSet({ on: e.target.checked }); if (AGENT.on) await agentStart(); else { agentStop(); agentUi(); } };
 const copyText = (text, by) => navigator.clipboard.writeText(text).then(() => toast('Copied', by), () => toast('Could not copy', by));
 $('#sAgCopy').onclick = $('#sAgSnipTok').onclick = e => copyText(AGENT.token, e.currentTarget);
 $('#sAgSnipCopy').onclick = e => copyText(agentCopies($('#sAgFor').value), e.currentTarget);

@@ -108,7 +108,7 @@ own tasks wait untouched, unsynced changes included.
 - The toolbar, left to right: **Briefing** (the sparkle), the filter editor, **Discard** (when there
   are unsynced changes), **Load**, **Refresh**, the colored **Google** button that syncs (with Google
   sync on: a number counts your changes, a dot alone means Google changed) and **New task**. A
-  small robot before the Google button shows only while the optional
+  small robot in front of your account, at the top right, shows only while the optional
   [agent access](AGENT-ACCESS.md) is on. When
   the window fills the screen, a gear for Settings appears before New task.
 

@@ -23,8 +23,9 @@ change them, mark them done and, if you allow it, sync with Google. The tools ar
 
 ![Agent Access before a token exists](images/agent-access-off.png)
 
-While it is on, the toolbar shows a small robot mark; a click on it opens the window. It turns red
-if the service is not running.
+While it is on, a small robot mark shows at the top right, in front of your account; a click on it
+opens the window. A halo pulses around it while an agent's call runs (for half a second at least,
+so that you see it). It turns red if the service is not running.
 
 ## The Agent Access window
 
@@ -34,11 +35,12 @@ Changes in this window apply at once; there is no Save.
 
 | Part | What it is |
 |---|---|
+| **On** | The switch. Clear it to stop the service for a while: the token, scopes, port and address are kept, and ticking it again starts the service with the same token. It stays as you left it when Tasker starts again. |
 | **Running: …** | Where the service listens. "Not running" comes with the reason and a **Start again** button. |
 | **The token** | Shown masked. Whoever has it can use the service, within the scopes below. |
 | **Copy token** | Copies the whole token. |
 | **Regenerate** | Makes a new token. The old one stops working at once, so every agent needs the new one. Scopes, port and address stay. |
-| **Remove** | Deletes the token and stops the service: agent access is off again. |
+| **Remove** | Deletes the token and stops the service. To use agent access again you generate a new token and give it to every agent. |
 | **Agents may: Read** | Lists, filters, tasks, the sync status; reading Google again. |
 | **Agents may: Change** | Add, change, complete, move and delete tasks. All of it is local and can be undone until a sync. |
 | **Agents may: Sync with Google** | Send the unsynced changes to Google. **Off for a new token.** Without it an agent can prepare changes, and you sync them yourself. |
@@ -292,7 +294,10 @@ do; enter its name as the public address. These have not been tried with Tasker:
 
 ## Turn it off
 
-**Remove** in the Agent Access window. The token and the helper file are deleted and the service
+For a while: clear **On** in the Agent Access window. The service stops and the token is kept;
+tick it again to go on with the same token.
+
+For good: **Remove**. The token and the helper file are deleted and the service
 stops. Changes an agent made stay, synced or not. The log, `agent-log.jsonl`, stays too; delete it
 yourself if you like.
 

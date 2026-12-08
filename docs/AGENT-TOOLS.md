@@ -28,7 +28,7 @@ Names and fields follow Google's Tasks MCP server where it has them. **+** marks
 |---|---|
 | `id` | The task's id. It changes when a task made here is first synced; sync returns the new ids. |
 | `taskListId`, `taskList` | Its list: id and title. |
-| `title`, `description` | As the person wrote them. |
+| `title`, `description` | As the person wrote them. The description is plain text with simple formatting: **bold**, *italic*, "- " bullets and links. |
 | `scheduledDate`, `scheduledTime` | The due date and its optional time. |
 | `recurrenceRule`, `repeats`, `nextOccurrence` | The repeat rule, the same in words, and the day of the next occurrence. |
 | `deadlineDate` | The deadline. |
@@ -96,7 +96,7 @@ Makes a task. Only the title is required. The task appears in Tasker at once and
 | Argument | |
 |---|---|
 | `title` (required) | The title, one line. |
-| `description` | Notes, as plain text or Markdown (links, lists, bold). |
+| `description` | Notes, up to 8,192 characters: plain text with simple formatting. Tasker shows **bold**, *italic*, lines that start with "- " as a bullet list, and links, written as a bare https:// address or as "its text (https://…)". Nothing else is formatted: no headings, numbered lists, tables or code blocks; they show as typed. Google Tasks and Gmail show the text as it is, so keep it readable as plain text. |
 | `taskListId` | The list, by its id from list_task_lists. A new task goes to the first list when this is left out. |
 | `scheduledDate` | The due date: the day the person plans to do it. null removes it (and the time). |
 | `scheduledTime` | A time of day for the due date, HH:MM (24 hours). Needs a due date. null removes it. |
@@ -114,7 +114,7 @@ Changes a task: give only the fields that change. A taskListId moves it to that 
 |---|---|
 | `id` (required) | The task's id, as list_tasks, get_task or create_task gave it. |
 | `title` | The title, one line. |
-| `description` | Notes, as plain text or Markdown (links, lists, bold). |
+| `description` | Notes, up to 8,192 characters: plain text with simple formatting. Tasker shows **bold**, *italic*, lines that start with "- " as a bullet list, and links, written as a bare https:// address or as "its text (https://…)". Nothing else is formatted: no headings, numbered lists, tables or code blocks; they show as typed. Google Tasks and Gmail show the text as it is, so keep it readable as plain text. |
 | `taskListId` | The list, by its id from list_task_lists. A new task goes to the first list when this is left out. |
 | `scheduledDate` | The due date: the day the person plans to do it. null removes it (and the time). |
 | `scheduledTime` | A time of day for the due date, HH:MM (24 hours). Needs a due date. null removes it. |

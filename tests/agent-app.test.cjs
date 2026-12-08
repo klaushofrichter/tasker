@@ -76,7 +76,8 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   const file = JSON.parse(fs.readFileSync(ROOT + '/agent.json', 'utf8'));
   check(file.token === tok && (fs.statSync(ROOT + '/agent.json').mode & 0o777) === 0o600, 'it is kept in its own file, readable by the person only');
   check(!JSON.stringify(await T.exportData()).includes(tok) && !JSON.stringify(T.SET).includes(tok), 'not in the settings, not in an export');
-  check(!$('#agentMark').hidden && /on/i.test($('#agentMark').title), 'a mark in the toolbar says agent access is on');
+  check(!$('#agentMark').hidden && /on/i.test($('#agentMark').title) && $('#agentMark').nextElementSibling === $('#acct'), 'a mark in the title bar, before the account, says agent access is on');
+  check($('#sAgEnabled').checked && G.config.on === true && file.on === true, 'the window has an on/off switch, on');
   $('#agClose').click(); $('#agentMark').click(); check($('#agsheet').classList.contains('open'), 'a click on the mark opens the window');
   check($('#sAgOff').hidden && !$('#sAgOn').hidden && /127\.0\.0\.1:\d+\/mcp/.test($('#sAgState').textContent), 'the window shows where it listens');
   check(!d.body.textContent.includes(tok) && $('#sAgTok').textContent.endsWith(tok.slice(-4)), 'the token is shown masked');
@@ -93,6 +94,9 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   check(!made.isError && made.data.title === 'Made by an agent' && T.S.tasks.some(t => t.key === made.data.id), 'create_task over HTTP: the task is in the window');
   T.select(made.data.id); await sleep(30);
   check(/agent/i.test($('.unsync')?.textContent || ''), 'its details say the unsynced change was made by an agent');
+  check($('#agentMark').classList.contains('busy'), 'while a call runs, and for at least half a second, the mark has a halo');
+  await sleep(300); check($('#agentMark').classList.contains('busy'), '(still there after 0.3 s)');
+  await sleep(400); check(!$('#agentMark').classList.contains('busy'), 'then it goes');
   const bad = await mcp(PORT, tok, 'update_task', { id: made.data.id, scheduledDate: T.addDays(T.todayKey(), 5) });
   check(bad.isError && /after its deadline/.test(bad.text), 'a refusal reaches the agent in words');
   const nosync = await mcp(PORT, tok, 'sync');
@@ -155,6 +159,16 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   check(tok2 !== tok && (await post(P2, tok, { jsonrpc: '2.0', id: 4, method: 'ping' })).status === 401 && (await post(P2, tok2, { jsonrpc: '2.0', id: 4, method: 'ping' })).status === 200, 'Regenerate: the old token stops working at once, the new one works');
   eq([G.config.scopes, G.config.port, G.config.host], [['read', 'write', 'sync'], P2, 'tasks.example.org'], 'the scopes, port and address stay');
 
+  // ---------- off and on again, keeping the token
+  $('#sAgEnabled').click();
+  check(await until(async () => (await post(P2, tok2, { jsonrpc: '2.0', id: 4, method: 'ping' })).status === 0), 'switched off: the service stops');
+  check(G.config.token === tok2 && G.config.on === false && G.bridge === null && JSON.parse(fs.readFileSync(ROOT + '/agent.json', 'utf8')).token === tok2 && JSON.parse(fs.readFileSync(ROOT + '/agent.json', 'utf8')).on === false, 'the token is kept, and the switch is saved');
+  check($('#agentMark').hidden && !$('#sAgOn').hidden && !$('#sAgEnabled').checked && /Off/.test($('#sAgState').textContent) && $('#sAgRestart').hidden && $('#sAgTok').textContent.endsWith(tok2.slice(-4)), 'no mark; the window still shows the token and its settings, and says it is off');
+  await G.load(); await sleep(200);
+  check(G.bridge === null && G.config.on === false && (await post(P2, tok2, { jsonrpc: '2.0', id: 4, method: 'ping' })).status === 0, 'it stays off at the next start');
+  $('#sAgEnabled').click();
+  check(await until(() => G.bridge?.state === 'ready') && (await post(P2, tok2, { jsonrpc: '2.0', id: 4, method: 'ping' })).status === 200 && !$('#agentMark').hidden, 'switched on again: the same token works');
+
   // ---------- it comes back with the app
   G.stop(); await sleep(150);
   check((await post(P2, tok2, { jsonrpc: '2.0', id: 5, method: 'ping' })).status === 0, '(the window closes: the helper ends)');
@@ -169,7 +183,7 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   // ---------- off
   $('#sAgRemove').click(); await answer('Cancel');
   check(G.config !== null, 'Remove asks first');
-  $('#sAgRemove').click(); await answer('Turn off');
+  $('#sAgRemove').click(); await answer('Remove');
   check(await until(async () => (await post(P2, tok2, { jsonrpc: '2.0', id: 6, method: 'ping' })).status === 0), 'Remove: the service stops');
   check(G.config === null && G.bridge === null && !fs.existsSync(ROOT + '/agent.json') && !fs.existsSync(ROOT + '/agent-bridge.mjs'), 'the token and the helper file are deleted');
   check($('#agentMark').hidden && !$('#sAgOff').hidden && $('#sAgOn').hidden, 'the mark is gone and the window is back to its switch');
@@ -178,7 +192,7 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   T.platform.setDesktop(desktopOn({ node: null }));
   $('#sAgGen').click(); await answer('Turn on');
   check(await until(() => G.bridge?.state === 'error') && /Node\.js/.test($('#sAgState').textContent), 'without Node.js it says what is missing');
-  $('#sAgRemove').click(); await answer('Turn off'); await sleep(50);
+  $('#sAgRemove').click(); await answer('Remove'); await sleep(50);
 
   eq(errors, [], 'no page errors');
   for (const p of procs) p.kill();
