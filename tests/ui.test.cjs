@@ -465,16 +465,32 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const passed = showing({ deadline: 'passed' });
     check(passed.length === 1 && passed[0].title === 'Renew car registration' && showing({ deadline: 'soon', deadlineDays: 3 }).some(t => t.title === 'Renew car registration'), '"Passed" shows a passed deadline, and "Within" includes it');
     SS.filter = 'default'; T.setRecords(before);
-    // planned after the deadline: the flag turns orange, the details say so, and moving it there says so once
+    // the deadline against the due date: orange less than a week after it, red on or before it, red once passed
     const c2 = SS.tasks.find(t => t.title.startsWith("Call Dr. Patel's office"));   // due today
-    T.setRecords(T.E.edit(SS.records, c2, { ...c2, deadline: T.addDays(tk, 1) }));
-    T.select(c2.key); await sleep(10);
-    const flag = () => d.querySelector(`#list .row[data-key="${c2.key}"] .dl`);
-    check(!flag().classList.contains('hot') && !/planned after/.test(d.querySelector('#detail').textContent), 'due before its deadline: no warning');
+    const row = () => d.querySelector(`#list .row[data-key="${c2.key}"]`), flag = () => row().querySelector('.l .dl');
+    const pill = () => d.querySelector('#detail h3 + .ddl .pill');
+    const lvl = el => ['late', 'near'].find(c => el.classList.contains(c)) || '';
+    const dl = async (deadline, more = {}) => { const cur = SS.tasks.find(t => t.key === c2.key); T.setRecords(T.E.edit(SS.records, cur, { ...cur, deadline, ...more })); T.select(c2.key); await sleep(10); };
+    T.FILTERS.push({ id: 'dly', name: 'All lists', lists: [], dates: 'any' }); SS.filter = 'dly'; w.eval('render()');   // every list: rows named theirs
+    await dl(T.addDays(tk, 7));
+    check(!!flag() && !row().querySelector('.t .dl') && !row().querySelector('.l').textContent.includes(SS.lists.find(l => l.id === c2.listId).title), 'the deadline is on the right of the row, where the list name was');
+    check(!!pill() && /Deadline/.test(pill().textContent) && !d.querySelector('#detail .meta').textContent.includes('Deadline'), 'the details show the deadline under the title, on a line of its own');
+    check(lvl(flag()) === '' && lvl(pill()) === '', 'a deadline a week or more after the due date: no colour');
+    await dl(T.addDays(tk, 6));
+    check(lvl(flag()) === 'near' && lvl(pill()) === 'near' && /6 days after the due date/.test(flag().title) && /6 days after the due date/.test(pill().textContent), 'less than a week after the due date: orange, in the row and the details: ' + flag().title);
+    await dl(tk);
+    check(lvl(flag()) === 'late' && lvl(pill()) === 'late' && /on the due date/.test(pill().textContent), 'on the due date: red: ' + pill().textContent);
+    await dl(T.addDays(tk, -1));
+    check(lvl(flag()) === 'late' && /it has passed/.test(flag().title), 'passed: red');
+    await dl(tk, { status: 'completed' });
+    check(!!row() && lvl(flag()) === '' && lvl(pill()) === '', 'a completed task: no colour');
+    T.setRecords(before); await dl(T.addDays(tk, 1));
+    check(lvl(flag()) === 'near' && !/planned after/.test(d.querySelector('#detail').textContent), 'due the day before its deadline: orange, no "planned after"');
     d.querySelector(`#list .row[data-key="${c2.key}"] .qa [data-mv="${T.addDays(tk, 2)}"]`).click(); await sleep(20);
-    check(flag().classList.contains('hot') && /planned after it/.test(flag().title) && /Deadline .* · planned after it/.test(d.querySelector('#detail').textContent), 'due after its deadline: an orange flag, and the details say "planned after it"');
+    check(lvl(flag()) === 'late' && /planned after it/.test(flag().title) && /Deadline .* · planned after it/.test(d.querySelector('#detail').textContent), 'due after its deadline: a red flag, and the details say "planned after it"');
     check(!$('#toast').hidden && /^Now planned after its deadline/.test($('#toast').textContent), 'moving it past its deadline says so');
     T.setRecords(before);
+    T.FILTERS.pop(); SS.filter = 'default'; w.eval('render()');
   }
   // the filter editor's deadline choice
   {

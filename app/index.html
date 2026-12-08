@@ -13,7 +13,7 @@
    COLOUR white / near-black ground, graphite ink, Tasker orange #ff5a1f for today, overdue and actions
    TYPE system SF (the Mac's own lettering) for everything, heavy weights for day headings
    LAYOUT title bar with filters and +, list on the left, detail pane on the right; pane overlays under 700px */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1b1d);--bar:light-dark(#f4f3f1,#232325);--ink:light-dark(#1d1d1f,#f2f2f4);--mute:light-dark(#6e6e73,#98989f);--line:light-dark(#e6e4e0,#333336);--hover:light-dark(#f6f5f2,#29292c);--sel:light-dark(#fff0e9,#3a2a22);--acc:#ff5a1f;--acc-ink:light-dark(#d9400a,#ff7a45);--card:light-dark(#ffffff,#2a2a2d);--we-bg:light-dark(#e9f0fb,#1c2738);--we-bg-on:light-dark(#d8e5f8,#253450);--we-ink:light-dark(#2f5f9e,#8fb3e8)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1b1d);--bar:light-dark(#f4f3f1,#232325);--ink:light-dark(#1d1d1f,#f2f2f4);--mute:light-dark(#6e6e73,#98989f);--line:light-dark(#e6e4e0,#333336);--hover:light-dark(#f6f5f2,#29292c);--sel:light-dark(#fff0e9,#3a2a22);--acc:#ff5a1f;--acc-ink:light-dark(#d9400a,#ff7a45);--card:light-dark(#ffffff,#2a2a2d);--we-bg:light-dark(#e9f0fb,#1c2738);--we-bg-on:light-dark(#d8e5f8,#253450);--we-ink:light-dark(#2f5f9e,#8fb3e8);--near-ink:light-dark(#b45309,#f5a524);--near-bg:light-dark(#fdf1dc,#3a2e17);--late-ink:light-dark(#c4122f,#ff6b78);--late-bg:light-dark(#fde8ea,#3d1f23)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -298,8 +298,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .qa button:hover{color:var(--ink);border-color:var(--mute)}
 /* While a sync with Google runs, tasks can't be changed (see setRecords): the controls rest. */
 body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #detail .qa,body.gsync #detail .notes{opacity:.4;pointer-events:none}
-.row .dl{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 6px;margin-left:8px;vertical-align:2px}
-.row .dl.hot{color:var(--acc-ink);border-color:var(--acc)}
+.row .dl{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 6px}
+.row .dl.near{color:var(--near-ink);border-color:var(--near-ink)}.row .dl.late{color:var(--late-ink);border-color:var(--late-ink)}
+.ddl{display:flex;justify-content:flex-end;margin:-4px 0 10px}
+.pill.near{background:var(--near-bg);color:var(--near-ink)}.pill.late{background:var(--late-bg);color:var(--late-ink)}
 .row.virt{opacity:.62}.row.virt .t{font-style:italic}
 .ck.nx{border:1.5px dashed light-dark(#b9b7b2,#5d5d62);color:var(--mute);cursor:default}
 .pill svg{vertical-align:-1px}
@@ -611,9 +613,22 @@ const matchDl = (f, t) => !f.deadline || !!t.deadline && (f.deadline === 'has'
   || f.deadline === 'passed' && t.status !== 'completed' && t.deadline < todayKey()
   || f.deadline === 'soon' && t.deadline <= addDays(todayKey(), f.deadlineDays || DL_DAYS));
 const matchF = (f, t) => matchWords(f, t) && !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t)) && (!f.repeating || !!t.repeat) && matchDl(f, t);
-/* An open task whose deadline has passed, or that is planned (due) after its deadline. */
-const dlLate = (t, tk = todayKey()) => !!t.deadline && t.status !== 'completed' && (t.deadline < tk || !!dueOf(t) && dueOf(t) > t.deadline);
-const dlNote = (t, tk = todayKey()) => !t.deadline || t.status === 'completed' ? '' : t.deadline < tk ? 'it has passed' : dueOf(t) && dueOf(t) > t.deadline ? 'planned after it' : '';
+/* How pressing an open task's deadline is, against the day it is planned (due) for: 'late' (red)
+   once it has passed, or when it is on or before the due date; 'near' (orange) when it is less
+   than DL_NEAR days after the due date. A task without a due date is measured from today. */
+const DL_NEAR = 7;
+const dlGap = (t, tk) => Math.round((keyDate(t.deadline) - keyDate(dueOf(t) || tk)) / 864e5);
+const dlLevel = (t, tk = todayKey()) => !t.deadline || t.status === 'completed' ? ''
+  : t.deadline < tk || dueOf(t) && t.deadline <= dueOf(t) ? 'late' : dlGap(t, tk) < DL_NEAR ? 'near' : '';
+/* The same in words, for the details and the row's tooltip. */
+function dlNote(t, tk = todayKey()) {
+  if (!t.deadline || t.status === 'completed') return '';
+  const due = dueOf(t), n = dlGap(t, tk);
+  return t.deadline < tk ? 'it has passed' : due && due > t.deadline ? 'planned after it' : due === t.deadline ? 'on the due date'
+    : n >= DL_NEAR ? '' : due ? `${plural(n, 'day')} after the due date` : n ? `in ${plural(n, 'day')}` : 'today';
+}
+/* The level as a class for the flag, in the row and in the details. */
+const dlClass = (t, tk) => dlLevel(t, tk) && ' ' + dlLevel(t, tk);
 /* The filters the window shows: the saved ones, or the filter editor's draft while it is open (a
    preview). Only the window reads the draft; the tray, menus and files keep the saved filters. */
 const shownFilters = () => feOpen ? { list: FD, id: FSel } : { list: FILTERS, id: S.filter };
@@ -1091,10 +1106,10 @@ function sources(t) {
 }
 const MAIL_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
 const LINK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
-/* What every row of one render shares: today, whether rows name their list, the quick-move buttons. */
+/* What every row of one render shares: today and the quick-move buttons. */
 function rowCtx(ck) {
   const tk = todayKey(), btns = days => `<span class="qa">${days.map(n => { const k = addDays(tk, n); return `<button type="button" data-mv="${k}" title="Move to ${esc(fmtLong(k))}">+${n}</button>`; }).join('')}</span>`;
-  return { ck, tk, lists: curF().lists.length !== 1 && S.lists.length > 1,
+  return { ck, tk,
     /* Quick moves, counted from today: an overdue task +0 (today), +1, +2 or +7; one due today the same without +0. */
     late: btns([0, 1, 2, 7]), today: btns([1, 2, 7]) };
 }
@@ -1105,12 +1120,12 @@ function rowHtml(t, c) {
   const tags = (t.time ? `<span class="tm">${esc(fmtTime(t.time))}</span>` : '')
     + (rt ? `<span class="rpi" data-tip="Repeats ${esc(rt.replace(/^./, ch => ch.toLowerCase()))}" aria-label="Repeats: ${esc(rt)}">${REPEAT_ICON}</span>` : '');
   const due = dueOf(t), drag = movable(t), qa = quickMoves(t, due, c);
-  const dn = dlNote(t, tk), dl = (t.deadline ? `<span class="dl${dlLate(t, tk) ? ' hot' : ''}" title="Deadline: ${esc(fmtLong(t.deadline))}${dn ? ' · ' + dn : ''}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
+  const dn = dlNote(t, tk), dl = (t.deadline ? `<span class="dl${dlClass(t, tk)}" title="Deadline: ${esc(fmtLong(t.deadline))}${dn ? ' · ' + dn : ''}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
   const day = due || 'none', ck = c.ck;
   return `<div class="row${t.key === S.sel || S.picked.has(t.key) ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
     ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
-    <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}${dl}</div>
-    <div class="l">${qa}${c.lists ? `<span>${esc(listName(t.listId))}</span>` : ''}</div>
+    <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}</div>
+    <div class="l">${qa}${dl}</div>
     ${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
 }
 
@@ -1444,11 +1459,12 @@ function renderDetail() {
     ? `<div class="unsync"><b>New task, not ${isLocal() ? 'saved' : 'in Google'} yet</b><div class="ub"><button type="button" class="btn" id="dRevert">Delete draft</button></div></div>`
     : `<div class="unsync"><b>Not ${where} yet</b>${lines ? `<table>${lines}</table>` : ''}<div class="ub"><button type="button" class="btn" id="dRevert" title="Back to the version in ${isLocal() ? 'the saved file' : 'Google'}">Undo changes</button></div></div>`;
   const dueText = k ? esc(dayLabel(k)) + (t.time ? ' · ' + esc(fmtTime(t.time)) : '') + (k < tk ? ' · overdue' : '') : 'No date';
-  const extraPills = (t.repeat ? `<span class="pill${dot('repeat')}" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '')
-    + (t.deadline ? `<span class="pill${dlLate(t, tk) ? ' hot' : ''}${dot('deadline')}" title="Deadline">${FLAG_ICON} Deadline ${esc(fmtShort(t.deadline))}${dlNote(t, tk) ? ' · ' + esc(dlNote(t, tk)) : ''}</span>` : '');
+  const extraPills = (t.repeat ? `<span class="pill${dot('repeat')}" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '');
+  /* The deadline has a line of its own under the title, on the right. */
+  const deadline = t.deadline ? `<div class="ddl"><span class="pill${dlClass(t, tk)}${dot('deadline')}" title="Deadline: ${esc(fmtLong(t.deadline))}">${FLAG_ICON} Deadline ${esc(fmtShort(t.deadline))}${dlNote(t, tk) ? ' · ' + esc(dlNote(t, tk)) : ''}</span></div>` : '';
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
   $('#detail').innerHTML = `${CLOSE_BTN}
-    <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>
+    <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>${deadline}
     <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}${quickMoves(t, k, rowCtx(new Set()))}</div>
     ${unsync}<div class="notes${dot('notes')}" title="Click to edit the description">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
     ${files}${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}

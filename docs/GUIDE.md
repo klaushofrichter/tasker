@@ -128,8 +128,8 @@ up to 20 characters.
 
 The editor's **List** menu also ends with **New list…**: name the list there and the task goes into it.
 The new list is made with the next sync (before the task is written into it) and shows "(new)" in
-the menu until then; a name that is already a list's uses that list. The task's details don't name
-its list (the edit window does).
+the menu until then; a name that is already a list's uses that list. Rows and details don't name
+a task's list (the edit window does).
 
 ### Time, repeat and deadline
 
@@ -145,10 +145,16 @@ Below the date, the editor has three more fields:
   says the rule in words. A repeating task always has a date (its first time), and a repeat icon in
   the list. Hover over the icon to see the rule.
 - **Deadline.** A date by which it must be done, separate from the day you plan to do it. It shows
-  as a flag after the title, in orange once it has passed or when the task is planned (due) after
-  it; the details then say "planned after it", and moving a task past its deadline says so once.
-  Load and the due-date counts still go by the due date only. A repeating task can't have a deadline
-  (Google Tasks doesn't allow one).
+  as a flag on the right of the task's row, and in the details on a line under the title. The
+  colour compares it with the due date:
+  - **red** when the deadline is on or before the due date, or has passed;
+  - **orange** when it is less than seven days after the due date;
+  - no colour otherwise, and none for a completed task.
+
+  A task without a due date is measured from today. The details say why ("6 days after the due
+  date", "planned after it"), and moving a task past its deadline says so once. Load and the
+  due-date counts still go by the due date only. A repeating task can't have a deadline (Google
+  Tasks doesn't allow one).
 
 What these do in Google Tasks:
 
