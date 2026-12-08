@@ -19,7 +19,7 @@
   const WRITE = {
     title: { type: 'string', description: 'The title, one line.' },
     description: { type: 'string', description: 'Notes, as plain text or Markdown (links, lists, bold).' },
-    taskListId: { type: 'string', description: 'The list, by its id from list_task_lists.' },
+    taskListId: { type: 'string', description: 'The list, by its id from list_task_lists. A new task goes to the first list when this is left out.' },
     scheduledDate: nullable(DATE, 'The due date: the day the person plans to do it. null removes it (and the time).'),
     scheduledTime: nullable({ type: 'string', pattern: '^\\d{2}:\\d{2}$' }, 'A time of day for the due date, HH:MM (24 hours). Needs a due date. null removes it.'),
     recurrenceRule: nullable({ type: 'string' }, 'How it repeats, as an iCalendar rule: FREQ=DAILY, FREQ=WEEKLY;BYDAY=MO,FR, FREQ=MONTHLY;BYMONTHDAY=8, FREQ=MONTHLY;BYDAY=2TU, FREQ=YEARLY, with INTERVAL=n and COUNT=n or UNTIL=YYYYMMDD. Needs a due date (its first time). null stops the repeat.'),
@@ -98,7 +98,7 @@
     ['completed', 'true once done.'],
     ['place', 'The day Tasker lists the task under: the earlier of the due date and the deadline.'],
     ['conflict', 'true when the deadline is before the due date. Tasker warns the person about these.'],
-    ['unsynced', '"new", "changed" or "deleted" while a change waits for a sync; absent otherwise.'],
+    ['unsynced', '"new" or "changed" while a change waits for a sync; absent otherwise. A deleted task is not returned; sync_status lists it.'],
     ['link', 'The task in Google Tasks, once it is there.'],
   ];
 
@@ -140,7 +140,8 @@ is a deadline, "on Friday" or "Friday" is a due date.
 - Tasker lists a task under its \`place\`: the earlier of the two dates.
 - A due date **after** the deadline is a conflict. By default a write that would cause one fails.
   Pass \`ifAfterDeadline: "align"\` to use the deadline as the due date, or \`"allow"\` to keep
-  both; ask the person which, if they did not say.
+  both; ask the person which, if they did not say. \`"align"\` fails when the deadline has
+  already passed.
 - A repeating task cannot have a deadline (Google Tasks doesn't allow one).
 - A time needs a due date; so does a repeat.
 

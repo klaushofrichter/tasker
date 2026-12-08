@@ -107,7 +107,7 @@ npm run screenshots               # writes docs/images/*.png
 `scripts/screenshots.mjs` opens the page in headless Chromium at 1100×720 (2× for Retina),
 with `?look=app` (the preview without its banner and Settings button, with the app's footer
 wording), applies a typical filter set, draws macOS window controls, then steps through the views in light and dark (`*-dark.png`): main window, the unsynced changes of a task, the next time of a repeating task, several tasks selected, the Briefing, new task, filter editor,
-Load, a sync conflict, Settings and the due-date window, plus a drawing of the menu-bar menu made from `trayModel()` (the items, icon and count the app gives macOS, which a browser can't show); `?look=app&welcome` gives the first-start welcome screen. Last, it renders `scripts/overview.html`, the README's overview picture built from those screenshots, to `docs/images/overview.png`. Rerun it after UI changes and commit the images. Never take
+Load, a sync conflict, Settings, the due-date window and the Agent Access add-on (its window off, on and set up for a connector, with a stand-in for the helper, and a task an agent changed), plus a drawing of the menu-bar menu made from `trayModel()` (the items, icon and count the app gives macOS, which a browser can't show); `?look=app&welcome` gives the first-start welcome screen. Last, it renders `scripts/overview.html`, the README's overview picture built from those screenshots, to `docs/images/overview.png`. Rerun it after UI changes and commit the images. Never take
 README screenshots from a real account.
 
 ## Publishing the app as an artifact
@@ -150,8 +150,8 @@ Everything lives in `~/.config/tasker/` (see the README):
 | `state.json` (unsynced changes) | The record format at the top of `app/engine.js` |
 | `tasks.json` (tasks with sync off) | `localStore` in `app/engine.js`: `{ app: 'tasker-local', format: 1, lists, tasks }`, tasks as Google Tasks returns them plus `listId` |
 | `google-cache.json` (last copy read from Google) | `saveCache` in `app/index.html`: `{ at, account, lists, tasks, doneRepeats }` |
-| `agent.json` (agent access, only while on) | `agentSave` in `app/index.html`: `{ token, scopes, port, host }`, mode 600, never exported |
-| `agent-log.jsonl` | `agentLog` in `app/index.html`: one line per call, `{ at, tool, ok, ms }` or `{ at, tool, refused }` |
+| `agent.json` (agent access, only while on) | `agentSave` in `app/index.html`: `{ token, scopes, port, host }`, mode 600 (macOS and Linux), never exported |
+| `agent-log.jsonl` | `agentLog` in `app/index.html`: one line per call, `{ at, tool, ok, ms }` or `{ at, refused }` (with `tool` when a scope was refused) |
 | `filters.json`, `settings.json` | `DEFAULT_FILTERS` and `SETTINGS_DEFAULT` in `app/index.html` |
 | `sample/` (while trying sample tasks) | The same files for the sample tasks; `trySample` and `startUsing` in `app/index.html`. Tasker is in that mode while `sample/tasks.json` exists. When none of `settings.json`, `state.json`, `filters.json`, `google-cache.json` or `tasks.json` is in `~/.config/tasker/`, it shows the welcome screen (`hasRealData`) |
 

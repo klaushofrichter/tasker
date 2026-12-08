@@ -157,6 +157,46 @@ try {
     // The Drive folder shows only when signed in to Google (the preview isn't): shown as it is then.
     await page.evaluate(() => { document.querySelector('#sDriveRow').hidden = document.querySelector('#sMaxRow').hidden = false; });
     await shot(page, `settings${sfx}.png`);
+    await page.click('#sCancel');
+
+    // Agent access (File → Agent Access…), the optional add-on. The preview can't run it, so a
+    // stand-in desktop whose helper says "ready" shows the window as it is while on.
+    // (first without the conflict made for the picture above)
+    await page.evaluate(async () => { const T = window.__taskerSample; T.setRecords(T.E.revert(T.S.records, T.S.conflicts[0]?.key)); await T.refresh('auto'); });
+    await page.evaluate(async () => {
+      const T = window.__taskerSample, files = {};
+      T.platform.setDesktop({ os: { homedir: async () => '/Users/alex', platform: async () => 'darwin' },
+        fs: { exists: async p => p in files || p === '/opt/homebrew/bin/node', readFile: async p => { if (!(p in files)) throw new Error('ENOENT'); return files[p]; }, writeFile: async (p, d) => { files[p] = d; },
+          appendFile: async () => {}, mkdir: async () => {}, rm: async p => { delete files[p]; }, rename: async () => {}, realpath: async p => p },
+        childProcess: { exec: async () => ({ stdout: '' }), spawn: () => { let out; return { stdout: { on: (e, cb) => { out = cb; } }, stderr: { on() {} }, on() {}, kill: async () => {},
+          stdin: { write: async s => { const m = JSON.parse(s); if (m.type === 'config') setTimeout(() => out(JSON.stringify({ type: 'ready', port: m.port }) + '\n'), 10); }, end: async () => {} } }; } } });
+      T.agent.setRoot('/Users/alex/.config/tasker'); await T.agent.load(); T.agent.open();
+    });
+    if (scheme === 'light') await shot(page, 'agent-access-off.png');   // as installed, before a token exists
+    await page.evaluate(async () => {
+      const T = window.__taskerSample, wait = ms => new Promise(r => setTimeout(r, ms));
+      document.querySelector('#sAgGen').click(); await wait(60);
+      [...document.querySelectorAll('#askB [data-i]')].find(b => b.textContent === 'Turn on').click(); await wait(200);
+      // what an agent did: a look at the tasks, a change, and a sync that the token doesn't allow
+      const t = T.S.tasks.find(x => x.title.startsWith('Call the plumber'));
+      await T.agent.call('update_task', { id: t.key, description: (t.notes ? t.notes + '\n' : '') + 'The boiler is in the basement.', deadlineDate: T.addDays(T.todayKey(), 3) });
+      for (const m of [{ tool: 'list_tasks', ok: true, ms: 2 }, { tool: 'update_task', ok: true, ms: 14 }, { tool: 'sync', refused: 'scope' }]) T.agent.logged(m);
+      document.querySelector('.aglog').open = true; T.agent.open();
+    });
+    await shot(page, `agent-access${sfx}.png`);
+    if (scheme === 'light') {
+      // The setup for a claude.ai connector, with a public address (a tunnel's name).
+      await page.fill('#sAgHost', 'tasks.example.com'); await page.dispatchEvent('#sAgHost', 'change');
+      await page.selectOption('#sAgFor', 'connector');
+      await page.evaluate(() => document.activeElement.blur());
+      await page.evaluate(() => { document.querySelector('.aglog').open = false; });
+      await shot(page, 'agent-access-connector.png');
+    }
+    await page.click('#agClose');
+    // The change the agent made: in the window at once, not synced yet, and marked as an agent's.
+    await page.click('#filters [data-f="home"]');
+    await row(page, 'Call the plumber').click();
+    await shot(page, `agent-change${sfx}.png`);
   }
 
   // First start: where should tasks live?

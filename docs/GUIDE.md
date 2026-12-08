@@ -107,7 +107,9 @@ own tasks wait untouched, unsynced changes included.
   ![Due date window](images/due-date.png)
 - The toolbar, left to right: **Briefing** (the sparkle), the filter editor, **Discard** (when there
   are unsynced changes), **Load**, **Refresh**, the colored **Google** button that syncs (with Google
-  sync on: a number counts your changes, a dot alone means Google changed) and **New task**. When
+  sync on: a number counts your changes, a dot alone means Google changed) and **New task**. A
+  small robot before the Google button shows only while the optional
+  [agent access](AGENT-ACCESS.md) is on. When
   the window fills the screen, a gear for Settings appears before New task.
 
 Tasker follows the system appearance unless you pick Light or Dark in Settings:

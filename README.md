@@ -174,10 +174,13 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
 Off by default, and not needed to use Tasker. When you turn it on (File → Agent Access…), AI agents such as
 Claude Code or Codex can read and change your tasks through a local MCP server, protected by a
 token with scopes (read, change, sync). An agent's change is a local edit: shown at once, marked
-"Not synced yet", undoable. The add-on needs Node.js; a tunnel (Cloudflare or Tailscale) can make
-it reachable from other computers and from claude.ai. See
+"Not synced yet", undoable. You can then ask an agent "What are my tasks today?" or "How many
+tasks are on my Home filter?". The add-on needs Node.js; a tunnel (for example Cloudflare Tunnel,
+with a domain of your own) makes it reachable from other computers, claude.ai and Claude Duet. See
 **[docs/AGENT-ACCESS.md](docs/AGENT-ACCESS.md)** and the tool reference,
 [docs/AGENT-TOOLS.md](docs/AGENT-TOOLS.md).
+
+![Agent Access](docs/images/agent-access.png)
 
 ## Screenshots
 
@@ -274,7 +277,7 @@ doesn't know, a warning names it.
 The same artifact installs as a Windows or Linux app; nothing to build separately. Differences:
 
 - There is no app menu bar: the **≡** button in the toolbar opens the same menu (About, New Task,
-  New List, Delete List, Refresh, Sync, Settings, Sign in, sample tasks, Export, Restore, then View
+  New List, Delete List, Refresh, Sync, Settings, Agent Access, Sign in, sample tasks, Export, Restore, then View
   with the filters, Briefing, Load and Edit Filters, and Help).
   Shortcuts use **Ctrl** instead of ⌘ (Ctrl+N, Ctrl+R, Ctrl+S, Ctrl+L, Ctrl+1…9, Ctrl+,).
 - The menu-bar list is a **system tray icon** (the app's colored icon, with the number of tasks due
@@ -290,9 +293,9 @@ The same artifact installs as a Windows or Linux app; nothing to build separatel
    your tasks only on this Mac, skip it: the first start offers both.
 2. Download the latest release zip from the [releases page](https://github.com/klaushofrichter/tasker/releases)
    (or clone this repo).
-3. Publish `app/index.html`, `app/engine.js` and `app/google.js` as an artifact of your own, with
+3. Publish `app/index.html`, `app/engine.js`, `app/google.js` and `app/agent.js` as an artifact of your own, with
    the `desktop` capability. The simplest way is to ask Claude Code in the unzipped folder:
-   *"Publish app/index.html, app/engine.js and app/google.js as an artifact titled Tasker and
+   *"Publish app/index.html, app/engine.js, app/google.js and app/agent.js as an artifact titled Tasker and
    declare the desktop capability."*
 4. Open the artifact in the Claude desktop app and choose **Install as app**.
 5. Launch Tasker, click **Allow access**, and approve the two requests: full access (for Tasker's

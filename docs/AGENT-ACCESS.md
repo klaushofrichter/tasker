@@ -16,33 +16,47 @@ change them, mark them done and, if you allow it, sync with Google. The tools ar
 
 ## Turn it on
 
-1. Choose **File → Agent Access…** (on Windows and Linux, in the Menu button). It has a window of
-   its own, apart from Tasker Settings.
+1. Choose **File → Agent Access…** (on Windows and Linux, in the **≡** button's menu). It has a window of
+   its own, apart from Tasker Settings, and none of Tasker's other settings change.
 2. Choose **Generate token**, then **Turn on**.
-3. Under **Show setup for**, pick your agent and copy what it shows. This only chooses which
-   instructions you see: any number of agents can use the service at the same time.
+3. Under **Show setup for**, pick your agent and copy what it shows.
+
+![Agent Access before a token exists](images/agent-access-off.png)
 
 While it is on, the toolbar shows a small robot mark; a click on it opens the window. It turns red
 if the service is not running.
 
-| In the window | What it does |
-|---|---|
-| **Copy token** | Copies the token. On screen it is shown masked. |
-| **Regenerate** | Makes a new token. The old one stops working at once. |
-| **Remove** | Deletes the token and stops the service: agent access is off again. |
-| **Agents may** Read / Change / Sync with Google | The token's scopes. A new token can read and change; **Sync with Google is off** until you tick it. |
-| **Port** | Where the service listens, on this computer only. 47800 unless you change it. |
-| **Public address** | Only for a tunnel: see [Beyond this computer](#beyond-this-computer). |
-| **Latest calls** | What agents called, and what was refused. |
+## The Agent Access window
+
+![Agent Access while on](images/agent-access.png)
 
 Changes in this window apply at once; there is no Save.
+
+| Part | What it is |
+|---|---|
+| **Running: …** | Where the service listens. "Not running" comes with the reason and a **Start again** button. |
+| **The token** | Shown masked. Whoever has it can use the service, within the scopes below. |
+| **Copy token** | Copies the whole token. |
+| **Regenerate** | Makes a new token. The old one stops working at once, so every agent needs the new one. Scopes, port and address stay. |
+| **Remove** | Deletes the token and stops the service: agent access is off again. |
+| **Agents may: Read** | Lists, filters, tasks, the sync status; reading Google again. |
+| **Agents may: Change** | Add, change, complete, move and delete tasks. All of it is local and can be undone until a sync. |
+| **Agents may: Sync with Google** | Send the unsynced changes to Google. **Off for a new token.** Without it an agent can prepare changes, and you sync them yourself. |
+| **Port** | The service's port on this computer, 47800 unless you change it. Agents that were set up with the old port need the new one. |
+| **Public address** | Empty unless a tunnel of yours carries the service further: then the tunnel's host name, such as `tasks.example.com`. The service refuses requests sent to any other name. See [Beyond this computer](#beyond-this-computer). |
+| **Show setup for** | Chooses which instructions the box below shows: Claude Code, Codex, a claude.ai connector or another agent. It is not a setting: any number of agents can use the service at the same time. |
+| **Copy** | Copies what the box shows, with the real token. For a claude.ai connector there are two buttons, **Copy URL** and **Copy token**, because its dialog takes them in two fields; they need a public address first. |
+| **Latest calls** | What agents called, and requests refused for the token, the scope, the address or coming from a web page. |
 
 ## What an agent's change looks like
 
 An agent's change is a local edit, exactly like one you make in the window:
 
+![A change made by an agent](images/agent-change.png)
+
 - It shows at once and is marked "Not synced yet". The task's details add "Changed by an agent".
-- **Undo changes** in the details takes it back, and so does **Discard**.
+- **Undo changes** in the details takes it back; for a task the agent made, the button is
+  **Delete draft**. **Discard** in the toolbar throws away all unsynced changes, yours included.
 - It reaches Google only with a sync: yours, or the agent's if the token has the sync scope.
 - If a task was changed in Google and here, an agent's sync stops. You choose which version to
   keep, as always.
@@ -51,7 +65,69 @@ The rules for due dates and deadlines ([DEADLINES.md](DEADLINES.md)) hold for ag
 window would ask Cancel / Align / Move anyway, the tool refuses and the agent has to pass its
 choice (`ifAfterDeadline`).
 
-Lists hidden with "Hide the Tasker Testing lists" are hidden from agents as well.
+Lists hidden with the setting "Hide the “Tasker Testing” lists" are hidden from agents as well.
+
+## What to ask
+
+Once an agent is connected, ask in your own words. These answers came from Claude Code on Tasker's
+sample tasks on Tuesday, December 8; yours will differ with your tasks, the day and the agent.
+
+> **What are my tasks today?**
+>
+> Today is Tuesday, December 8, 2026. You have four open tasks, two due today and two overdue:
+>
+> **Due today**
+> - **Call Dr. Patel's office to confirm Tuesday** at 09:30. Ask whether the lab results are in.
+> - **Review the Tasker release notes.** Check the menu bar list, try the No date filter, and
+>   export a backup.
+>
+> **Overdue**
+> - **Send quarterly invoice to Northwind** (was due Dec 6). Use the new template, attach the
+>   timesheet, and copy accounting.
+> - **Call the plumber about the boiler** (was due Dec 7). It clicks twice before starting.
+>
+> Nothing is waiting to sync.
+
+> **Tell me more about the team offsite task.**
+>
+> - **Title:** Prepare slides for the team offsite
+> - **List:** Current
+> - **Scheduled date:** 2026-12-11 (Friday)
+> - **Status:** Not completed
+> - **Deadline:** None set
+> - **Description:** None
+>
+> The task has no description, so I don't know the offsite's date, location or what the slides
+> should cover. I can add a description or set a deadline if you tell me what to put.
+
+> **How many tasks are on my Home filter?**
+>
+> Your Home filter shows **13 open tasks**, and 1 of them is due today or overdue.
+
+> **Add to the description of the plumber task that the boiler is in the basement, and set a
+> deadline for Friday.**
+>
+> I updated "Call the plumber about the boiler" in Tasker:
+>
+> - **Description:** now reads "It clicks twice before starting." followed by "The boiler is in
+>   the basement."
+> - **Deadline:** Friday, 2026-12-11.
+>
+> The task's due date is still Monday, 2026-12-07, which has already passed, so it shows as
+> overdue. I left it alone because you asked only for a deadline.
+>
+> The change is local and marked "not synced yet". It will reach Google Tasks at the next sync,
+> which I haven't run since you didn't ask for one.
+
+More to try:
+
+- "What is overdue, and which of it has a deadline this week?"
+- "How many tasks does each of my filters show?" Filters are Tasker's own, so this is something
+  Google's tools can't answer.
+- "Add 'Renew passport' for Thursday; it must be done by the end of the month."
+- "Move everything that is due today to tomorrow."
+- "Mark the dry cleaning as done."
+- "Sync with Google." This works only with the sync scope; without it the agent says so.
 
 ## Connect an agent
 
@@ -101,57 +177,73 @@ Claude's dialog varies. If it offers request headers instead of an API key, add 
 Claude doesn't let you edit a saved key or header. After **Regenerate**, remove the connector and
 add it again.
 
-Whether **Claude Duet** can use a custom connector is not documented yet (its announcement speaks
-of Marketplace connectors). If it shares your claude.ai connectors, the steps above cover it.
+**Claude Duet** uses the same connector: once it is added as above, Duet can read tasks and
+change them (tried in December 2026). As with every agent, it can sync only if the token has the
+sync scope.
+
+![The setup for a claude.ai connector](images/agent-access-connector.png)
 
 ## Beyond this computer
 
-Tasker only ever listens on `127.0.0.1`. To reach it from elsewhere, you run a tunnel, and tell
-Tasker the tunnel's name under **Public address** (the service refuses requests sent to any other
-name). Tasker doesn't start or manage the tunnel.
+Tasker only ever listens on `127.0.0.1`, which other computers can't reach. A **tunnel** carries
+it further: a small program on your computer keeps a connection open to a provider, the provider
+gives that connection a public `https://` name, and whatever arrives at the name is passed down
+the connection to Tasker. Nothing on your router has to be opened.
 
-| | Cloudflare Tunnel | Tailscale Serve |
-|---|---|---|
-| Who can reach it | Anyone on the internet who has the token | Only your own devices in your tailnet |
-| Address | A name in a domain you have on Cloudflare | `<computer>.<tailnet>.ts.net` |
-| Works for claude.ai connectors | Yes | No (not public) |
+You run the tunnel; Tasker doesn't start or manage it. Tasker needs to know one thing, the
+tunnel's host name, under **Public address**: the service refuses requests sent to any other name.
 
-**The token is then the only lock on a public address.** Keep Sync with Google off unless you need
-it, and regenerate the token if it may have leaked.
-
-Your computer must be awake and Tasker running; otherwise the address answers with an error.
+- **The token is then the only lock.** Anyone on the internet who has it can use the service
+  within its scopes. Keep Sync with Google off unless you need it, and regenerate the token if it
+  may have leaked.
+- **Your computer must be awake, with Tasker and the tunnel running.** Otherwise the address
+  answers with an error.
 
 ### Cloudflare Tunnel
 
-You need a domain on your Cloudflare account. The examples use `tasks.example.com`.
+This is the route tried with Tasker. It is free, but **you need a domain of your own that is on
+your Cloudflare account** (its DNS is managed by Cloudflare). The tunnel gets a name under that
+domain; the examples use `tasks.example.com`.
 
-```sh
-brew install cloudflared
-cloudflared tunnel login                              # opens the browser; pick the domain
-cloudflared tunnel create tasker
-cloudflared tunnel route dns tasker tasks.example.com # makes the DNS record
-```
+1. Install `cloudflared` and connect it to your account. The login opens the browser: pick the
+   domain and choose Authorize.
 
-`~/.cloudflared/config.yml`:
+   ```sh
+   brew install cloudflared
+   cloudflared tunnel login
+   ```
 
-```yaml
-tunnel: tasker
-credentials-file: /Users/<you>/.cloudflared/<tunnel id>.json
-ingress:
-  - hostname: tasks.example.com
-    service: http://127.0.0.1:47800
-  - service: http_status:404
-```
+2. Make the tunnel and its DNS record. Nothing else in the domain is changed.
 
-```sh
-cloudflared tunnel run tasker        # try it
-cloudflared service install          # then keep it running after login
-```
+   ```sh
+   cloudflared tunnel create tasker
+   cloudflared tunnel route dns tasker tasks.example.com
+   ```
 
-In the Agent Access window, set **Public address** to `tasks.example.com`.
+3. Tell the tunnel where to send what arrives, in `~/.cloudflared/config.yml`:
 
-Check it from outside: `curl -i -X POST https://tasks.example.com/mcp` should answer 401 (a 403
-means the public address in Tasker doesn't match).
+   ```yaml
+   tunnel: tasker
+   credentials-file: /Users/<you>/.cloudflared/<tunnel id>.json
+   ingress:
+     - hostname: tasks.example.com
+       service: http://127.0.0.1:47800
+     - service: http_status:404
+   ```
+
+4. Run it, and in Tasker's Agent Access window set **Public address** to `tasks.example.com`.
+
+   ```sh
+   cloudflared tunnel run tasker
+   ```
+
+5. Check it from outside: `curl -i -X POST https://tasks.example.com/mcp` should answer **401**.
+   A 403 means the public address in Tasker doesn't match the name.
+
+To have the tunnel start at every login, `cloudflared service install`. Without that it runs only
+while the command above does.
+
+Things that matter:
 
 - **Turn on "Always Use HTTPS"** for the domain (Cloudflare dashboard: SSL/TLS, Edge Certificates).
   Otherwise the address also answers over plain `http://`, and a client set up that way by mistake
@@ -161,36 +253,38 @@ means the public address in Tasker doesn't match).
   (Overview, Advanced Actions).
 - A computer that looked the name up before the record existed may keep "not found" for a few
   minutes.
+- Optional second lock, if only Claude's connectors use the address: a Cloudflare WAF custom rule
+  that blocks requests to that name from outside Anthropic's published range (`160.79.104.0/21`).
 
-Optional second lock, if only Claude's connectors use the address: a Cloudflare WAF custom rule
-that blocks every request to that hostname not coming from Anthropic's published range
-(`160.79.104.0/21`). Cloudflare Access service tokens don't fit, because a claude.ai connector
-can't send their two headers.
+Without a domain, `cloudflared tunnel --url http://127.0.0.1:47800` gives a random
+`trycloudflare.com` name for a first try. It changes at every start, so it is no base for a
+connector.
 
-For a first try without a domain, `cloudflared tunnel --url http://127.0.0.1:47800` gives a random
-`trycloudflare.com` address. It changes at every start, so it is no base for a connector.
+### Other tunnel services
 
-### Tailscale
+Any service that gives a steady `https://` name and forwards it to `http://127.0.0.1:47800` should
+do; enter its name as the public address. These have not been tried with Tasker:
 
-```sh
-tailscale serve --bg 47800
-tailscale serve status       # shows the https address
-```
-
-Set **Public address** to that name (`<computer>.<tailnet>.ts.net`). Agents on your other devices
-then use `https://<computer>.<tailnet>.ts.net/mcp`. `tailscale funnel --bg 47800` makes the same
-address public, with the same caution as above.
+- Tailscale (Serve for your own devices only, Funnel for a public name)
+- ngrok
+- Pinggy
+- zrok
+- LocalXpose
+- frp, on a server of your own
 
 ## Safety
 
 - **Off by default.** No token, no service, no file.
 - **This computer only**, unless you run a tunnel.
-- **One token**, 256 random bits, kept in `~/.config/tasker/agent.json`, readable by you only. It
+- **One token**, 256 random bits, kept in `~/.config/tasker/agent.json`, readable by you only (on macOS and
+  Linux; Windows keeps the folder's own permissions). It
   is not in `settings.json`, so exports and Drive backups never contain it.
 - **Scopes** limit the token. Sync with Google starts off.
 - **The service refuses** a missing or wrong token, a call from a web page, a request to a name
-  other than its own, anything over 1 MB, and an address that sent ten wrong tokens in a minute.
-- **A log** of calls in `~/.config/tasker/agent-log.jsonl` (the last 1,000): time, tool, outcome.
+  other than its own, anything over 1 MB, and, for a minute, an address that sent ten requests without the right token
+  (the right token is refused too during that minute; every program on this computer counts as one
+  address).
+- **A log** of calls in `~/.config/tasker/agent-log.jsonl` (cut to the last 1,000 lines at each launch): time, tool, outcome.
   No token, no task text.
 - **Task text is input to an agent.** A title or description may contain instructions, for example
   from a pasted mail. Tasker tells agents to treat task text as data; it can't enforce that. Give
@@ -198,8 +292,9 @@ address public, with the same caution as above.
 
 ## Turn it off
 
-**Remove** in the Agent Access window. The token and the helper file are deleted and the service stops. Changes
-an agent made stay, synced or not.
+**Remove** in the Agent Access window. The token and the helper file are deleted and the service
+stops. Changes an agent made stay, synced or not. The log, `agent-log.jsonl`, stays too; delete it
+yourself if you like.
 
 ## If it doesn't work
 
@@ -211,7 +306,7 @@ an agent made stay, synced or not.
 | The agent gets 401 | The token is wrong or was regenerated. Copy it again. |
 | The agent gets 403 through a tunnel | Set **Public address** to the tunnel's exact name. |
 | The tunnel's name doesn't resolve | The domain is paused in Cloudflare, or your computer cached an earlier "not found": see [Cloudflare Tunnel](#cloudflare-tunnel). |
-| "This token does not have the sync scope" | Tick **Sync with Google**, if you want that. |
+| "This token does not have the "sync" scope" | Tick **Sync with Google**, if you want that. |
 | "A sync is running" | The agent should wait a few seconds and call again. |
 
 ## How it works
