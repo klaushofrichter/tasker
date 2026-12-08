@@ -85,15 +85,21 @@ and in your shell profile: `export TASKER_TOKEN="<token>"`.
 ### claude.ai, the Claude apps and Claude Code cloud sessions
 
 These reach your computer over the internet, so they need a public address first: see the next
-section. Then, in Claude, add a custom connector:
+section. Then, in Claude:
 
-| Field | Value |
-|---|---|
-| Remote MCP server URL | `https://<your public address>/mcp` |
-| Request header | `Authorization` with the value `Bearer <token>` |
+1. Open **Customize → Connectors** (<https://claude.ai/customize/connectors>). It is under
+   Customize, not under Settings.
+2. Choose **+ Add**, then **Add custom connector**.
+3. Enter the server URL, `https://<your public address>/mcp`, and continue.
+4. For **Sign-in method** choose **API key**, sent as **Authorization: Bearer**, and paste the
+   token alone (without the word "Bearer").
+5. **Add**, then **Connect** if it is offered. In a chat, turn it on under **+ → Connectors**.
 
-Claude doesn't let you edit a saved header. After **Regenerate**, remove the connector and add it
-again.
+Claude's dialog varies. If it offers request headers instead of an API key, add the header
+`Authorization` with the value `Bearer <token>`.
+
+Claude doesn't let you edit a saved key or header. After **Regenerate**, remove the connector and
+add it again.
 
 Whether **Claude Duet** can use a custom connector is not documented yet (its announcement speaks
 of Marketplace connectors). If it shares your claude.ai connectors, the steps above cover it.

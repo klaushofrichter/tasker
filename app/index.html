@@ -3355,7 +3355,7 @@ function agentSnippet(kind, masked = false) {
   const tok = masked ? agentMask(AGENT.token) : AGENT.token, local = agentBase() + '/mcp', pub = AGENT.host ? `https://${AGENT.host}/mcp` : null;
   if (kind === 'claude') return `claude mcp add --transport http tasker ${local} --header "Authorization: Bearer ${tok}"` + (pub ? `\n\n# From another computer:\nclaude mcp add --transport http tasker ${pub} --header "Authorization: Bearer ${tok}"` : '');
   if (kind === 'codex') return `# In ~/.codex/config.toml\n[mcp_servers.tasker]\nurl = "${local}"${pub ? `   # from another computer: ${pub}` : ''}\nbearer_token_env_var = "TASKER_TOKEN"\n\n# In your shell profile\nexport TASKER_TOKEN="${tok}"`;
-  if (kind === 'connector') return pub ? `Name: Tasker\nRemote MCP server URL: ${pub}\nRequest header name: Authorization\nRequest header value: Bearer ${tok}`
+  if (kind === 'connector') return pub ? `In Claude: Customize, Connectors, + Add, Add custom connector\n(https://claude.ai/customize/connectors)\n\nServer URL: ${pub}\nSign-in method: API key, sent as "Authorization: Bearer"\nAPI key: ${tok}\n\nIf it asks for a request header instead: Authorization, with the value "Bearer ${tok}"`
     : 'A claude.ai connector reaches Tasker over the internet, so it needs a public address: set up a tunnel (see the documentation), then enter its name above.';
   return `MCP endpoint (Streamable HTTP): ${pub || local}\nHeader: Authorization: Bearer ${tok}\nInstructions for the agent: GET ${pub ? `https://${AGENT.host}` : agentBase()}/llms.txt (same header), or the "guide" tool`;
 }
