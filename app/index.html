@@ -389,7 +389,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
       <div>
         <label class="fld"><span>Name</span><input class="in" id="feName" autocomplete="off" required maxlength="20"></label>
         <div class="fld"><span>Lists</span><div class="opts" id="feLists"></div></div>
-        <label class="fld"><span>Words in the title or description</span><input class="in" id="feWords" autocomplete="off" spellcheck="false" title="Shows only tasks whose title or description contains one of these words or phrases.&#10;• Separate them with commas: Car, very urgent finds tasks with “car” or with “very urgent”.&#10;• Whole words, any case: “car” finds “Car wash” and “car’s”, not “cars” or “scary”.&#10;• Works together with the lists and due-date choice below.&#10;• Leave it empty to include every task." placeholder="Any task. Or, for example: Car, very urgent"><small class="hint">Separate words or phrases with commas; a task needs any one of them, as a whole word. Empty: every task.</small></label>
+        <label class="fld"><span>Words in the title or description</span><input class="in" id="feWords" autocomplete="off" spellcheck="false" title="Shows only tasks whose title or description contains one of these words or phrases.&#10;• Separate them with commas: Car, very urgent finds tasks with “car” or with “very urgent”.&#10;• Forgiving: any case, and part of a word is enough. “glass” finds “Glasses”, “autoinsurance” finds “Auto Insurance”. A short word finds more: “car” also finds “card”.&#10;• Works together with the lists and due-date choice below.&#10;• Leave it empty to include every task." placeholder="Any task. Or, for example: Car, very urgent"><small class="hint">Separate words or phrases with commas; a task needs any one of them; part of a word is enough. Empty: every task.</small></label>
         <div class="fld"><span>Due date</span><div class="seg" id="feDates">
           <label><input type="radio" name="feDates" value="any"> All tasks</label>
           <label><input type="radio" name="feDates" value="dated"> With a date</label>
@@ -522,7 +522,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
   <form class="sh" id="qForm" style="width:min(440px,100%)">
     <h4 id="qT">Search</h4>
     <input class="in" id="qIn" type="search" autocomplete="off" spellcheck="false" aria-label="Words in the title or description" placeholder="Words in the title or description">
-    <p style="margin:10px 0 0;font-size:12px;color:var(--mute)">Whole words, any case. Separate several with commas: a task with any of them matches. Enter shows the matches; Esc cancels.</p>
+    <p style="margin:10px 0 0;font-size:12px;color:var(--mute)">Any case, and part of a word is enough. Separate several with commas: a task with any of them matches. Enter keeps the matches; Esc goes back.</p>
   </form>
 </div>
 <div id="asheet" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="askT">
@@ -652,19 +652,42 @@ async function loadLocal() {
 const shownLists = () => S.lists.filter(l => !(SET.hideTesting && isTestName(lname(l))));
 const listName = id => lname(S.lists.find(l => l.id === id));
 const isTesting = id => isTestName(listName(id));
-/* A filter's words: comma-separated words or phrases, any of which must appear as a whole word
-   (any case) in the title or description. Empty matches every task. */
-const WORDS = new Map();
-function wordsRe(words) {
+/* A filter's words (and Search's): comma-separated words or phrases, any of which must appear in
+   the title or description. Empty matches every task. The match is forgiving: any case, accents
+   or none, part of a word ("lass" finds "Glasses"), and spaces or hyphens don't matter where a
+   word starts ("Autoinsurance" finds "Auto Insurance", and the other way round). Letters are not
+   joined across words from the middle of one: "art" does not find "car tires". */
+const fold = x => String(x).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+const squeeze = x => x.replace(/[^\p{L}\p{N}]+/gu, '');
+const WORDS = new Map(), TEXTS = new Map();
+function wordsOf(words) {
   if (!WORDS.has(words)) {
-    if (WORDS.size > 200) WORDS.clear();   // typing in the filter editor makes one per keystroke
-    const parts = words.split(',').map(w => w.trim()).filter(Boolean)
-      .map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
-    WORDS.set(words, parts.length ? new RegExp(`(?<![\\p{L}\\p{N}_])(?:${parts.join('|')})(?![\\p{L}\\p{N}_])`, 'iu') : null);
+    if (WORDS.size > 200) WORDS.clear();   // typing in the filter editor or in Search makes one per keystroke
+    WORDS.set(words, fold(words).split(',').map(w => ({ plain: w.trim().replace(/\s+/g, ' '), tight: squeeze(w) })).filter(w => w.tight));
   }
   return WORDS.get(words);
 }
-const matchWords = (f, t) => { const re = f.words ? wordsRe(f.words) : null; return !re || re.test(`${t.title || ''}\n${t.notes || ''}`); };
+/* A text, ready to search: folded, and with its separators taken out, keeping where words start. */
+function textOf(text) {
+  let x = TEXTS.get(text);
+  if (!x) {
+    if (TEXTS.size > 5000) TEXTS.clear();
+    const plain = fold(text).replace(/\s+/g, ' '), starts = new Set(); let tight = '';
+    for (const m of plain.matchAll(/[\p{L}\p{N}]+/gu)) { starts.add(tight.length); tight += m[0]; }
+    TEXTS.set(text, x = { plain, tight, starts });
+  }
+  return x;
+}
+function matchWords(f, t) {
+  const ws = f.words ? wordsOf(f.words) : [];
+  if (!ws.length) return true;
+  const x = textOf(`${t.title || ''}\n${t.notes || ''}`);
+  return ws.some(w => {
+    if (x.plain.includes(w.plain)) return true;
+    for (let i = x.tight.indexOf(w.tight); i >= 0; i = x.tight.indexOf(w.tight, i + 1)) if (x.starts.has(i)) return true;
+    return false;
+  });
+}
 /* A filter's deadline choice: none (any task), 'has' a deadline, 'soon': a deadline within
    f.deadlineDays days from today (passed ones too), or 'passed' (open tasks only). */
 const DL_DAYS = 7;
@@ -1295,7 +1318,9 @@ function fromBtn(t) {
   return f ? `<button type="button" class="btn from" id="fromF" data-go="${esc(f.id)}" title="${f.id === S.filter ? 'This filter shows the task' : `Show the task in ${esc(f.name)}`}">${esc(f.name)}</button>`
     : `<button type="button" class="btn from" id="fromF" disabled title="None of your filters shows this task">No filter match</button>`;
 }
-function openSearch() { $('#qIn').value = S.search || ''; $('#qsheet').classList.add('open'); $('#qIn').focus(); $('#qIn').select(); }
+/* The list behind the window follows the typing; Esc puts filter and words back as they were. */
+let SEARCH_WAS = null;
+function openSearch() { SEARCH_WAS = { filter: S.filter, search: S.search }; $('#qIn').value = S.search || ''; $('#qsheet').classList.add('open'); $('#qIn').focus(); $('#qIn').select(); }
 function filterCounts(f) {
   const tk = todayKey(), open = S.tasks.filter(t => t.status !== 'completed' && matchF(f, t));
   const overdue = open.filter(t => placeOf(t) && placeOf(t) < tk).length, today = open.filter(t => placeOf(t) === tk).length;
@@ -1629,6 +1654,7 @@ const ON_CLOSE = {
   ssheet: () => applyLook(),                                          // back to the saved look
   bsheet: () => { BR.abort?.abort(); BR.run++; },                     // stop a briefing being written
   dsheet: () => { DUE_FOR = null; },
+  qsheet: () => { const w = SEARCH_WAS; SEARCH_WAS = null; if (w) { S.search = w.search; S.filter = w.filter; render(); } },
 };
 function closeModal(m) { m.classList.remove('open'); ON_CLOSE[m.id]?.(); }
 /* A short note under a button, gone after two seconds. */
@@ -2540,7 +2566,8 @@ $('#filters').addEventListener('click', e => {
   if (e.target.closest('#searchChip')) return openSearch();
   const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f);
 });
-$('#qForm').addEventListener('submit', e => { e.preventDefault(); S.search = $('#qIn').value.trim(); closeModal($('#qsheet')); setFilter(SEARCH_ID); });
+$('#qIn').addEventListener('input', () => { S.search = $('#qIn').value.trim(); S.filter = SEARCH_ID; render(); });
+$('#qForm').addEventListener('submit', e => { e.preventDefault(); S.search = $('#qIn').value.trim(); SEARCH_WAS = null; closeModal($('#qsheet')); setFilter(SEARCH_ID); });
 /* The row can also be dragged sideways with the mouse (a touchpad and touch scroll it natively). */
 const fDrag = { x: 0, left: 0, on: false, moved: false };
 $('#filters').addEventListener('pointerdown', e => {
@@ -3534,7 +3561,7 @@ async function sample() {
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
   const real = fn => () => { const sm = S.sample; S.sample = false; return fn().finally(() => { S.sample = sm; }); };   // run as outside the preview
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, copies: agentCopies, open: openAgent, logged: agentLog } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, matchWords, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, copies: agentCopies, open: openAgent, logged: agentLog } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

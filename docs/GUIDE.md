@@ -49,7 +49,8 @@ own tasks wait untouched, unsynced changes included.
   the side with more).
 - **Search** is always the last in the filter row (⌘F). It asks for words and shows the tasks of
   all lists that have one of them in the title or description, matched as a filter's words are:
-  whole words, any case, several separated by commas. Enter shows the matches; Search stays
+  any case, part of a word is enough, several separated by commas. The list behind the window
+  follows your typing. Enter keeps the matches (Esc puts the list back); Search stays
   highlighted until you choose a filter. It is not saved as a filter, and its words are kept until
   you quit; click Search again to change them.
 
@@ -215,8 +216,11 @@ The sliders button (or **View → Edit Filters…**) opens the filter editor. Fo
 - **Name:** what the filter bar shows.
 - **Lists:** one or more of your lists, or all of them.
 - **Words in the title or description:** words or phrases separated by commas, for example
-  `Car, very urgent`. A task must contain any one of them, as a whole word and in any case
-  ("car" finds "Car wash" but not "cars"). Leave it empty to include every task. Hover over the field for a reminder.
+  `Car, very urgent`. A task must contain any one of them. The match is forgiving: any case,
+  accents or none, and part of a word is enough ("glass" finds "Glasses", "lass" does too), and
+  spaces or hyphens don't matter where a word starts ("autoinsurance" finds "Auto Insurance", and
+  the other way round). A short word therefore finds more: "car" also finds "card" and "scary".
+  Leave it empty to include every task. Hover over the field for a reminder.
 - **Due date:** all tasks, only tasks with a date, or only tasks without one.
 - **Deadline:** any task, only tasks that have a deadline, tasks whose deadline is within a number of
   days from today (passed ones included), or open tasks whose deadline has passed.

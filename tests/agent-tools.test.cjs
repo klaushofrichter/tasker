@@ -34,9 +34,9 @@ const A = require('../app/agent.js');
   await fails('list_tasks', { from: 'tomorrow' }, /YYYY-MM-DD/, 'a date that is not YYYY-MM-DD is refused');
   // ---------- searching, with a filter's criteria, so that no agent has to fetch everything
   { const ids = r => r.tasks.map(t => t.id).sort().join(), keys = f => open.filter(f).map(t => t.key).sort().join(), tk = T.todayKey(), S5 = { limit: 500 };
-    const word = open.find(t => /^[A-Za-z]{5,}/.test(t.title)).title.match(/^[A-Za-z]+/)[0], re = new RegExp(`\\b(${word}|zzqx)\\b`, 'i');
-    check(ids(await call('list_tasks', { words: `zzqx, ${word.toUpperCase()}`, ...S5 })) === keys(t => re.test(t.title + '\n' + (t.notes || ''))) && keys(t => re.test(t.title + '\n' + (t.notes || ''))) !== '', 'words: as a filter\'s words (any of them, whole words, any case)');
-    check(ids(await call('list_tasks', { words: word.slice(0, 3), ...S5 })) === keys(t => new RegExp(`\\b${word.slice(0, 3)}\\b`, 'i').test(t.title + '\n' + (t.notes || ''))), '(part of a word is not a match)');
+    const word = open.find(t => /^[A-Za-z]{5,}/.test(t.title)).title.match(/^[A-Za-z]+/)[0], re = { test: () => false }, hit = (words, t) => T.matchWords({ words }, t);
+    check(ids(await call('list_tasks', { words: `zzqx, ${word.toUpperCase()}`, ...S5 })) === keys(t => hit(word, t)) && keys(t => hit(word, t)) !== '', 'words: as a filter\'s words (any of them, any case)');
+    check(ids(await call('list_tasks', { words: word.slice(0, 3), ...S5 })) === keys(t => hit(word.slice(0, 3), t)) && (await call('list_tasks', { words: word.slice(1, 4), ...S5 })).tasks.length > 0, '(part of a word matches too)');
     check(ids(await call('list_tasks', { hasDueDate: false, ...S5 })) === keys(t => !t.due) && ids(await call('list_tasks', { hasDueDate: true, ...S5 })) === keys(t => !!t.due), 'hasDueDate: with or without a due date');
     check(ids(await call('list_tasks', { dueFrom: tk, dueTo: T.addDays(tk, 3), ...S5 })) === keys(t => t.due && t.due >= tk && t.due <= T.addDays(tk, 3)), 'dueFrom, dueTo: by the due date alone');
     check(ids(await call('list_tasks', { hasDeadline: true, ...S5 })) === keys(t => !!t.deadline) && keys(t => !!t.deadline) !== '' && ids(await call('list_tasks', { hasDeadline: false, ...S5 })) === keys(t => !t.deadline), 'hasDeadline: with or without a deadline');
@@ -158,7 +158,9 @@ const A = require('../app/agent.js');
 
   // ---------- sync
   const before = (await call('sync_status')).unsynced.length;
-  const sp = call('sync'), mine = await T.sync(), s = await sp;   // the person presses Sync while the agent's sync runs
+  const sp = call('sync');
+  check(d.querySelector('#syncBtn').classList.contains('busy') && !d.querySelector('#syncBtn').hidden, 'an agent\'s sync shows on the Google button, as the person\'s own does');
+  const mine = await T.sync(), s = await sp;   // the person presses Sync while the agent's sync runs
   check(mine === undefined && T.S.syncing === false, 'two syncs never run at once: the person\'s Sync during an agent\'s does nothing');
   check(s.sent === before && s.failed.length === 0 && s.stillUnsynced === 0, `sync: sends the ${before} unsynced changes`);
   const nb = s.ids.find(x => x.from === b.id);

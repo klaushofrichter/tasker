@@ -75,7 +75,7 @@ Lists and searches tasks: the open ones, ordered as Tasker shows them (overdue f
 | `from` | Only tasks placed on or after this day (YYYY-MM-DD). A task is placed by the earlier of its due date and deadline. |
 | `to` | Only tasks placed on or before this day (YYYY-MM-DD). "to": today gives what is due today or overdue. |
 | `text` | Only tasks with this text in the title or description (any case, parts of words too). |
-| `words` | Only tasks with one of these words or phrases in the title or description, as Tasker's own Search and filters match: separated by commas, whole words, any case. "car, very urgent" finds tasks with "car" or with "very urgent", but not "carpet". |
+| `words` | Only tasks with one of these words or phrases in the title or description, as Tasker's own Search and filters match, which is forgiving: separated by commas, any case, accents or none, and part of a word is enough. "glass, auto insurance" finds tasks with "Glasses" or with "Autoinsurance". Prefer this to text. |
 | `hasDueDate` | true: only tasks with a due date; false: only tasks without one. |
 | `dueFrom` | Only tasks with a due date (scheduledDate) on or after this day. |
 | `dueTo` | Only tasks with a due date (scheduledDate) on or before this day. |
