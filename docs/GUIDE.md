@@ -120,10 +120,11 @@ Tasker follows the system appearance unless you pick Light or Dark in Settings:
 
 ![New task](images/new-task.png)
 
-**+ New task** (⌘N) opens the editor with today as the due date. Choose **No date** for a task
+**+ New task** (⌘N) opens the editor with today as the due date. **+1**, **+2**, **+7** and **Next
+month** under the date set it that far from today; choose **No date** for a task
 without one. The description supports bold, italic, bullets and links. Google Tasks
 stores plain text, so Tasker saves the formatting the way people write it in plain text
-(`**bold**`, `*italic*`, `- item`, and a link as `its text (https://…)`), which reads naturally in
+(`**bold**`, `*italic*`, `- item` or `* item`, and a link as `its text (https://…)`), which reads naturally in
 Gmail and the Google Tasks apps, and shows it formatted. A description written in Google is saved
 exactly as it was unless you change it in Tasker. A long web address shows shortened in the details
 (`https://www.google.com/maps/place/Ru…`), still a link to all of it; hover over it to see it whole.

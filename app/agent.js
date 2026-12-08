@@ -18,7 +18,7 @@
   const AFTER = { type: 'string', enum: ['refuse', 'align', 'allow'], description: 'What to do if the due date would be after the deadline: "refuse" (default: fail and say so), "align" (use the deadline as the due date) or "allow" (keep both; the person then sees a warning).' };
   const WRITE = {
     title: { type: 'string', description: 'The title, one line.' },
-    description: { type: 'string', description: 'Notes, up to 8,192 characters: plain text with simple formatting. Tasker shows **bold**, *italic*, lines that start with "- " as a bullet list, and links, written as a bare https:// address or as "its text (https://…)". Nothing else is formatted: no headings, numbered lists, tables or code blocks; they show as typed. Google Tasks and Gmail show the text as it is, so keep it readable as plain text.' },
+    description: { type: 'string', description: 'Notes, up to 8,192 characters: plain text with simple formatting. Tasker shows **bold**, *italic*, lines that start with "- " or "* " as a bullet list, and links, written as a bare https:// address or as "its text (https://…)". Nothing else is formatted: no headings, numbered lists, tables or code blocks; they show as typed. Google Tasks and Gmail show the text as it is, so keep it readable as plain text.' },
     taskListId: { type: 'string', description: 'The list, by its id from list_task_lists. A new task goes to the first list when this is left out.' },
     scheduledDate: nullable(DATE, 'The due date: the day the person plans to do it. null removes it (and the time).'),
     scheduledTime: nullable({ type: 'string', pattern: '^\\d{2}:\\d{2}$' }, 'A time of day for the due date, HH:MM (24 hours). Needs a due date. null removes it.'),
@@ -91,7 +91,7 @@
   const RESULT = [
     ['id', 'The task\'s id. It changes when a task made here is first synced; sync returns the new ids.'],
     ['taskListId, taskList', 'Its list: id and title.'],
-    ['title, description', 'As the person wrote them. The description is plain text with simple formatting: **bold**, *italic*, "- " bullets and links.'],
+    ['title, description', 'As the person wrote them. The description is plain text with simple formatting: **bold**, *italic*, "- " or "* " bullets and links.'],
     ['scheduledDate, scheduledTime', 'The due date and its optional time.'],
     ['recurrenceRule, repeats, nextOccurrence', 'The repeat rule, the same in words, and the day of the next occurrence.'],
     ['deadlineDate', 'The deadline.'],

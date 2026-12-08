@@ -248,6 +248,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .cal button.today{font-weight:700;box-shadow:inset 0 0 0 1px var(--acc)}
 .cal button[aria-current=true]{background:var(--acc);color:#fff}
 .cal button:disabled{color:var(--line);cursor:default}
+.dues.fq{margin:-6px 0 12px}.dues.fq button{padding:2px 10px;min-height:26px;font-size:12px}.dues button[aria-current=true]{border-color:var(--acc);background:var(--sel)}
 .dues .lab{font-size:12px;color:var(--mute);font-weight:550;align-self:center;margin-right:2px}
 .dues button{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:4px 11px;font-size:13px;cursor:pointer;min-height:30px;white-space:nowrap}
 .dues button:hover{border-color:var(--acc);color:var(--acc-ink)}
@@ -528,6 +529,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
       <label class="fld"><span>Due</span><span class="datebox"><input class="in" type="date" id="fDue"><button type="button" class="btn" id="noDate">No date</button></span></label>
       <div class="fld"><label for="fList"><span>List</span></label><select class="in" id="fList"></select><input class="in" id="fNewList" hidden placeholder="Name of the new list" aria-label="Name of the new list" autocomplete="off" style="margin-top:6px"></div>
     </div>
+    <div class="dues fq" id="fDueQuick" role="group" aria-label="Quick dates, counted from today"></div>
     <div class="three" id="xRow">
       <label class="fld"><span>Time</span><span class="datebox"><input class="in" type="time" id="fTime"><button type="button" class="clr" id="noTime" title="No time" aria-label="No time">×</button></span></label>
       <label class="fld"><span>Repeat</span><select class="in" id="fRepeat"></select></label>
@@ -1770,8 +1772,20 @@ function customRule() {
 }
 const chosenRepeat = () => { const v = $('#fRepeat').value; return v === 'custom' ? customRule() : v || null; };
 /* What can be set, and what the change will do in Google. */
+/* Quick dates under the editor's Due field, counted from today (as the due-date window's). */
+const FORM_QUICK = [['+1', () => addDays(todayKey(), 1)], ['+2', () => addDays(todayKey(), 2)], ['+7', () => addDays(todayKey(), 7)], ['Next month', () => addMonths(todayKey(), 1)]];
+function quickUi() {
+  const due = $('#fDue').value, box = $('#fDueQuick');
+  if (!box.children.length) box.innerHTML = FORM_QUICK.map(([label], i) => `<button type="button" data-q="${i}">${label}</button>`).join('');   // made once: a click keeps the focus
+  FORM_QUICK.forEach(([, fn], i) => { const k = fn(), el = box.children[i]; el.title = fmtLong(k); el.setAttribute('aria-current', due === k); });
+}
+$('#fDueQuick').addEventListener('click', e => {
+  const b = e.target.closest('[data-q]'); if (!b) return;
+  $('#fDue').value = FORM_QUICK[+b.dataset.q][1](); $('#fDue').dispatchEvent(new Event('change', { bubbles: true }));
+});
 function extrasUi() {
   const t = S.editing, due = $('#fDue').value, rule = chosenRepeat(), ok = extrasOk();
+  quickUi();
   $('#xRow').classList.toggle('off', !ok);
   for (const id of ['#fTime', '#noTime', '#fRepeat', '#fDeadline', '#noDeadline']) $(id).disabled = !ok;
   if (ok) { $('#fTime').disabled = $('#noTime').disabled = !due; $('#fDeadline').disabled = $('#noDeadline').disabled = !!rule; }

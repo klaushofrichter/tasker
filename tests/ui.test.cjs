@@ -1094,6 +1094,15 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const gs = SS.sampleStore.filter(t => t.title === 'Prepare slides for the team offsite');
     check(gs.length === 1 && gs[0].id !== slides.id && gs[0].extra?.repeat === ed.changes.repeat && gs[0].extra?.time === '14:00', 'synced: replaced by a new repeating task with its time');
 
+    // quick dates in the editor, counted from today
+    T.openSheet(); await sleep(40);
+    { const q = [...$('#fDueQuick').querySelectorAll('button')], set = i => { q[i].click(); return $('#fDue').value; }, nm = new Date(tk + 'T12:00:00');
+      nm.setDate(1); nm.setMonth(nm.getMonth() + 1); const p2 = n => String(n).padStart(2, '0');
+      check(q.map(b => b.textContent).join() === '+1,+2,+7,Next month' && $('#fDue').value === tk, 'a new task is due today, with quick dates +1, +2, +7 and Next month');
+      check(set(0) === T.addDays(tk, 1) && set(1) === T.addDays(tk, 2) && set(2) === T.addDays(tk, 7), '+1, +2 and +7 set the day that many days from today');
+      check(set(3).startsWith(`${nm.getFullYear()}-${p2(nm.getMonth() + 1)}-`) && q[3].getAttribute('aria-current') === 'true' && q[0].getAttribute('aria-current') === 'false', 'Next month sets the same day a month on; the chosen one is marked'); }
+    $('#cancel').click(); await sleep(20);
+
     // a custom repeat on a new task
     T.openSheet(); await sleep(40);
     $('#fTitle').value = 'Water the ferns'; pick('#fDue', T.addDays(tk, 1));
