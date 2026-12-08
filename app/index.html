@@ -303,7 +303,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .agent .xnote{margin:0 0 10px}.agent .xnote a{color:var(--acc-ink)}.agst{margin:0 0 8px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.agst .warn{color:var(--late-ink)}
 .agrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.agrow code{flex:1;font-size:13px;min-width:120px}
 .agsc{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px;margin:0 0 12px}.agsc label{display:flex;gap:6px;align-items:center;cursor:pointer}.agsc input{accent-color:var(--acc)}
-.agsnip{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}.agsnip pre{flex:1;margin:0;font-size:12px;background:var(--hover);padding:10px;border-radius:8px;white-space:pre-wrap;word-break:break-all;user-select:text}
+.agsnip{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}.agcp{display:flex;flex-direction:column;gap:8px;flex:none}.agsnip pre{flex:1;margin:0;font-size:12px;background:var(--hover);padding:10px;border-radius:8px;white-space:pre-wrap;word-break:break-all;user-select:text}
 .aglog{font-size:12px;color:var(--mute);margin:0 0 10px}.aglog summary{cursor:pointer}.aglog>div{max-height:110px;overflow:auto;margin-top:6px;font-variant-numeric:tabular-nums}
 #agentMark{color:var(--acc-ink)}#agentMark.warn{color:var(--late-ink)}.unsync .byag{display:block;color:var(--mute);font-size:12px;margin-top:2px}
 .xnote{margin:-4px 0 12px;font-size:12px;color:var(--mute)}.xnote:empty{display:none}.xnote.warn{color:var(--acc-ink)}
@@ -488,7 +488,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
         <label class="fld side"><span>Port<small>On this computer only (127.0.0.1)</small></span><input class="in" type="number" id="sAgPort" min="1024" max="65535" step="1"></label>
         <label class="fld side"><span>Public address<small>Only if a tunnel of yours carries the service further</small></span><input class="in" id="sAgHost" placeholder="None" spellcheck="false" autocapitalize="off"></label>
         <label class="fld side"><span>Show setup for</span><select class="in" id="sAgFor"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="connector">claude.ai connector</option><option value="other">Another agent</option></select></label>
-        <div class="agsnip"><pre id="sAgSnip"></pre><button type="button" class="btn" id="sAgSnipCopy">Copy</button></div>
+        <div class="agsnip"><pre id="sAgSnip"></pre><span class="agcp"><button type="button" class="btn" id="sAgSnipCopy">Copy</button><button type="button" class="btn" id="sAgSnipTok" hidden>Copy token</button></span></div>
         <details class="aglog"><summary>Latest calls</summary><div id="sAgLog"></div></details>
       </div>
       <p class="xnote warn" id="sAgMsg"></p>
@@ -3355,7 +3355,7 @@ function agentSnippet(kind, masked = false) {
   const tok = masked ? agentMask(AGENT.token) : AGENT.token, local = agentBase() + '/mcp', pub = AGENT.host ? `https://${AGENT.host}/mcp` : null;
   if (kind === 'claude') return `claude mcp add --transport http tasker ${local} --header "Authorization: Bearer ${tok}"` + (pub ? `\n\n# From another computer:\nclaude mcp add --transport http tasker ${pub} --header "Authorization: Bearer ${tok}"` : '');
   if (kind === 'codex') return `# In ~/.codex/config.toml\n[mcp_servers.tasker]\nurl = "${local}"${pub ? `   # from another computer: ${pub}` : ''}\nbearer_token_env_var = "TASKER_TOKEN"\n\n# In your shell profile\nexport TASKER_TOKEN="${tok}"`;
-  if (kind === 'connector') return pub ? `In Claude: Customize, Connectors, + Add, Add custom connector\n(https://claude.ai/customize/connectors)\n\nServer URL: ${pub}\nSign-in method: API key, sent as "Authorization: Bearer"\nAPI key: the token (Copy token, above)\n\nIf it asks for a request header instead: Authorization, with the value "Bearer " and the token`
+  if (kind === 'connector') return pub ? `In Claude: Customize, Connectors, + Add, Add custom connector\n(https://claude.ai/customize/connectors)\n\nServer URL: ${pub}\nSign-in method: API key, sent as "Authorization: Bearer"\nAPI key: the token (Copy token)\n\nIf it asks for a request header instead: Authorization, with the value "Bearer " and the token`
     : 'A claude.ai connector reaches Tasker over the internet, so it needs a public address: set up a tunnel (see the documentation), then enter its name above.';
   return `MCP endpoint (Streamable HTTP): ${pub || local}\nHeader: Authorization: Bearer ${tok}\nInstructions for the agent: GET ${pub ? `https://${AGENT.host}` : agentBase()}/llms.txt (same header), or the "guide" tool`;
 }
@@ -3385,6 +3385,7 @@ function agentUi() {
   if (document.activeElement !== $('#sAgHost')) $('#sAgHost').value = AGENT.host;
   $('#sAgSnip').textContent = agentSnippet($('#sAgFor').value, true);
   $('#sAgSnipCopy').textContent = $('#sAgFor').value === 'connector' ? 'Copy URL' : 'Copy'; $('#sAgSnipCopy').disabled = !agentCopies($('#sAgFor').value);
+  $('#sAgSnipTok').hidden = !($('#sAgFor').value === 'connector' && AGENT.host);   // a connector takes two values in two fields
   agentLogUi();
 }
 /* Everything in the window applies at once: there is no Save. */
@@ -3412,7 +3413,7 @@ $('#sAgRemove').onclick = async () => {
 };
 $('#sAgRestart').onclick = () => agentStart();
 const copyText = (text, by) => navigator.clipboard.writeText(text).then(() => toast('Copied', by), () => toast('Could not copy', by));
-$('#sAgCopy').onclick = e => copyText(AGENT.token, e.currentTarget);
+$('#sAgCopy').onclick = $('#sAgSnipTok').onclick = e => copyText(AGENT.token, e.currentTarget);
 $('#sAgSnipCopy').onclick = e => copyText(agentCopies($('#sAgFor').value), e.currentTarget);
 $('#sAgFor').onchange = () => agentUi();
 for (const [id, scope] of [['#sAgRead', 'read'], ['#sAgWrite', 'write'], ['#sAgSync', 'sync']])
