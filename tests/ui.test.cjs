@@ -630,6 +630,29 @@ const { sleep, check, boot } = require('./helpers.cjs');
     $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(60);
     check(!asking() && cur(b).due === D(4) && cur(b).deadline === D(2) && row(b).dataset.day === D(2), 'and saves it without a question');
 
+    // the deadline in the details opens the date window too; in the row it is left of the quick moves
+    const pk = await mk('T pick', D(0), D(3));
+    T.select(pk); await sleep(10);
+    check(row(pk).querySelector('.l').firstElementChild.classList.contains('dl') && !!row(pk).querySelector('.l .dl + .qa'), 'in the row, the deadline is left of the quick moves');
+    check(row(conf).querySelector('.l').firstElementChild.classList.contains('dl') && !!row(conf).querySelector('.l .dl + .dbd'), 'and left of "Deadline before due"');
+    d.querySelector('#detail .dlp').click(); await sleep(20);
+    check($('#dsheet').classList.contains('open') && $('#dsTitle').textContent === 'Deadline' && $('#dsClear').textContent === 'No deadline' && !$('#dsClear').hidden
+      && d.querySelector(`#dsCals [data-day="${D(3)}"]`).getAttribute('aria-current') === 'true', 'a click on the deadline opens the date window for it, the deadline marked');
+    d.querySelector(`#dsCals [data-day="${D(9)}"]`).click(); await sleep(30);
+    check(!$('#dsheet').classList.contains('open') && cur(pk).deadline === D(9) && cur(pk).due === D(0) && !asking(), 'a pick there sets the deadline; the due date stays');
+    d.querySelector('#detail .dlp').click(); await sleep(20); $('#dsClear').click(); await sleep(30);
+    check(cur(pk).deadline == null && !d.querySelector('#detail .dlp') && cur(pk).due === D(0), '"No deadline" removes it');
+    $('#dDue').click(); await sleep(20);
+    check($('#dsTitle').textContent === 'Due date' && $('#dsClear').textContent === 'No date', 'the due date\'s window is as before');
+    $('#dsCancel').click(); await sleep(10);
+    await edit(pk, { deadline: D(3) }); T.select(pk); await sleep(10);
+    d.querySelector('#detail .dlp').click(); await sleep(20); d.querySelector(`#dsCals [data-day="${D(0)}"]`).click(); await sleep(30);
+    await edit(pk, { due: D(2) }); T.select(pk); await sleep(10);
+    check(cur(pk).deadline === D(0) && !asking() && !!warn(), 'a deadline picked before the due date is taken as it is; the details then warn');
+    // a link that is not https stands out
+    await edit(pk, { notes: 'Old http://plain.example/a and new https://safe.example/b' }); T.select(pk); await sleep(10);
+    const as = [...d.querySelectorAll('#detail .notes a')], col = el => w.getComputedStyle(el).color;
+    check(as.length === 2 && col(as[0]) !== col(as[1]), 'an http link in the description is red; an https link is not: ' + col(as[0]) + ' / ' + col(as[1]));
     T.setRecords(before); T.FILTERS.splice(-3); SS.filter = 'default'; SS.picked.clear(); w.eval('render()'); await sleep(10);
   }
   // the filter editor's deadline choice

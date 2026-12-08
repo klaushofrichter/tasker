@@ -10,7 +10,7 @@ see the [guide](GUIDE.md); for the sync internals, see [ARCHITECTURE.md](ARCHITE
 | Means | The day you plan to do the task | The last day it can still be done |
 | Has a time of day | Optional | No |
 | On a repeating task | Always | Never (Google Tasks doesn't allow one) |
-| Changed by | Quick moves, dragging, the date window, the editor | The editor, and quick moves in the details once it is today or has passed |
+| Changed by | Quick moves, dragging, the date window, the editor | The date window (click the deadline in the details), the editor, and quick moves in the details once it is today or has passed |
 
 Either date can be missing. Tasker never requires a due date for a deadline, and never sets one on
 its own, because Google Tasks doesn't either.
@@ -61,7 +61,8 @@ doesn't show the time. The details do.
 
 ## The flag's colour
 
-The flag is on the right of the row, and on the right of the due date in the details.
+The flag is on the right of the row, before the quick moves, and on the right of the due date in
+the details.
 
 | Colour | When (open tasks only) | Example |
 |---|---|---|
@@ -118,6 +119,8 @@ Details:
   the conflict without a question.
 - **A task with only a deadline** is asked about when the day you give it is after its deadline.
 - **A passed deadline** leaves only Cancel and Move anyway (Align would set a past due date).
+- **Changing the deadline** (its date window, its quick moves, the editor) never asks, even to a
+  day before the due date. The warning then appears.
 - **The editor** doesn't ask. It shows both fields, and says "The due date is after the deadline"
   under them; saving is allowed.
 - **Removing the due date** ("No date") never asks. The task becomes case 4.

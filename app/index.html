@@ -198,6 +198,7 @@ main.nodetail #detail{display:none}
 .pill.hot{background:light-dark(#fff0e9,#3a2a22);color:var(--acc-ink)}
 .notes{font-size:15px;overflow-wrap:anywhere}
 .notes a,.ed a{color:var(--acc-ink)}
+.notes a[href^="http:"]{color:var(--late-ink)}   /* not https */
 .notes ul,.ed ul{padding-left:20px;margin:6px 0}
 .notes p{margin:0 0 8px}
 .dbar{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}.dbar #dDel{margin-left:auto}
@@ -1142,7 +1143,7 @@ function rowHtml(t, c) {
   return `<div class="row${t.key === S.sel || S.picked.has(t.key) ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
     ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
     <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}</div>
-    <div class="l">${qa}${dl}</div>
+    <div class="l">${dl}${qa}</div>
     ${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
 }
 
@@ -1253,8 +1254,9 @@ async function moveDue(tasks, k) {
     .reduce((recs, t) => dueEdit(recs, t, align && crosses(t, k) && t.deadline >= tk ? t.deadline : k), S.records));
 }
 const setDue = (t, k) => moveDue([t], k);
-/* The due-date window: quick choices and this month and next, from today on (no past dates). */
-let DUE_FOR = null;
+/* The date window, for a task's due date or its deadline (field): quick choices and this month and
+   next, from today on (no past dates). */
+let DUE_FOR = null;   // { key, field } while it is open
 const WEEK_START = (() => { try { const d = new Intl.Locale(navigator.language).getWeekInfo?.() || new Intl.Locale(navigator.language).weekInfo; return (d?.firstDay ?? 7) % 7; } catch { return 0; } })();   // 0 = Sunday
 function calHtml(y, m, tk, cur) {
   const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), lead = (first.getDay() - WEEK_START + 7) % 7;
@@ -1266,19 +1268,23 @@ function calHtml(y, m, tk, cur) {
   }
   return `<div class="cal"><h5>${esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</h5><div class="g">${cells}</div></div>`;
 }
-function openDue(t) {
-  DUE_FOR = t.key;
-  const tk = todayKey(), cur = dueOf(t), now = keyDate(tk);
+function openDue(t, field = 'due') {
+  DUE_FOR = { key: t.key, field };
+  const dl = field === 'deadline', tk = todayKey(), cur = dl ? t.deadline : dueOf(t), now = keyDate(tk);
+  $('#dsTitle').textContent = dl ? 'Deadline' : 'Due date'; $('#dsClear').textContent = dl ? 'No deadline' : 'No date';
   $('#dsQuick').innerHTML = DUE_SHORTCUTS.map(([id, label, fn]) => { const k = fn(); return `<button type="button" data-due="${id}" title="${esc(fmtLong(k))}" aria-current="${cur === k}">${label}</button>`; }).join('');
   $('#dsCals').innerHTML = calHtml(now.getFullYear(), now.getMonth(), tk, cur) + calHtml(now.getFullYear(), now.getMonth() + 1, tk, cur);
-  $('#dsClear').hidden = !cur || !!t.repeat;   // a repeating task always has a date (Google requires one)
+  $('#dsClear').hidden = !cur || !dl && !!t.repeat;   // a repeating task always has a date (Google requires one)
   $('#dsheet').classList.add('open');
   ($('#dsCals [aria-current=true]:not(:disabled)') || $('#dsCals .today'))?.focus();   // a past date is shown but can't be picked
 }
+/* A pick. A deadline is taken as picked, before the due date too: the details then warn. */
 function pickDue(k) {
-  const t = S.tasks.find(x => x.key === DUE_FOR);
+  const f = DUE_FOR, t = f && S.tasks.find(x => x.key === f.key);
   $('#dsheet').classList.remove('open'); DUE_FOR = null;
-  if (t && (k || null) !== (dueOf(t) || null)) setDue(t, k);
+  if (!t) return;
+  if (f.field === 'deadline') { if ((k || null) !== (t.deadline || null)) setRecords(E.edit(S.records, t, { ...t, deadline: k })); }
+  else if ((k || null) !== (dueOf(t) || null)) setDue(t, k);
 }
 $('#dsQuick').addEventListener('click', e => { const b = e.target.closest('[data-due]'); if (b) pickDue(DUE_SHORTCUTS.find(x => x[0] === b.dataset.due)[2]()); });
 $('#dsCals').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b && !b.disabled) pickDue(b.dataset.day); });
@@ -1498,7 +1504,8 @@ function renderDetail() {
   const extraPills = (t.repeat ? `<span class="pill${dot('repeat')}" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '');
   /* The deadline: a flag and its date, on the right of the due date's row. Under the two dates,
      each one's quick moves. */
-  const deadline = t.deadline ? `<span class="pill dlp${dlClass(t, tk)}${dot('deadline')}" title="Deadline: ${esc(fmtLong(t.deadline))}${dlNote(t, tk) ? ' · ' + esc(dlNote(t, tk)) : ''}">${FLAG_ICON} ${esc(fmtShort(t.deadline))}</span>` : '';
+  const dlTag = movable(t) && extrasOk() ? ['button type="button"', 'button', ' duebtn', '. Click to change it'] : ['span', 'span', '', ''];   // a click opens the date window
+  const deadline = t.deadline ? `<${dlTag[0]} class="pill dlp${dlTag[2]}${dlClass(t, tk)}${dot('deadline')}" id="dDl" title="Deadline: ${esc(fmtLong(t.deadline))}${dlNote(t, tk) ? ' · ' + esc(dlNote(t, tk)) : ''}${dlTag[3]}"${dlTag[2] && ' aria-haspopup="dialog"'}>${FLAG_ICON} ${esc(fmtShort(t.deadline))}</${dlTag[1]}>` : '';
   const moves = quickMoves(t, k, rowCtx(new Set())) + deadlineMoves(t, tk);
   /* In conflict: said here, with Align (the due date to the deadline, unless that day has passed). */
   const dwarn = !conflict(t) ? '' : `<div class="dwarn"><span><b>Deadline before due date</b>Due ${esc(fmtShort(k))}, deadline ${esc(fmtShort(t.deadline))}${t.deadline < tk ? ', which has passed' : ''}.</span>${t.deadline < tk ? '' : `<button type="button" class="btn" id="dAlign" title="Set the due date to the deadline, ${esc(fmtShort(t.deadline))}">Align</button>`}</div>`;
@@ -2538,6 +2545,7 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dEdit')) openSheet(t);
   else if (t && e.target.closest('#dRevert')) revert(t);
   else if (t && e.target.closest('#dDue')) openDue(t);
+  else if (t && e.target.closest('button#dDl')) openDue(t, 'deadline');
   else if (t && e.target.closest('#dAlign')) { if (conflict(t)) setRecords(dueEdit(S.records, t, t.deadline)); }
   else if (t && e.target.closest('#detail .qa [data-mv]')) setDue(t, e.target.closest('[data-mv]').dataset.mv);
   else if (t && e.target.closest('#detail .qa [data-dmv]')) setRecords(E.edit(S.records, t, { ...t, deadline: e.target.closest('[data-dmv]').dataset.dmv }));

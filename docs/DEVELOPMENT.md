@@ -50,7 +50,9 @@ The backend tests run the engine against the local store (kept in memory) and co
 each copy, and checking that a repeated copy adds nothing. Turning sync off in the app uses
 `localStore.replace` instead; the UI test covers that, against the sample data.
 
-Times, repeats and deadlines go through Google's Tasks MCP server as well as REST.
+Times, repeats and deadlines go through Google's Tasks MCP server as well as REST. What has been seen of
+Google's interfaces, and when, is logged in [GOOGLE-API-LOG.md](GOOGLE-API-LOG.md): add an entry whenever
+Google's behaviour or its published description changes.
 `tests/google.test.cjs` covers them against `tests/fake-google.cjs`, one fake Google behind both
 interfaces. [ARCHITECTURE.md](ARCHITECTURE.md) describes the fake, the behavior of Google it copies,
 and the guard the live run uses.

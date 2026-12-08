@@ -89,8 +89,10 @@ own tasks wait untouched, unsynced changes included.
   closes the window; past days can't be picked. **No date** removes the date, **Cancel** (or Esc)
   leaves it as it is.
   Under the date are the same quick moves as in the list (**+0**, **+1**, **+2**, **+7**). A deadline
-  is on the right of the same row, as a flag and its date; one that is today or has passed has the
+  is on the right of the same row, as a flag and its date; click it for the same date window, with
+  **No deadline** to remove it. A deadline that is today or has passed has the
   same quick moves under it, which set the deadline to that many days from today.
+  A link in the description that is not secure (`http://`, not `https://`) is shown in red.
   Click the **description** (or "No description") to edit it in place; clicking anywhere else
   keeps it, as a change like one made in the edit window (**Undo changes** takes it back), and Esc
   leaves it as it was.
