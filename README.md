@@ -232,7 +232,8 @@ copy, it reads Google Tasks right away; if that fails, it offers **Sign in to Go
 Tasker edits a task's **title, notes, due date, time, repeat, deadline and done status**, and moves
 tasks between lists. Google's Tasks API has no time, repeat or deadline, so Tasker reads and writes
 those through Google's Tasks MCP server, with the same sign-in. How the two fit together is in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). How a due date and a deadline work together:
+[docs/DEADLINES.md](docs/DEADLINES.md).
 Google Tasks has more fields: subtasks (`parent`), order (`position`), links and assignments from
 Gmail, Chat or Docs (`links`, `assignmentInfo`, `webViewLink`), and `hidden`/`deleted` flags. These
 are read-only in the API or bookkeeping, and Tasker leaves them as they are in Google. Exports and

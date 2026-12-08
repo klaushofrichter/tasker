@@ -41,12 +41,16 @@ own tasks wait untouched, unsynced changes included.
 ![Main window](images/main.png)
 
 - **Filters** run across the top. The selected one is filled. The badge counts tasks due today or
-  overdue; it is dark orange when any are overdue and hidden when there are none. Hover over a
+  overdue; it is dark orange when any are overdue and hidden when there are none. A task with a
+  deadline counts from the earlier of its due date and its deadline, and a filter has a red border
+  when one of its tasks has a deadline that is today or has passed. Hover over a
   filter for a summary of its lists and counts. ⌘1 to ⌘9 switch filters. When they don't all fit,
   the row scrolls sideways: drag it with the mouse, or use the wheel or a touchpad (a fade marks
   the side with more).
 - **Rows by day:** overdue days first (in orange, with how many days late), then Today, Tomorrow
-  and the following days; tasks without a date last, under **Without Due Date**.
+  and the following days; tasks without a date last, under **Without Due Date**. A task with a
+  deadline is listed under the earlier of its due date and its deadline
+  (see [Due dates and deadlines](DEADLINES.md)).
 - **Move a date quickly:** an overdue task has **+0** (today), **+1**, **+2** and **+7** buttons on
   the right, counted in days from today; a task due today has **+1**, **+2** and **+7**. Or **drag** a task onto another day's heading or tasks (near the list's top or bottom edge, it
   scrolls);
@@ -154,9 +158,14 @@ Below the date, the editor has three more fields:
   - no colour otherwise, and none for a completed task.
 
   A task without a due date is measured from today. Hover over the flag for the reason ("6 days
-  after the due date", "planned after it"); moving a task past its deadline says so once. Load and the
-  due-date counts still go by the due date only. A repeating task can't have a deadline (Google
-  Tasks doesn't allow one).
+  after the due date", "planned after it"). A repeating task can't have a deadline (Google Tasks
+  doesn't allow one).
+
+  The list, the filter counts, the menu bar, Load and the briefing all go by the earlier of the
+  two dates, so a deadline can't pass unnoticed, with or without a due date. A deadline before the
+  due date is allowed, with a warning and an **Align** button in the details; moving a due date
+  past its deadline asks first (**Cancel**, **Align**, **Move anyway**).
+  [Due dates and deadlines](DEADLINES.md) has every case, with examples.
 
 What these do in Google Tasks:
 

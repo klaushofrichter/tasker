@@ -35,6 +35,7 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .filters.more-l.more-r{mask-image:linear-gradient(to right,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
 .chip{border:0;background:transparent;border-radius:7px;padding:5px 11px;font-size:13px;font-weight:550;color:var(--mute);cursor:pointer;white-space:nowrap}
 .chip:hover{background:var(--hover);color:var(--ink)}
+.chip.dlate{box-shadow:inset 0 0 0 1.5px var(--late-ink)}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .chip[aria-pressed=true]:hover{background:var(--ink);color:var(--bg)}
 .chip .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--hover);color:var(--ink);font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
@@ -190,6 +191,9 @@ main.nodetail #detail{display:none}
 #detail h3{font-size:24px;line-height:1.15;letter-spacing:-.02em;margin:4px 0 10px;overflow-wrap:anywhere}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;align-items:center}.meta .dlp{margin-left:auto;font:inherit}.meta .dlp svg{width:13px;height:13px}
 .mv{display:flex;margin:-8px 0 16px}.mv .dq{margin-left:auto}
+.dwarn{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-left:3px solid var(--late-ink);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:13px}
+.dwarn b{display:block;font-size:12px;letter-spacing:.02em;text-transform:uppercase;color:var(--late-ink);margin-bottom:4px}
+.row .dbd{font:inherit;font-size:11px;color:var(--late-ink);background:none;border:1px solid var(--late-ink);border-radius:6px;padding:0 7px;line-height:20px;cursor:pointer;white-space:nowrap}.row .dbd:hover{background:var(--late-bg)}
 .pill{font-size:12px;padding:3px 9px;border-radius:20px;background:var(--hover);color:var(--mute);white-space:nowrap}
 .pill.hot{background:light-dark(#fff0e9,#3a2a22);color:var(--acc-ink)}
 .notes{font-size:15px;overflow-wrap:anywhere}
@@ -615,11 +619,12 @@ const matchDl = (f, t) => !f.deadline || !!t.deadline && (f.deadline === 'has'
 const matchF = (f, t) => matchWords(f, t) && !(SET.hideTesting && isTesting(t.listId)) && (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t)) && (!f.repeating || !!t.repeat) && matchDl(f, t);
 /* How pressing an open task's deadline is, against the day it is planned (due) for: 'late' (red)
    once it has passed, or when it is on or before the due date; 'near' (orange) when it is less
-   than DL_NEAR days after the due date. A task without a due date is measured from today. */
+   than DL_NEAR days after the due date. A task without a due date is measured from today (red
+   on the deadline's day too: no day is left). */
 const DL_NEAR = 7;
 const dlGap = (t, tk) => Math.round((keyDate(t.deadline) - keyDate(dueOf(t) || tk)) / 864e5);
 const dlLevel = (t, tk = todayKey()) => !t.deadline || t.status === 'completed' ? ''
-  : t.deadline < tk || dueOf(t) && t.deadline <= dueOf(t) ? 'late' : dlGap(t, tk) < DL_NEAR ? 'near' : '';
+  : t.deadline <= (dueOf(t) || tk) || t.deadline < tk ? 'late' : dlGap(t, tk) < DL_NEAR ? 'near' : '';
 /* The same in words, for the details and the row's tooltip. */
 function dlNote(t, tk = todayKey()) {
   if (!t.deadline || t.status === 'completed') return '';
@@ -627,6 +632,13 @@ function dlNote(t, tk = todayKey()) {
   return t.deadline < tk ? 'it has passed' : due && due > t.deadline ? 'planned after it' : due === t.deadline ? 'on the due date'
     : n >= DL_NEAR ? '' : due ? `${plural(n, 'day')} after the due date` : n ? `in ${plural(n, 'day')}` : 'today';
 }
+/* Due date and deadline together (docs/DEADLINES.md). An open task is placed and counted by the
+   earlier of the two: its place. byDeadline: the deadline decides (no due date, or one after it);
+   conflict: a deadline before the due date; crosses: moving the due date to k would start one. */
+const byDeadline = t => !!t.deadline && t.status !== 'completed' && (!dueOf(t) || t.deadline < dueOf(t));
+const placeOf = t => byDeadline(t) ? t.deadline : dueOf(t);
+const conflict = t => byDeadline(t) && !!dueOf(t);
+const crosses = (t, k) => !!k && !!t.deadline && t.status !== 'completed' && k > t.deadline && !conflict(t);
 /* The level as a class for the flag, in the row and in the details. */
 const dlClass = (t, tk) => dlLevel(t, tk) && ' ' + dlLevel(t, tk);
 /* The filters the window shows: the saved ones, or the filter editor's draft while it is open (a
@@ -634,8 +646,8 @@ const dlClass = (t, tk) => dlLevel(t, tk) && ' ' + dlLevel(t, tk);
 const shownFilters = () => feOpen ? { list: FD, id: FSel } : { list: FILTERS, id: S.filter };
 const curF = () => { const s = shownFilters(); return s.list.find(f => f.id === s.id) || s.list[0]; };
 const ALL = { lists: [], dates: 'any' };   // every list (still minus hidden test lists)
-const openDated = f => S.tasks.filter(t => t.status !== 'completed' && dueOf(t) && matchF(f || ALL, t));
-const dueNow = () => openDated().filter(t => dueOf(t) <= todayKey()).length;
+const openPlaced = f => S.tasks.filter(t => t.status !== 'completed' && placeOf(t) && matchF(f || ALL, t));   // open, with a place
+const dueNow = () => openPlaced().filter(t => placeOf(t) <= todayKey()).length;
 const relist = fn => FILTERS.map(f => ({ ...f, lists: f.lists.map(fn) }));   // the filters, each list reference through fn
 function resolveFilters() {
   let changed = false;
@@ -1082,8 +1094,8 @@ function dayName(k) {
   if (diff > 1 && diff < 7) return keyDate(k).toLocaleDateString(undefined, { weekday: 'long' });
   return fmtShort(k);
 }
-/* Within a day, tasks with a time come first, in time order. */
-const byDue = (a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || (a.time || '99').localeCompare(b.time || '99') || (a.isNew - b.isNew) || (a.position || '').localeCompare(b.position || '') || (a.title || '').localeCompare(b.title || '');
+/* By place. Within a day: tasks placed by their deadline, then those with a time, in time order. */
+const byDue = (a, b) => (placeOf(a) || '9999').localeCompare(placeOf(b) || '9999') || (byDeadline(b) - byDeadline(a)) || (a.time || '99').localeCompare(b.time || '99') || (a.isNew - b.isNew) || (a.position || '').localeCompare(b.position || '') || (a.title || '').localeCompare(b.title || '');
 /* The tasks a filter shows, with the next occurrences of repeating tasks (E.upcoming). */
 const visible = () => { const f = curF(); return [...S.tasks, ...S.upcoming].filter(t => matchF(f, t)).sort(byDue); };
 const findTask = key => S.tasks.find(x => x.key === key) || S.upcoming.find(x => x.key === key);
@@ -1121,11 +1133,12 @@ const deadlineMoves = (t, tk) => !movable(t) || !t.deadline || t.deadline > tk |
   : moveBtns(tk, t.deadline < tk ? [0, 1, 2, 7] : [1, 2, 7], 'dmv', ' dq', 'the deadline ');
 function rowHtml(t, c) {
   const sub = plain(t.notes), tk = c.tk, rt = t.repeat && repeats(t) ? repeatText(t.repeat) : '';
-  const tags = (t.time ? `<span class="tm">${esc(fmtTime(t.time))}</span>` : '')
+  const tags = (t.time && !conflict(t) ? `<span class="tm">${esc(fmtTime(t.time))}</span>` : '')
     + (rt ? `<span class="rpi" data-tip="Repeats ${esc(rt.replace(/^./, ch => ch.toLowerCase()))}" aria-label="Repeats: ${esc(rt)}">${REPEAT_ICON}</span>` : '');
-  const due = dueOf(t), drag = movable(t), qa = quickMoves(t, due, c);
+  /* In conflict: no quick moves, but a button to the details, where it can be aligned. */
+  const due = dueOf(t), drag = movable(t), qa = conflict(t) ? `<button type="button" class="dbd" title="Due ${esc(fmtShort(due))}, after its deadline, ${esc(fmtShort(t.deadline))}. Open the details to align them.">Deadline before due</button>` : quickMoves(t, due, c);
   const dn = dlNote(t, tk), dl = (t.deadline ? `<span class="dl${dlClass(t, tk)}" title="Deadline: ${esc(fmtLong(t.deadline))}${dn ? ' · ' + dn : ''}">${FLAG_ICON}${esc(dayName(t.deadline))}</span>` : '');
-  const day = due || 'none', ck = c.ck;
+  const day = placeOf(t) || 'none', ck = c.ck;
   return `<div class="row${t.key === S.sel || S.picked.has(t.key) ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
     ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
     <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}</div>
@@ -1141,7 +1154,7 @@ function render() {
   const F = curF(); if (!feOpen) S.filter = F.id;
   $('#filters').innerHTML = shownFilters().list.map(f => {
     const c = filterCounts(f);
-    return `<button class="chip${c.overdue ? ' late' : ''}" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}" title="${esc(filterTip(f, c))}">${esc(f.name)}${c.due ? `<span class="n" aria-label="${c.due} due">${c.due}</span>` : ''}</button>`;
+    return `<button class="chip${c.overdue ? ' late' : ''}${c.deadline ? ' dlate' : ''}" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}" title="${esc(filterTip(f, c))}">${esc(f.name)}${c.due ? `<span class="n" aria-label="${c.due} due">${c.due}</span>` : ''}</button>`;
   }).join('');
   $('#filters [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); filterEdges();
   const np = nPending();
@@ -1174,10 +1187,10 @@ function render() {
     <button type="button" class="wopt" data-start="local"><b>Only on ${here()}</b><span>No account, setup or Google sign-in needed, but no other computer, phone or Google app sees your tasks. You can turn Google sync on later.</span></button>
     <button type="button" class="wopt" data-start="sample"><b>Try it with sample tasks</b><span>Look around with made-up tasks first. When you're done, choose where your own tasks live.</span></button></div>`;
   if (!items.length && !S.loading && !S.needsAccess && !S.firstRun) html += `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
-  /* Rows by day (byDue sorts them), and tasks without a date last, under "Without Due Date". */
+  /* Rows by day: each task's place (byDue sorts them); tasks without one last, under "Without Due Date". */
   const rc = rowCtx(ck);
   const groups = new Map();
-  for (const t of items) { const k = dueOf(t) || 'none'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
+  for (const t of items) { const k = placeOf(t) || 'none'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
   for (const [k, ts] of groups) {
     const cls = k === tk ? ' today' : (k !== 'none' && k < tk ? ' past' : '');
     const sub = k === 'none' ? plural(ts.length, 'task') : (dayName(k) === fmtShort(k) ? '' : fmtLong(k).replace(/^[^,]+,\s*/, '')) + (k < tk ? ' · ' + plural(Math.round((keyDate(tk) - keyDate(k)) / 864e5), 'day') + ' overdue' : '');
@@ -1189,18 +1202,19 @@ function render() {
   desktop?.app?.dock.setBadge(String(dueNow() || '')).catch(() => {});
 }
 
-/* Counts for a filter: open tasks it shows, and of those due today or overdue. */
+/* Counts for a filter: open tasks it shows; of those, the ones whose place is today or earlier,
+   and the ones with a deadline today or passed (the chip's red border). */
 function filterCounts(f) {
   const tk = todayKey(), open = S.tasks.filter(t => t.status !== 'completed' && matchF(f, t));
-  const overdue = open.filter(t => dueOf(t) && dueOf(t) < tk).length, today = open.filter(t => dueOf(t) === tk).length;
-  return { open: open.length, overdue, today, due: overdue + today };
+  const overdue = open.filter(t => placeOf(t) && placeOf(t) < tk).length, today = open.filter(t => placeOf(t) === tk).length;
+  return { open: open.length, overdue, today, due: overdue + today, deadline: open.filter(t => t.deadline && t.deadline <= tk).length };
 }
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function filterTip(f, c) {
   const lists = f.lists.length ? f.lists.map(id => listName(id) || '(missing list)').join(', ') : (SET.hideTesting ? 'All lists except the Tasker Testing lists' : 'All lists');
   const dates = { any: 'With or without a due date', dated: 'Only tasks with a due date', none: 'Only tasks without a due date' }[f.dates] || '';
   return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates, f.repeating && 'Only repeating tasks', f.deadline && { has: 'Only tasks with a deadline', soon: `Deadline within ${f.deadlineDays || DL_DAYS} days, or passed`, passed: 'Deadline passed' }[f.deadline],
-    `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`].filter(Boolean).join('\n');
+    `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`, c.deadline && `${plural(c.deadline, 'deadline')} today or passed`].filter(Boolean).join('\n');
 }
 
 /* Due-date shortcuts in the detail pane, all counted from today. */
@@ -1217,11 +1231,28 @@ const DUE_SHORTCUTS = [
 const dueEdit = (recs, t, k) => E.edit(recs, t, { ...t, due: k, ...(!k && { time: null }) });
 const canMoveTo = (t, k) => k !== (dueOf(t) || 'none') && (k === 'none' ? !t.repeat : k >= todayKey());
 const movable = t => !t.virtual && t.status !== 'completed';   // can be dragged, picked and quick-moved
-function setDue(t, k) {
-  setRecords(dueEdit(S.records, t, k));
-  /* Moved past its deadline: said once, as it happens (the flag then stays orange). */
-  if (t.deadline && t.status !== 'completed' && k && k > t.deadline && !(dueOf(t) > t.deadline)) toast(`Now planned after its deadline, ${fmtShort(t.deadline)}`);
+/* Moves tasks' due dates to k (null: no date), as one change. Where that would put a due date after
+   the task's deadline, it asks first, once for all of them (docs/DEADLINES.md): Cancel, Align (each
+   such task to its own deadline; not to one that has passed) or Move anyway. */
+async function moveDue(tasks, k) {
+  const keys = tasks.map(t => t.key), over = tasks.filter(t => crosses(t, k)), tk = todayKey();
+  let align = false;
+  if (over.length) {
+    const can = over.filter(t => t.deadline >= tk), gone = over.length - can.length, name = t => `"${t.title || '(untitled)'}"`;
+    const title = tasks.length === 1 ? 'Due after its deadline?' : `${over.length} of ${plural(tasks.length, 'task')} would be due after ${over.length === 1 ? 'its' : 'their'} deadline`;
+    const text = (tasks.length === 1
+        ? `${name(over[0])} has its deadline on ${fmtShort(over[0].deadline)}${gone ? ', which has passed' : ''}. Due on ${fmtShort(k)} is after it.`
+        : over.slice(0, 8).map(t => `${name(t)} (deadline ${fmtShort(t.deadline)}${t.deadline < tk ? ', passed' : ''})`).join(', ') + (over.length > 8 ? ` and ${over.length - 8} more` : '') + '.')
+      + (can.length ? ` Align sets the due date to the deadline${gone ? `; ${plural(gone, 'task')} with a passed deadline ${gone === 1 ? 'moves' : 'move'} to ${fmtShort(k)}` : ''}.` : '');
+    const choice = await ask(title, text, [{ label: 'Cancel', value: null }, ...(can.length ? [{ label: 'Align', value: 'align', pri: true }] : []), { label: 'Move anyway', value: 'move', pri: !can.length }]);
+    if (!choice) return;
+    align = choice === 'align';
+  }
+  /* The tasks as they are now: the question may have been open for a while. */
+  setRecords(keys.map(key => S.tasks.find(t => t.key === key)).filter(t => t && movable(t))
+    .reduce((recs, t) => dueEdit(recs, t, align && crosses(t, k) && t.deadline >= tk ? t.deadline : k), S.records));
 }
+const setDue = (t, k) => moveDue([t], k);
 /* The due-date window: quick choices and this month and next, from today on (no past dates). */
 let DUE_FOR = null;
 const WEEK_START = (() => { try { const d = new Intl.Locale(navigator.language).getWeekInfo?.() || new Intl.Locale(navigator.language).weekInfo; return (d?.firstDay ?? 7) % 7; } catch { return 0; } })();   // 0 = Sunday
@@ -1273,15 +1304,15 @@ function openLoad() {
 const firstLoadDay = () => (LD.data ||= loadData()).cols[0].k;
 function loadData() {
   const tk = todayKey(), n = clampDays(SET.loadDays), f = FILTERS.find(x => x.id === LD.scope) || FILTERS[0];
-  const open = openDated(f);
+  const open = openPlaced(f);
   const cols = [];
-  const late = open.filter(t => dueOf(t) < tk);
+  const late = open.filter(t => placeOf(t) < tk);
   if (late.length) cols.push({ k: 'late', label: 'Late', title: 'Overdue', tasks: late });
-  for (let i = 0; i < n; i++) { const k = addDays(tk, i); cols.push({ k, label: String(keyDate(k).getDate()), wd: keyDate(k).toLocaleDateString(undefined, { weekday: 'narrow' }), title: fmtLong(k), tasks: open.filter(t => dueOf(t) === k) }); }
-  /* Open tasks in scope that the chart can't show: due after the last day, or without a date. */
+  for (let i = 0; i < n; i++) { const k = addDays(tk, i); cols.push({ k, label: String(keyDate(k).getDate()), wd: keyDate(k).toLocaleDateString(undefined, { weekday: 'narrow' }), title: fmtLong(k), tasks: open.filter(t => placeOf(t) === k) }); }
+  /* Open tasks in scope that the chart can't show: placed after the last day, or without a place. */
   const last = addDays(tk, n - 1);
-  const after = open.filter(t => dueOf(t) > last).length;
-  const undated = S.tasks.filter(t => t.status !== 'completed' && !dueOf(t) && matchF(f || ALL, t)).length;
+  const after = open.filter(t => placeOf(t) > last).length;
+  const undated = S.tasks.filter(t => t.status !== 'completed' && !placeOf(t) && matchF(f || ALL, t)).length;
   return { cols, n, tk, last, after, undated };
 }
 function renderLoad() {
@@ -1300,9 +1331,10 @@ function renderLoad() {
   showLoadDay(LD.day || cols[0].k);
 }
 /* A task's quick moves in Load: an overdue one, counted from today (+0, +1, +2, +7, as in the
-   list); any other, from its own day: -1 (not before today), +1, +2, +7. */
+   list); any other, from its own day: -1 (not before today), +1, +2, +7. None for a task placed
+   by its deadline: the day it is under is not its due date. */
 function loadMoves(t, k) {
-  if (!movable(t)) return '';
+  if (!movable(t) || byDeadline(t)) return '';
   const tk = todayKey(), moves = k === 'late' ? [[0, tk], [1, addDays(tk, 1)], [2, addDays(tk, 2)], [7, addDays(tk, 7)]]
     : [...(k > tk ? [[-1, addDays(k, -1)]] : []), [1, addDays(k, 1)], [2, addDays(k, 2)], [7, addDays(k, 7)]];
   return `<span class="qa">${moves.map(([n, to]) => `<button type="button" data-lmv="${to}" data-key="${esc(t.key)}" title="Move to ${esc(fmtLong(to))}">${n < 0 ? '−1' : '+' + n}</button>`).join('')}</span>`;
@@ -1311,7 +1343,7 @@ function showLoadDay(k) {
   const c = (LD.data ||= loadData()).cols.find(x => x.k === k); if (!c) return;
   LD.shown = k;
   document.querySelectorAll('.lcol').forEach(b => { b.classList.toggle('on', b.dataset.k === k); b.classList.toggle('locked', b.dataset.k === LD.day); b.setAttribute('aria-pressed', String(b.dataset.k === LD.day)); });
-  $('#ldDay').innerHTML = `<h5>${esc(c.title)} · ${plural(c.tasks.length, 'task')}</h5>` + (c.tasks.length ? `<ul>${c.tasks.sort(byDue).map(t => `<li><button type="button" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${c.k === 'late' ? `<small>${esc(fmtShort(dueOf(t)))}</small>` : ''}${loadMoves(t, c.k)}</span></li>`).join('')}</ul>` : '<p class="lsum">Nothing due.</p>');
+  $('#ldDay').innerHTML = `<h5>${esc(c.title)} · ${plural(c.tasks.length, 'task')}</h5>` + (c.tasks.length ? `<ul>${c.tasks.sort(byDue).map(t => `<li><button type="button" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${c.k === 'late' ? `<small>${esc(fmtShort(placeOf(t)))}</small>` : ''}${loadMoves(t, c.k)}</span></li>`).join('')}</ul>` : '<p class="lsum">Nothing due.</p>');
 }
 $('#ldChart').addEventListener('mouseover', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
 $('#ldChart').addEventListener('focusin', e => { const b = e.target.closest('.lcol'); if (b) showLoadDay(b.dataset.k); });
@@ -1338,8 +1370,8 @@ const BRIEF_MODELS = { haiku: ['claude-haiku-5-5', 'quick', 'Haiku'], sonnet: ['
 const briefOn = () => !!SAMPLE && SET.briefing && !S.firstRun;
 function briefGroups() {
   const tk = todayKey(), last = addDays(tk, BRIEF_DAYS), f = FILTERS.find(x => x.id === BR.scope);
-  const open = openDated(f).sort(byDue);
-  return { tk, last, overdue: open.filter(t => dueOf(t) < tk), today: open.filter(t => dueOf(t) === tk), upcoming: open.filter(t => dueOf(t) > tk && dueOf(t) <= last) };
+  const open = openPlaced(f).sort(byDue);
+  return { tk, last, overdue: open.filter(t => placeOf(t) < tk), today: open.filter(t => placeOf(t) === tk), upcoming: open.filter(t => placeOf(t) > tk && placeOf(t) <= last) };
 }
 function openBrief() {
   if (!briefOn()) return;
@@ -1351,10 +1383,10 @@ function openBrief() {
 function briefPrompt(g) {
   let n = 0; const refs = {};
   const item = t => { const ref = 't' + (++n); refs[ref] = t.key; const notes = t.notes ? plain(t.notes).slice(0, 160) : '';
-    return { ref, title: t.title || '(untitled)', list: listName(t.listId), due: dueOf(t) + ' (' + keyDate(dueOf(t)).toLocaleDateString('en-US', { weekday: 'long' }) + ')', ...(t.time && { time: t.time }), ...(t.repeat && { repeats: E.R.text(t.repeat) }), ...(t.deadline && { deadline: t.deadline }), ...(notes && { notes }) }; };
+    return { ref, title: t.title || '(untitled)', list: listName(t.listId), ...(dueOf(t) && { due: dueOf(t) + ' (' + keyDate(dueOf(t)).toLocaleDateString('en-US', { weekday: 'long' }) + ')' }), ...(t.time && { time: t.time }), ...(t.repeat && { repeats: E.R.text(t.repeat) }), ...(t.deadline && { deadline: t.deadline }), ...(notes && { notes }) }; };
   const data = { overdue: g.overdue.slice(0, 40).map(item), today: g.today.slice(0, 40).map(item), upcoming: g.upcoming.slice(0, 40).map(item) };
   const prompt = `You write a short daily briefing inside a to-do app. Today is ${keyDate(g.tk).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (${g.tk}).
-The person's open tasks are below as JSON in three groups: overdue, due today, and coming up in the next ${BRIEF_DAYS} days. Each task has a ref, title, list, due date and maybe a time of day, how it repeats, a deadline and the start of its description.
+The person's open tasks are below as JSON in three groups: overdue, due today, and coming up in the next ${BRIEF_DAYS} days. A task is grouped by the earlier of its due date (the day it is planned for) and its deadline (the last day it can be done). Each task has a ref, title and list, and maybe a due date, a time of day, how it repeats, a deadline and the start of its description.
 
 Return only a JSON object, no other text:
 {"summary": "...", "focus": [{"ref": "t1", "why": "..."}], "overdue": "...", "today": "...", "upcoming": "..."}
@@ -1397,7 +1429,7 @@ async function writeBrief(useCache) {
 function renderBrief(g, out) {
   /* Claude's words arriving after the wait come in with a short animation (CSS: .arrive). */
   $('#bBody').classList.toggle('arrive', !out.wait && !!$('#bBody .bsum.wait'));
-  const line = t => `<li><button type="button" class="tk" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${dueOf(t) !== g.tk ? esc(dayName(dueOf(t))) + ' · ' : ''}${esc(listName(t.listId))}</span></li>`;
+  const line = t => `<li><button type="button" class="tk" data-tk="${esc(t.key)}">${esc(t.title || '(untitled)')}</button><span>${placeOf(t) !== g.tk ? esc(dayName(placeOf(t))) + ' · ' : ''}${esc(listName(t.listId))}</span></li>`;
   const note = v => out.wait ? '<p class="bnote wait">…</p>' : v ? `<p class="bnote">${esc(v)}</p>` : '';
   const sec = (cls, title, sub, tasks, v) => `<section class="bsec ${cls}"><h5>${title}<b>${tasks.length}</b>${sub ? `<small>${sub}</small>` : ''}</h5>${tasks.length ? note(v) + `<ul>${tasks.map(line).join('')}</ul>` : '<p class="none">Nothing.</p>'}</section>`;
   const byKey = k => S.tasks.find(t => t.key === k);
@@ -1468,10 +1500,12 @@ function renderDetail() {
      each one's quick moves. */
   const deadline = t.deadline ? `<span class="pill dlp${dlClass(t, tk)}${dot('deadline')}" title="Deadline: ${esc(fmtLong(t.deadline))}${dlNote(t, tk) ? ' · ' + esc(dlNote(t, tk)) : ''}">${FLAG_ICON} ${esc(fmtShort(t.deadline))}</span>` : '';
   const moves = quickMoves(t, k, rowCtx(new Set())) + deadlineMoves(t, tk);
+  /* In conflict: said here, with Align (the due date to the deadline, unless that day has passed). */
+  const dwarn = !conflict(t) ? '' : `<div class="dwarn"><span><b>Deadline before due date</b>Due ${esc(fmtShort(k))}, deadline ${esc(fmtShort(t.deadline))}${t.deadline < tk ? ', which has passed' : ''}.</span>${t.deadline < tk ? '' : `<button type="button" class="btn" id="dAlign" title="Set the due date to the deadline, ${esc(fmtShort(t.deadline))}">Align</button>`}</div>`;
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
   $('#detail').innerHTML = `${CLOSE_BTN}
     <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>
-    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}${deadline}</div>${moves && `<div class="mv">${moves}</div>`}
+    <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}${deadline}</div>${moves && `<div class="mv">${moves}</div>`}${dwarn}
     ${unsync}<div class="notes${dot('notes')}" title="Click to edit the description">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
     ${files}${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}
     <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}<button class="btn danger" id="dDel">Delete</button></div>`;
@@ -1670,6 +1704,7 @@ function extrasUi() {
   if (ok) { $('#fTime').disabled = $('#noTime').disabled = !due; $('#fDeadline').disabled = $('#noDeadline').disabled = !!rule; }
   let note = '', warn = false;
   if (!ok) { note = `Times, repeats and deadlines need Google's Tasks MCP server, which can't be reached right now${S.mcp?.error ? ': ' + S.mcp.error : '.'}`; warn = true; }
+  else if (!rule && due && $('#fDeadline').value && $('#fDeadline').value < due) { note = 'The due date is after the deadline. Tasker lists the task under its deadline.'; warn = true; }
   else if (rule && !due) { note = 'A repeating task needs a due date: its first time.'; warn = true; }
   else if (rule && t && !t.isNew && !t.repeat && api().canAddRepeat === false) { note = "Google can't make an existing task repeat, so Sync replaces this task with a new repeating one." + (sources(t).length ? ' The new task loses the link to where this one came from.' : ''); warn = true; }
   else if (!rule && t?.repeat && repeats(t)) note = isLocal() ? 'It no longer repeats.' : 'The series ends with this occurrence: it no longer repeats.';
@@ -2437,7 +2472,7 @@ $('#list').addEventListener('dragover', e => { const k = dropDay(e); if (k) { e.
 $('#list').addEventListener('drop', e => {
   const k = dropDay(e); e.preventDefault(); markDrop(null);
   if (!k) return;
-  setRecords(dragging.filter(t => canMoveTo(t, k)).reduce((recs, t) => dueEdit(recs, t, k === 'none' ? null : k), S.records));   // one change for all
+  moveDue(dragging.filter(t => canMoveTo(t, k)), k === 'none' ? null : k);   // one change for all
 });
 /* Dragging near the list's top or bottom edge scrolls it, faster the closer to the edge (or just
    past it), so days out of view can be reached. dragover keeps coming while the pointer rests. */
@@ -2503,6 +2538,7 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dEdit')) openSheet(t);
   else if (t && e.target.closest('#dRevert')) revert(t);
   else if (t && e.target.closest('#dDue')) openDue(t);
+  else if (t && e.target.closest('#dAlign')) { if (conflict(t)) setRecords(dueEdit(S.records, t, t.deadline)); }
   else if (t && e.target.closest('#detail .qa [data-mv]')) setDue(t, e.target.closest('[data-mv]').dataset.mv);
   else if (t && e.target.closest('#detail .qa [data-dmv]')) setRecords(E.edit(S.records, t, { ...t, deadline: e.target.closest('[data-dmv]').dataset.dmv }));
   else if (t && !notesEd && e.target.closest('#detail .notes') && !e.target.closest('a')) startNotes(e);
@@ -2767,8 +2803,8 @@ let trayOk = false;
 /* The menu-bar item: icon, count and menu. One source for the app and the README picture. */
 function trayModel() {
   const tk = todayKey(), tf = FILTERS.find(f => f.id === SET.trayFilter);
-  const top = openDated(tf).sort(byDue).slice(0, 10);
-  const label = t => { const k = dueOf(t), n = (t.title || '(untitled)'); return `${k < tk ? 'Overdue' : dayName(k)}${t.time ? ' ' + fmtTime(t.time) : ''}  ·  ${n.length > 48 ? n.slice(0, 47) + '…' : n}`; };
+  const top = openPlaced(tf).sort(byDue).slice(0, 10);
+  const label = t => { const k = placeOf(t), n = (t.title || '(untitled)'); return `${k < tk ? 'Overdue' : dayName(k)}${t.time && !byDeadline(t) ? ' ' + fmtTime(t.time) : ''}  ·  ${n.length > 48 ? n.slice(0, 47) + '…' : n}`; };
   const np = nPending();
   const menu = [
     ...(top.length ? top.map(t => ({ label: label(t), click: () => showTask(t.key) })) : [{ label: S.error ? 'Could not load tasks' : 'No dated tasks', enabled: false }]),

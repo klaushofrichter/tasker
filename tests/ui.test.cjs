@@ -494,11 +494,142 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!!row() && lvl(flag()) === '' && lvl(pill()) === '', 'a completed task: no colour');
     T.setRecords(before); await dl(T.addDays(tk, 1));
     check(lvl(flag()) === 'near' && !/planned after/.test(pill().title), 'due the day before its deadline: orange, no "planned after"');
-    d.querySelector(`#list .row[data-key="${c2.key}"] .qa [data-mv="${T.addDays(tk, 2)}"]`).click(); await sleep(20);
+    d.querySelector(`#list .row[data-key="${c2.key}"] .qa [data-mv="${T.addDays(tk, 2)}"]`).click(); await waitAsk();
+    check($('#asheet').classList.contains('open'), 'moving it past its deadline asks first');
+    pickAsk('Move anyway'); await sleep(20);
     check(lvl(flag()) === 'late' && /planned after it/.test(flag().title) && /planned after it/.test(pill().title), 'due after its deadline: a red flag, and the details say "planned after it"');
-    check(!$('#toast').hidden && /^Now planned after its deadline/.test($('#toast').textContent), 'moving it past its deadline says so');
     T.setRecords(before);
     T.FILTERS.pop(); SS.filter = 'default'; w.eval('render()');
+  }
+  // due date and deadline together (docs/DEADLINES.md): a task's place is the earlier of the two
+  {
+    const SS = T.S, tk = T.todayKey(), D = n => T.addDays(tk, n), before = SS.records, ev = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
+    const mk = async (title, due, deadline, more = {}) => { const m = T.E.create(SS.records, { title, notes: '', due, deadline, status: 'needsAction', listId: SS.lists[0].id, ...more }); T.setRecords(m.records); await sleep(10); return m.key; };
+    const cur = key => SS.tasks.find(t => t.key === key), row = key => d.querySelector(`#list .row[data-key="${key}"]`);
+    const asking = () => $('#asheet').classList.contains('open'), buttons = () => [...d.querySelectorAll('#askB button')].map(b => b.textContent).join(',');
+    const edit = async (key, ch) => { T.setRecords(T.E.edit(SS.records, cur(key), { ...cur(key), ...ch })); await sleep(10); };
+    T.FILTERS.push({ id: 'dlz', name: 'DLZ', lists: [], dates: 'any' }, { id: 'dln', name: 'DLN', lists: [], dates: 'any', words: 'zzznothing' }, { id: 'dlu', name: 'DLU', lists: [], dates: 'none' });
+    SS.filter = 'dlz'; w.eval('render()');
+    const chip = id => d.querySelector(`#filters .chip[data-f="${id}"]`), count = id => +(chip(id).querySelector('.n')?.textContent || 0);
+    const n0 = count('dlz'), border0 = chip('dlz').classList.contains('dlate');
+
+    // the five cases
+    const plain = await mk('P1 due only', D(2), null), slack = await mk('P2 deadline later', D(2), D(12)), same = await mk('P2 same day', D(2), D(2));
+    const conf = await mk('P3 deadline first', D(4), D(2), { time: '10:00' }), only = await mk('P4 deadline only', null, D(2)), bare = await mk('P5 neither', null, null);
+    const timed = await mk('P1 timed', D(2), null, { time: '08:00' });
+    check([plain, slack, same, conf, only, timed].every(k => row(k).dataset.day === D(2)) && row(bare).dataset.day === 'none', 'each task is listed under the earlier of its due date and deadline; one with neither under "Without Due Date"');
+    const order = [...d.querySelectorAll(`#list .row[data-day="${D(2)}"]`)].map(r => r.dataset.key);
+    check(Math.max(order.indexOf(conf), order.indexOf(only)) < order.indexOf(timed) && order.indexOf(timed) < order.indexOf(plain), 'within a day: tasks placed by their deadline, then timed ones, then the rest');
+    check(!!row(conf).querySelector('.dbd') && !row(conf).querySelector('.qa') && !row(conf).querySelector('.tm') && row(conf).querySelector('.dl').classList.contains('late'), 'deadline before due: a red flag and a "Deadline before due" button; no quick moves, no time');
+    check(/Deadline before due/.test(row(conf).querySelector('.dbd').textContent) && row(conf).querySelector('.dbd').title.includes(T.fmtShort(D(4))), 'the button names the due date in its tooltip');
+    check(!row(only).querySelector('.qa') && !row(only).querySelector('.dbd') && row(only).querySelector('.dl').classList.contains('near'), 'deadline only: the flag (orange within a week of today), no quick moves, no warning');
+    check(row(same).querySelector('.dl').classList.contains('late') && !row(same).querySelector('.dbd') && !row(slack).querySelector('.dl').classList.contains('late'), 'deadline on the due date: red but no conflict; well after it: no colour');
+    check(d.querySelector('#filters .chip[data-f="dlu"]') && (SS.filter = 'dlu', w.eval('render()'), !!row(only) && row(only).dataset.day === D(2) && !!row(bare) && !row(plain)), '"Without a date" still shows a deadline-only task, under its deadline\'s day');
+    SS.filter = 'dlz'; w.eval('render()');
+    await edit(only, { status: 'completed' });
+    check(row(only)?.dataset.day === 'none' && !row(only).querySelector('.dl').classList.contains('near'), 'completed: by its due date only (here: none), no colour');
+    await edit(only, { status: 'needsAction' });
+
+    // counts, border, menu bar, Load, briefing
+    check(count('dlz') === n0 && chip('dlz').classList.contains('dlate') === border0, 'coming deadlines change neither a filter\'s count nor its border');
+    const lateOnly = await mk('Q deadline passed', null, D(-1)), confToday = await mk('Q deadline today', D(3), D(0)), dueLate = await mk('Q due first', D(-2), D(0));
+    check(count('dlz') === n0 + 3, `the filter counts tasks whose place is today or earlier (${n0} → ${count('dlz')})`);
+    check(chip('dlz').classList.contains('dlate') && !chip('dln').classList.contains('dlate') && /deadline/i.test(chip('dlz').title), 'a filter with a deadline today or passed has a red border, and says so');
+    { const k = await mk('Q only, today', null, D(0)); check(row(k).querySelector('.dl').classList.contains('late'), 'deadline only, today: red (no day left), like the filter\'s border'); await edit(k, { deadline: D(20) }); }
+    check(row(lateOnly).dataset.day === D(-1) && d.querySelector(`.day[data-day="${D(-1)}"]`).classList.contains('past'), 'a passed deadline without a due date is listed as overdue');
+    const menu = T.trayModel().menu.map(m => m.label || '');
+    check(menu.some(l => /^Overdue/.test(l) && l.includes('Q deadline passed')) && menu.some(l => /^Today/.test(l) && l.includes('Q deadline today')), 'the menu bar lists them by their place');
+    $('#loadBtn').click(); await sleep(30); $('#ldScope').value = 'dlz'; $('#ldScope').dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(10);
+    d.querySelector('#ldChart .lcol[data-k="late"]').click(); await sleep(10);
+    const li = t => [...d.querySelectorAll('#ldDay li')].find(x => x.textContent.includes(t));
+    check(!!li('Q deadline passed') && !li('Q deadline passed').querySelector('.qa') && !!li('Q due first')?.querySelector('.qa'), 'Load: placed by the deadline (no quick moves there); a task placed by its due date keeps them');
+    w.eval("closeModal(document.querySelector('#lsheet'))");
+    { let asked = ''; const real = T.SAMPLE; T.SAMPLE = (prompt, opts) => { asked = prompt; return real(prompt, opts); };
+      $('#briefBtn').click(); await sleep(60);
+      const sec = cls => d.querySelector(`#bBody .bsec.${cls}`)?.textContent || '';
+      check(/Q deadline passed/.test(asked) && /Q deadline passed/.test(d.querySelector('#bBody').textContent) && /earlier of/.test(asked), 'the briefing has a task with only a passed deadline, and tells Claude how tasks are grouped');
+      T.SAMPLE = real; w.eval("closeModal(document.querySelector('#bsheet'))"); }
+
+    // the details: the warning, and Align
+    T.select(conf); await sleep(10);
+    const warn = () => d.querySelector('#detail .dwarn');
+    check(/Deadline before due date/.test(warn()?.textContent || '') && warn().textContent.includes(T.fmtShort(D(2))) && !!$('#dAlign'), 'the details warn "Deadline before due date", with Align');
+    $('#dAlign').click(); await sleep(20);
+    check(cur(conf).due === D(2) && cur(conf).deadline === D(2) && cur(conf).time === '10:00' && !warn() && !row(conf).querySelector('.dbd'), 'Align sets the due date to the deadline (the deadline and time stay); the warning is gone');
+    await edit(conf, { due: D(4) });
+    T.select(plain); row(conf).querySelector('.dbd').click(); await sleep(10);
+    check(SS.sel === conf && !!warn(), 'the row\'s button opens the task\'s details');
+    T.select(confToday); await sleep(10);
+    check(!!warn() && !!$('#dAlign'), 'a deadline today can still be aligned to');
+    await edit(confToday, { deadline: D(-1) }); T.select(confToday); await sleep(10);
+    check(!!warn() && !$('#dAlign') && /has passed/.test(warn().textContent) && d.querySelectorAll('#detail .dq button').length === 4, 'a passed deadline: no Align (it would set a past due date), but the deadline\'s quick moves');
+    T.select(only); await sleep(10);
+    check(!warn() && /No date/.test($('#dDue').textContent) && !!d.querySelector('#detail .dlp'), 'deadline only: no warning; the details say "No date" beside the flag');
+
+    // moving a due date past its deadline: asked, three choices
+    const q = await mk('R crossing', D(0), D(1));
+    const plus2 = () => row(q).querySelector(`.qa [data-mv="${D(2)}"]`).click();
+    plus2(); await waitAsk();
+    check(asking() && buttons() === 'Cancel,Align,Move anyway' && $('#askX').textContent.includes(T.fmtShort(D(1))) && cur(q).due === D(0), 'a quick move past the deadline asks: Cancel, Align, Move anyway: ' + $('#askT').textContent);
+    pickAsk('Cancel'); await sleep(20);
+    check(!asking() && cur(q).due === D(0), 'Cancel: nothing changes');
+    plus2(); await waitAsk(); pickAsk('Align'); await sleep(20);
+    check(cur(q).due === D(1) && cur(q).deadline === D(1), 'Align: the due date becomes the deadline');
+    await edit(q, { due: D(0) });
+    plus2(); await waitAsk(); pickAsk('Move anyway'); await sleep(20);
+    check(cur(q).due === D(2) && row(q).dataset.day === D(1) && !!row(q).querySelector('.dbd'), 'Move anyway: due on the chosen day, listed under its deadline, in conflict');
+    T.openDue(cur(q)); d.querySelector(`#dsCals [data-day="${D(5)}"]`).click(); await sleep(30);
+    check(!asking() && cur(q).due === D(5), 'already after its deadline: another day after it is not asked about');
+    T.openDue(cur(q)); d.querySelector(`#dsCals [data-day="${D(1)}"]`).click(); await sleep(30);
+    check(!asking() && cur(q).due === D(1) && !row(q).querySelector('.dbd'), 'back on its deadline: no question, the conflict is over');
+    T.openDue(cur(q)); d.querySelector(`#dsCals [data-day="${D(6)}"]`).click(); await waitAsk();
+    check(asking(), 'the date window asks too'); pickAsk('Cancel'); await sleep(20);
+    T.openDue(cur(only)); d.querySelector(`#dsCals [data-day="${D(6)}"]`).click(); await waitAsk();
+    check(asking() && cur(only).due == null, 'a task with only a deadline is asked about when given a day after it'); pickAsk('Align'); await sleep(20);
+    check(cur(only).due === D(2), 'Align gives it its deadline as the due date');
+    T.select(only); await sleep(10); $('#dDue').click(); $('#dsClear').click(); await sleep(30);
+    check(!asking() && cur(only).due == null && row(only).dataset.day === D(2), '"No date" never asks; the task is listed under its deadline again');
+    const gone = await mk('R deadline gone', D(-3), D(-1));
+    row(gone).querySelector(`.qa [data-mv="${D(0)}"]`).click(); await waitAsk();
+    check(asking() && buttons() === 'Cancel,Move anyway' && /passed/.test($('#askX').textContent), 'past a passed deadline: only Cancel and Move anyway');
+    pickAsk('Move anyway'); await sleep(20);
+    check(cur(gone).due === D(0) && row(gone).dataset.day === D(-1), 'moved anyway: due today, still listed under the passed deadline');
+
+    // dragging
+    const a = await mk('S crosses', D(0), D(1)), b = await mk('S free', D(0), null), c = await mk('S slack', D(0), D(12));
+    const drop = async (keys, day) => { T.select(keys[0]); for (const k of keys) SS.picked.add(k); if (keys.length < 2) SS.picked.clear();
+      const to = d.querySelector(`.day[data-day="${day}"]`); ev(row(keys[0]), 'dragstart'); ev(to, 'dragover'); ev(to, 'drop'); ev(row(keys[0]) || to, 'dragend'); await sleep(20); };
+    await drop([a, b, c], D(4)); await waitAsk();
+    check(asking() && /^1 of 3 tasks/.test($('#askT').textContent) && $('#askX').textContent.includes('S crosses') && !$('#askX').textContent.includes('S free'), 'dragging three: one question, naming the task that would cross: ' + $('#askT').textContent);
+    pickAsk('Cancel'); await sleep(20);
+    check([a, b, c].every(k => cur(k).due === D(0)), 'Cancel: none of the three moves');
+    await drop([a, b, c], D(4)); await waitAsk(); pickAsk('Align'); await sleep(20);
+    check(cur(a).due === D(1) && cur(b).due === D(4) && cur(c).due === D(4), 'Align: the crossing task goes to its deadline, the others to the day dropped on');
+    for (const k of [a, b, c]) await edit(k, { due: D(0) });
+    await drop([a, b, c], D(4)); await waitAsk(); pickAsk('Move anyway'); await sleep(20);
+    check([a, b, c].every(k => cur(k).due === D(4)) && row(a).dataset.day === D(1), 'Move anyway: all three on the day dropped on');
+    await drop([a], D(5)); await sleep(20);
+    check(!asking() && cur(a).due === D(5), 'dragging a task that is in conflict already to a later day: no question');
+    await drop([a], D(1)); await sleep(20);
+    check(!asking() && cur(a).due === D(1) && !row(a).querySelector('.dbd'), 'dropping it on its deadline\'s day aligns it');
+    await drop([only], D(1)); await sleep(20);
+    check(!asking() && cur(only).due === D(1) && cur(only).deadline === D(2) && row(only).dataset.day === D(1), 'a deadline-only task dropped before its deadline gets that due date; the deadline stays');
+    const gone2 = await mk('S deadline gone', D(0), D(0)); await edit(gone2, { deadline: D(-1), due: D(-1) });
+    await edit(a, { due: D(0) });
+    await drop([a, gone2], D(4)); await waitAsk();
+    check(asking() && /^2 of 2 tasks/.test($('#askT').textContent) && /passed/.test($('#askX').textContent) && buttons() === 'Cancel,Align,Move anyway', 'two crossing, one with a passed deadline: the question says so');
+    pickAsk('Align'); await sleep(20);
+    check(cur(a).due === D(1) && cur(gone2).due === D(4), 'Align: one to its deadline; the passed one to the day dropped on');
+
+    // the editor says so, and saves
+    T.openSheet(cur(b)); await sleep(10);
+    const setF = (sel, v) => { $(sel).value = v; $(sel).dispatchEvent(new w.Event('change', { bubbles: true })); $(sel).dispatchEvent(new w.Event('input', { bubbles: true })); };
+    setF('#fDeadline', D(2)); setF('#fDue', D(4));
+    check(/due date is after the deadline/i.test($('#xNote').textContent) && $('#xNote').classList.contains('warn'), 'the editor says "The due date is after the deadline"');
+    $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(60);
+    check(!asking() && cur(b).due === D(4) && cur(b).deadline === D(2) && row(b).dataset.day === D(2), 'and saves it without a question');
+
+    T.setRecords(before); T.FILTERS.splice(-3); SS.filter = 'default'; SS.picked.clear(); w.eval('render()'); await sleep(10);
   }
   // the filter editor's deadline choice
   {
