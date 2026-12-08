@@ -3355,10 +3355,13 @@ function agentSnippet(kind, masked = false) {
   const tok = masked ? agentMask(AGENT.token) : AGENT.token, local = agentBase() + '/mcp', pub = AGENT.host ? `https://${AGENT.host}/mcp` : null;
   if (kind === 'claude') return `claude mcp add --transport http tasker ${local} --header "Authorization: Bearer ${tok}"` + (pub ? `\n\n# From another computer:\nclaude mcp add --transport http tasker ${pub} --header "Authorization: Bearer ${tok}"` : '');
   if (kind === 'codex') return `# In ~/.codex/config.toml\n[mcp_servers.tasker]\nurl = "${local}"${pub ? `   # from another computer: ${pub}` : ''}\nbearer_token_env_var = "TASKER_TOKEN"\n\n# In your shell profile\nexport TASKER_TOKEN="${tok}"`;
-  if (kind === 'connector') return pub ? `In Claude: Customize, Connectors, + Add, Add custom connector\n(https://claude.ai/customize/connectors)\n\nServer URL: ${pub}\nSign-in method: API key, sent as "Authorization: Bearer"\nAPI key: ${tok}\n\nIf it asks for a request header instead: Authorization, with the value "Bearer ${tok}"`
+  if (kind === 'connector') return pub ? `In Claude: Customize, Connectors, + Add, Add custom connector\n(https://claude.ai/customize/connectors)\n\nServer URL: ${pub}\nSign-in method: API key, sent as "Authorization: Bearer"\nAPI key: the token (Copy token, above)\n\nIf it asks for a request header instead: Authorization, with the value "Bearer " and the token`
     : 'A claude.ai connector reaches Tasker over the internet, so it needs a public address: set up a tunnel (see the documentation), then enter its name above.';
   return `MCP endpoint (Streamable HTTP): ${pub || local}\nHeader: Authorization: Bearer ${tok}\nInstructions for the agent: GET ${pub ? `https://${AGENT.host}` : agentBase()}/llms.txt (same header), or the "guide" tool`;
 }
+/* What the Copy button under the instructions gives: for a connector the URL alone, as its steps
+   are to read and its two values go into two fields (the token has Copy token); else the snippet. */
+const agentCopies = kind => !AGENT ? '' : kind === 'connector' ? (AGENT.host ? `https://${AGENT.host}/mcp` : '') : agentSnippet(kind);
 function agentLogUi() {
   const when = iso => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   const why = { token: 'wrong or missing token', scope: 'scope not allowed', origin: 'call from a web page', host: 'unknown address' };
@@ -3381,6 +3384,7 @@ function agentUi() {
   if (document.activeElement !== $('#sAgPort')) $('#sAgPort').value = AGENT.port;
   if (document.activeElement !== $('#sAgHost')) $('#sAgHost').value = AGENT.host;
   $('#sAgSnip').textContent = agentSnippet($('#sAgFor').value, true);
+  $('#sAgSnipCopy').textContent = $('#sAgFor').value === 'connector' ? 'Copy URL' : 'Copy'; $('#sAgSnipCopy').disabled = !agentCopies($('#sAgFor').value);
   agentLogUi();
 }
 /* Everything in the window applies at once: there is no Save. */
@@ -3409,7 +3413,7 @@ $('#sAgRemove').onclick = async () => {
 $('#sAgRestart').onclick = () => agentStart();
 const copyText = (text, by) => navigator.clipboard.writeText(text).then(() => toast('Copied', by), () => toast('Could not copy', by));
 $('#sAgCopy').onclick = e => copyText(AGENT.token, e.currentTarget);
-$('#sAgSnipCopy').onclick = e => copyText(agentSnippet($('#sAgFor').value), e.currentTarget);
+$('#sAgSnipCopy').onclick = e => copyText(agentCopies($('#sAgFor').value), e.currentTarget);
 $('#sAgFor').onchange = () => agentUi();
 for (const [id, scope] of [['#sAgRead', 'read'], ['#sAgWrite', 'write'], ['#sAgSync', 'sync']])
   $(id).onchange = e => agentSet({ scopes: AG.SCOPES.filter(s => s === scope ? e.target.checked : AGENT.scopes.includes(s)) });
@@ -3445,7 +3449,7 @@ async function sample() {
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
   const real = fn => () => { const sm = S.sample; S.sample = false; return fn().finally(() => { S.sample = sm; }); };   // run as outside the preview
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, open: openAgent } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, copies: agentCopies, open: openAgent } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

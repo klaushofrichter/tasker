@@ -119,9 +119,13 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   $('#sAgFor').value = 'codex'; $('#sAgFor').dispatchEvent(new w.Event('change'));
   check(/\[mcp_servers\.tasker\]/.test(snip()) && /bearer_token_env_var = "TASKER_TOKEN"/.test(snip()), 'Codex: the config.toml entry, the token in a variable');
   $('#sAgFor').value = 'connector'; $('#sAgFor').dispatchEvent(new w.Event('change'));
-  check(/public address/i.test(snip()), 'a claude.ai connector needs a public address, and says so');
+  check(/public address/i.test(snip()) && $('#sAgSnipCopy').disabled, 'a claude.ai connector needs a public address, and says so; there is nothing to copy yet');
   $('#sAgHost').value = 'https://Tasks.Example.org/mcp'; $('#sAgHost').dispatchEvent(new w.Event('change')); await sleep(80);
   check(G.config.host === 'tasks.example.org' && $('#sAgHost').value === 'tasks.example.org' && snip().includes('https://tasks.example.org/mcp') && /Authorization/.test(snip()), 'a public address (tidied to its host name) completes the connector\'s values');
+  check(G.copies('connector') === 'https://tasks.example.org/mcp' && $('#sAgSnipCopy').textContent === 'Copy URL' && !$('#sAgSnipCopy').disabled, 'for a connector, the button copies the URL alone (the steps are to read; the token has its own button)');
+  $('#sAgFor').value = 'codex'; $('#sAgFor').dispatchEvent(new w.Event('change'));
+  check($('#sAgSnipCopy').textContent === 'Copy' && G.copies('codex') === G.snippet('codex'), 'for the others it copies what is shown, with the token');
+  $('#sAgFor').value = 'connector'; $('#sAgFor').dispatchEvent(new w.Event('change'));
   check((await post(PORT, tok, { jsonrpc: '2.0', id: 9, method: 'ping' }, { Host: 'tasks.example.org' })).status === 200 && (await post(PORT, tok, { jsonrpc: '2.0', id: 9, method: 'ping' }, { Host: 'other.example.org' })).status === 403, 'the helper then answers under that name, and no other');
   $('#sAgHost').value = 'not a host'; $('#sAgHost').dispatchEvent(new w.Event('change')); await sleep(40);
   check(G.config.host === 'tasks.example.org' && /host name/.test($('#sAgMsg').textContent), 'something that is no host name is not taken');
