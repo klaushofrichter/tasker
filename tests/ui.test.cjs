@@ -468,26 +468,34 @@ const { sleep, check, boot } = require('./helpers.cjs');
     // the deadline against the due date: orange less than a week after it, red on or before it, red once passed
     const c2 = SS.tasks.find(t => t.title.startsWith("Call Dr. Patel's office"));   // due today
     const row = () => d.querySelector(`#list .row[data-key="${c2.key}"]`), flag = () => row().querySelector('.l .dl');
-    const pill = () => d.querySelector('#detail h3 + .ddl .pill');
+    const pill = () => d.querySelector('#detail .meta .dlp');
     const lvl = el => ['late', 'near'].find(c => el.classList.contains(c)) || '';
     const dl = async (deadline, more = {}) => { const cur = SS.tasks.find(t => t.key === c2.key); T.setRecords(T.E.edit(SS.records, cur, { ...cur, deadline, ...more })); T.select(c2.key); await sleep(10); };
     T.FILTERS.push({ id: 'dly', name: 'All lists', lists: [], dates: 'any' }); SS.filter = 'dly'; w.eval('render()');   // every list: rows named theirs
     await dl(T.addDays(tk, 7));
     check(!!flag() && !row().querySelector('.t .dl') && !row().querySelector('.l').textContent.includes(SS.lists.find(l => l.id === c2.listId).title), 'the deadline is on the right of the row, where the list name was');
-    check(!!pill() && /Deadline/.test(pill().textContent) && !d.querySelector('#detail .meta').textContent.includes('Deadline'), 'the details show the deadline under the title, on a line of its own');
+    check(!!pill() && !!d.querySelector('#detail .meta #dDue') && !!pill().querySelector('svg') && pill().textContent.trim() === T.fmtShort(T.addDays(tk, 7)) && /^Deadline: /.test(pill().title), 'the details show the deadline in the row of the due date: a flag and the date: ' + pill().textContent);
     check(lvl(flag()) === '' && lvl(pill()) === '', 'a deadline a week or more after the due date: no colour');
     await dl(T.addDays(tk, 6));
-    check(lvl(flag()) === 'near' && lvl(pill()) === 'near' && /6 days after the due date/.test(flag().title) && /6 days after the due date/.test(pill().textContent), 'less than a week after the due date: orange, in the row and the details: ' + flag().title);
+    check(lvl(flag()) === 'near' && lvl(pill()) === 'near' && /6 days after the due date/.test(flag().title) && /6 days after the due date/.test(pill().title), 'less than a week after the due date: orange, in the row and the details: ' + flag().title);
     await dl(tk);
-    check(lvl(flag()) === 'late' && lvl(pill()) === 'late' && /on the due date/.test(pill().textContent), 'on the due date: red: ' + pill().textContent);
+    check(lvl(flag()) === 'late' && lvl(pill()) === 'late' && /on the due date/.test(pill().title), 'on the due date: red: ' + pill().title);
     await dl(T.addDays(tk, -1));
     check(lvl(flag()) === 'late' && /it has passed/.test(flag().title), 'passed: red');
+    // quick moves under the dates: the due date's on the left, the deadline's on the right
+    const qm = sel => [...d.querySelectorAll('#detail .meta + .mv ' + sel + ' button')].map(b => b.textContent).join(',');
+    check(!d.querySelector('#detail .meta .qa') && qm('.qa:not(.dq)') === '+1,+2,+7' && qm('.dq') === '+0,+1,+2,+7', 'under the dates: quick moves for the due date (today) and for a passed deadline: ' + qm('.dq'));
+    d.querySelector(`#detail .dq [data-dmv="${T.addDays(tk, 2)}"]`).click(); await sleep(20);
+    check(SS.tasks.find(t => t.key === c2.key).deadline === T.addDays(tk, 2) && SS.sel === c2.key && qm('.dq') === '' && lvl(flag()) === 'near', '+2 there moves the deadline to two days from today; a coming deadline has no quick moves');
+    await dl(tk);
+    check(qm('.dq') === '+1,+2,+7', 'a deadline today: +1, +2, +7');
+    await dl(T.addDays(tk, -1));
     await dl(tk, { status: 'completed' });
     check(!!row() && lvl(flag()) === '' && lvl(pill()) === '', 'a completed task: no colour');
     T.setRecords(before); await dl(T.addDays(tk, 1));
-    check(lvl(flag()) === 'near' && !/planned after/.test(d.querySelector('#detail').textContent), 'due the day before its deadline: orange, no "planned after"');
+    check(lvl(flag()) === 'near' && !/planned after/.test(pill().title), 'due the day before its deadline: orange, no "planned after"');
     d.querySelector(`#list .row[data-key="${c2.key}"] .qa [data-mv="${T.addDays(tk, 2)}"]`).click(); await sleep(20);
-    check(lvl(flag()) === 'late' && /planned after it/.test(flag().title) && /Deadline .* · planned after it/.test(d.querySelector('#detail').textContent), 'due after its deadline: a red flag, and the details say "planned after it"');
+    check(lvl(flag()) === 'late' && /planned after it/.test(flag().title) && /planned after it/.test(pill().title), 'due after its deadline: a red flag, and the details say "planned after it"');
     check(!$('#toast').hidden && /^Now planned after its deadline/.test($('#toast').textContent), 'moving it past its deadline says so');
     T.setRecords(before);
     T.FILTERS.pop(); SS.filter = 'default'; w.eval('render()');
@@ -528,7 +536,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const SS = T.S, t = await addTask('New list check', T.todayKey());
     T.select(t.key); await sleep(20);
     check(![...d.querySelectorAll('#detail .meta .pill')].some(p => p.textContent === T.S.lists[0].title), 'the details don\'t show the list');
-    check(d.querySelector('#detail .meta').lastElementChild?.classList.contains('qa'), 'the quick moves come last in the line (right-aligned)');
+    check(!d.querySelector('#detail .meta .qa') && d.querySelector('#detail .meta + .mv').firstElementChild?.matches('.qa:not(.dq)'), 'the quick moves are under the due date (left-aligned)');
     $('#dEdit').click(); await sleep(20);
     const sel = $('#fList'), opt = [...sel.options].at(-1);
     check(opt.textContent === 'New list…' && $('#fNewList').hidden, 'the list menu ends with "New list…"; no name field yet');
@@ -676,7 +684,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await dropTasks(...keys);
   }
-  // the details: quick moves next to the date; the description edited in place
+  // the details: quick moves under the date; the description edited in place
   {
     const SS = T.S, tk = T.todayKey(), t = await addTask('Details check', T.addDays(tk, -2));
     T.select(t.key); await sleep(20);

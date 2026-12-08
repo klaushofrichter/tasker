@@ -84,7 +84,9 @@ own tasks wait untouched, unsynced changes included.
   **In a week** and **In a month**, and a calendar of this month and next. A click sets the date and
   closes the window; past days can't be picked. **No date** removes the date, **Cancel** (or Esc)
   leaves it as it is.
-  Next to the date are the same quick moves as in the list (**+0**, **+1**, **+2**, **+7**).
+  Under the date are the same quick moves as in the list (**+0**, **+1**, **+2**, **+7**). A deadline
+  is on the right of the same row, as a flag and its date; one that is today or has passed has the
+  same quick moves under it, which set the deadline to that many days from today.
   Click the **description** (or "No description") to edit it in place; clicking anywhere else
   keeps it, as a change like one made in the edit window (**Undo changes** takes it back), and Esc
   leaves it as it was.
@@ -145,14 +147,14 @@ Below the date, the editor has three more fields:
   says the rule in words. A repeating task always has a date (its first time), and a repeat icon in
   the list. Hover over the icon to see the rule.
 - **Deadline.** A date by which it must be done, separate from the day you plan to do it. It shows
-  as a flag on the right of the task's row, and in the details on a line under the title. The
-  colour compares it with the due date:
+  as a flag with its date, on the right of the task's row, and in the details on the right of the
+  due date. The colour compares it with the due date:
   - **red** when the deadline is on or before the due date, or has passed;
   - **orange** when it is less than seven days after the due date;
   - no colour otherwise, and none for a completed task.
 
-  A task without a due date is measured from today. The details say why ("6 days after the due
-  date", "planned after it"), and moving a task past its deadline says so once. Load and the
+  A task without a due date is measured from today. Hover over the flag for the reason ("6 days
+  after the due date", "planned after it"); moving a task past its deadline says so once. Load and the
   due-date counts still go by the due date only. A repeating task can't have a deadline (Google
   Tasks doesn't allow one).
 
