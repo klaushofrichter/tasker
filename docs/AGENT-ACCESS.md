@@ -141,6 +141,18 @@ cloudflared service install          # then keep it running after login
 
 In Tasker's Settings, set **Public address** to `tasks.example.com`.
 
+Check it from outside: `curl -i -X POST https://tasks.example.com/mcp` should answer 401 (a 403
+means the public address in Settings doesn't match).
+
+- **Turn on "Always Use HTTPS"** for the domain (Cloudflare dashboard: SSL/TLS, Edge Certificates).
+  Otherwise the address also answers over plain `http://`, and a client set up that way by mistake
+  sends the token unencrypted as far as Cloudflare.
+- **The domain must not be paused.** If its status in the dashboard is "Paused", Cloudflare doesn't
+  proxy it and the tunnel's name resolves to nothing; choose **Enable Cloudflare on Site**
+  (Overview, Advanced Actions).
+- A computer that looked the name up before the record existed may keep "not found" for a few
+  minutes.
+
 Optional second lock, if only Claude's connectors use the address: a Cloudflare WAF custom rule
 that blocks every request to that hostname not coming from Anthropic's published range
 (`160.79.104.0/21`). Cloudflare Access service tokens don't fit, because a claude.ai connector
@@ -189,6 +201,7 @@ an agent made stay, synced or not.
 | "The helper stopped" | **Start again**. |
 | The agent gets 401 | The token is wrong or was regenerated. Copy it again. |
 | The agent gets 403 through a tunnel | Set **Public address** to the tunnel's exact name. |
+| The tunnel's name doesn't resolve | The domain is paused in Cloudflare, or your computer cached an earlier "not found": see [Cloudflare Tunnel](#cloudflare-tunnel). |
 | "This token does not have the sync scope" | Tick **Sync with Google**, if you want that. |
 | "A sync is running" | The agent should wait a few seconds and call again. |
 
