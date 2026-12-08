@@ -284,9 +284,10 @@ const { sleep, check, boot } = require('./helpers.cjs');
     await T.sync(); await sleep(100);
     check($('#syncBtn .sbadge').hidden && SS.sampleStore.some(t => t.title === 'Renamed here'), 'sync clears the mark');
     // a field Google Tasks didn't have when Tasker was written
-    const fut = SS.sampleStore.find(t => t.status !== 'completed'); fut.futureField = { x: 1 };
+    const fut = SS.sampleStore.find(t => t.status !== 'completed'); fut.futureField = { x: 1 }; fut.deadline = { date: { year: 2026, month: 12, day: 31 } };   // as the Tasks API sends a deadline since December 2026
     await T.checkGoogle(); await sleep(20);
     check(/doesn't know yet:.*futureField/.test($('#list').textContent), 'unknown Google field is reported');
+    check(!/doesn't know yet:.*deadline/.test($('#list').textContent), "the Tasks API's own deadline field is known (Tasker has deadlines from the MCP server)");
     $('#ackFields').click(); await T.checkGoogle(); await sleep(20);
     check(!/futureField/.test($('#list').textContent) && T.SET.ackFields.includes('futureField'), 'acknowledged once, not shown again');
     delete fut.futureField;

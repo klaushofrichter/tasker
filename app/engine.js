@@ -660,9 +660,12 @@
   /* Every field the Google Tasks API (v1, discovery revision 20261201) returns for a task or a list.
      Tasker edits title, notes, due and status (completed follows status) and moves tasks between
      lists; the rest is read-only in the API or bookkeeping, and Tasker leaves it as it is in Google.
-     (Time, repeat and deadline come from the MCP server, into task.extra; see google.js.) */
+     (Time, repeat and deadline come from the MCP server, into task.extra; see google.js.)
+     `deadline` ({ date: { year, month, day } }) has been in the API's answers since December 2026
+     without being in its description (revision 20261206). Tasker keeps reading and writing the
+     deadline through the MCP server, and leaves this field as it is. */
   const KNOWN = {
-    task: ['kind', 'id', 'etag', 'title', 'updated', 'selfLink', 'parent', 'position', 'notes', 'status', 'due', 'completed', 'deleted', 'hidden', 'links', 'webViewLink', 'assignmentInfo'],
+    task: ['kind', 'id', 'etag', 'title', 'updated', 'selfLink', 'parent', 'position', 'notes', 'status', 'due', 'completed', 'deleted', 'hidden', 'links', 'webViewLink', 'assignmentInfo', 'deadline'],
     list: ['kind', 'id', 'etag', 'title', 'updated', 'selfLink'],
   };
   /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
