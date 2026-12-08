@@ -14,9 +14,9 @@ rm -rf "$OUT" "$OUT.zip"
 mkdir -p "$OUT/app" "$OUT/docs"
 sed "s/<meta name=\"tasker-version\" content=\"dev\">/<meta name=\"tasker-version\" content=\"${VERSION}\">/" app/index.html > "$OUT/app/index.html"
 grep -q "content=\"${VERSION}\"" "$OUT/app/index.html" || { echo "version stamp failed" >&2; exit 1; }
-cp app/engine.js app/google.js "$OUT/app/"
+cp app/engine.js app/google.js app/agent.js "$OUT/app/"
 cp README.md LICENSE "$OUT/"
-cp docs/SETUP.md docs/GUIDE.md docs/ARCHITECTURE.md docs/DEVELOPMENT.md "$OUT/docs/"
+cp docs/SETUP.md docs/GUIDE.md docs/ARCHITECTURE.md docs/DEVELOPMENT.md docs/AGENT-ACCESS.md docs/AGENT-TOOLS.md docs/llms.txt "$OUT/docs/"
 cp -R docs/images "$OUT/docs/"
 echo "$VERSION" > "$OUT/VERSION"
 (cd dist && zip -qr "tasker-${VERSION}.zip" "tasker-${VERSION}")

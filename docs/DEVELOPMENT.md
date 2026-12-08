@@ -6,6 +6,8 @@
 | --- | --- |
 | `app/index.html` | The whole app: markup, styles, UI, `gws` bridge, backend switching (Google sync on/off), background check, export/restore, desktop integration |
 | `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document; `replace` makes it a copy of another backend, used when turning Google sync off), `copyAll` (used when turning Google sync on) and `KNOWN`, every field of the Google Tasks API. No UI, no I/O of its own: the backend and the file access come in as objects. |
+| `app/agent.js` | The optional agent-access add-on ([AGENT-ACCESS.md](AGENT-ACCESS.md)): the MCP tools as an agent sees them, the guide text, and the helper process (`bridge`) that Tasker writes to a file and runs with Node. What each tool does is in `app/index.html` (`AGENT_TOOLS`) |
+| `scripts/agent-docs.mjs` | Writes `docs/llms.txt` and `docs/AGENT-TOOLS.md` from `app/agent.js` (`npm run agent-docs`); `npm test` fails when they are behind |
 | `app/google.js` | The Google backend: the REST API through `gws` joined with Google's Tasks MCP server for times, repeats and deadlines. See [ARCHITECTURE.md](ARCHITECTURE.md). |
 | `tests/repeat.test.cjs` | Repeat rules: the encoding, Google's form, next dates, plain words, next occurrences |
 | `tests/engine.test.cjs` | The engine with the local store: deleting a list, changes that fail halfway, repeats with sync off, next occurrences |
@@ -14,6 +16,9 @@
 | `tests/fake-google.cjs` | An in-memory Google Tasks behind both the `gws` command lines and the MCP tools, with Google's quirks |
 | `tests/helpers.cjs`, `tests/live-gws.cjs` | Shared by the tests: `check`, `eq`, `sleep` and `boot` (the app in jsdom); the `gws` command with Tasker's profile, for the live tests |
 | `tests/ui.test.cjs` | The page in the browser preview (mock Google) under jsdom: rendering, local edits, conflict dialog, settings, filter counts, Load, the due-date window, export/restore (with gzip), the background check and Sync dot, a failed sync keeping its error, the unknown-field warning, About, turning Google sync off and on, the sample tasks and Start using Tasker, the welcome screen, and sign-in in the preview |
+| `tests/agent-bridge.test.cjs` | The agent-access helper, run in Node as Tasker runs it: the MCP handshake, token, scopes, the `Host` and `Origin` checks, the lockout, size limit, a taken port, the app going away |
+| `tests/agent-tools.test.cjs` | Each agent tool on the sample tasks in jsdom: reading, the five deadline cases with each `ifAfterDeadline`, repeats, moves, delete and undo, a write during a sync, sync with a conflict, hidden lists |
+| `tests/agent-app.test.cjs` | Agent access end to end: the app in jsdom, the real helper, an MCP client over HTTP; Settings (off by default, token, scopes, port, public address, snippets, the log, Regenerate, Remove), the toolbar mark, no Node.js |
 | `tests/platform.test.cjs` | Windows and Linux: the preview with `?platform=win32` / `linux` (menu button, Ctrl, wording, tray icon, Ctrl+N), and finding and starting `gws` against a fake desktop API |
 | `scripts/build-release.sh` | Builds `dist/tasker-<version>.zip` |
 | `scripts/release-notes.sh` | The release notes, from the commit messages since the previous release |
@@ -110,8 +115,8 @@ README screenshots from a real account.
 The app runs as a Claude artifact with the `desktop` capability. With the claude-artifacts tools in
 Claude Code:
 
-1. Publish the three files, served at their plain names: `app/index.html` as `index.html`,
-   `app/engine.js` as `engine.js` and `app/google.js` as `google.js`.
+1. Publish the four files, served at their plain names: `app/index.html` as `index.html`,
+   `app/engine.js` as `engine.js`, `app/google.js` as `google.js` and `app/agent.js` as `agent.js`.
 2. On first publish, declare the capabilities `{ "desktop": {} }`. The permissions the page uses
    (`full-access`, `menu-bar`) are listed in its `claude-artifacts-manifest` tag.
 3. Republish with the artifact's slug and current version for updates. Installed apps pick up the
@@ -145,6 +150,8 @@ Everything lives in `~/.config/tasker/` (see the README):
 | `state.json` (unsynced changes) | The record format at the top of `app/engine.js` |
 | `tasks.json` (tasks with sync off) | `localStore` in `app/engine.js`: `{ app: 'tasker-local', format: 1, lists, tasks }`, tasks as Google Tasks returns them plus `listId` |
 | `google-cache.json` (last copy read from Google) | `saveCache` in `app/index.html`: `{ at, account, lists, tasks, doneRepeats }` |
+| `agent.json` (agent access, only while on) | `agentSave` in `app/index.html`: `{ token, scopes, port, host }`, mode 600, never exported |
+| `agent-log.jsonl` | `agentLog` in `app/index.html`: one line per call, `{ at, tool, ok, ms }` or `{ at, tool, refused }` |
 | `filters.json`, `settings.json` | `DEFAULT_FILTERS` and `SETTINGS_DEFAULT` in `app/index.html` |
 | `sample/` (while trying sample tasks) | The same files for the sample tasks; `trySample` and `startUsing` in `app/index.html`. Tasker is in that mode while `sample/tasks.json` exists. When none of `settings.json`, `state.json`, `filters.json`, `google-cache.json` or `tasks.json` is in `~/.config/tasker/`, it shows the welcome screen (`hasRealData`) |
 

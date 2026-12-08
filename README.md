@@ -169,6 +169,16 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
   The footer shows the version, as does **About Tasker** (Help menu, or the top of the **≡** menu on Windows and Linux).
 - **No server, open source:** Tasker talks to Google from your computer; the code is MIT-licensed.
 
+## Optional add-on: agent access
+
+Off by default, and not needed to use Tasker. When you turn it on in Settings, AI agents such as
+Claude Code or Codex can read and change your tasks through a local MCP server, protected by a
+token with scopes (read, change, sync). An agent's change is a local edit: shown at once, marked
+"Not synced yet", undoable. The add-on needs Node.js; a tunnel (Cloudflare or Tailscale) can make
+it reachable from other computers and from claude.ai. See
+**[docs/AGENT-ACCESS.md](docs/AGENT-ACCESS.md)** and the tool reference,
+[docs/AGENT-TOOLS.md](docs/AGENT-TOOLS.md).
+
 ## Screenshots
 
 <table>
@@ -257,6 +267,7 @@ doesn't know, a warning names it.
 - For Google sync only: the `gws` command-line tool, signed in to the Google account that holds
   your tasks through a Google Cloud project of your own. **[docs/SETUP.md](docs/SETUP.md)** walks
   through it.
+- For the optional [agent access](docs/AGENT-ACCESS.md) add-on only: Node.js 18 or later.
 
 ### Windows and Linux
 
@@ -300,6 +311,7 @@ Opened in a browser instead of the app, Tasker shows a made-up sample account on
 | `~/.config/tasker/settings.json` | Settings |
 | `~/.config/tasker/tasks.json` | Lists and tasks with Google sync off |
 | `~/.config/tasker/backups/` | Automatic full backup made before each restore (while trying sample tasks, in `sample/backups/`) |
+| `~/.config/tasker/agent.json`, `agent-bridge.mjs`, `agent-log.jsonl` | Only with the [agent access](docs/AGENT-ACCESS.md) add-on on: its token and scopes, its helper, and the log of agent calls. Never part of an export or backup |
 | `~/.config/tasker/sample/` | While you try sample tasks: their tasks, filters and settings (deleted by **Start using Tasker**) |
 | `~/.config/gws-tasker/` | The `gws` profile Tasker uses (sign-in and OAuth client), separate from your default `gws` login |
 

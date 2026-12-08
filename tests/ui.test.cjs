@@ -61,7 +61,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // toolbar order, Briefing, the year on dates
   {
     const ids = [...d.querySelectorAll('header > button, header > span')].map(e => e.id).filter(Boolean);
-    check(ids.join() === 'briefBtn,editF,sync,loadBtn,refresh,syncBtn,settingsBtn,addBtn', 'toolbar: Briefing, filters, Discard, Load, Refresh, Google, Settings, New task');
+    check(ids.join() === 'briefBtn,editF,sync,loadBtn,refresh,agentMark,syncBtn,settingsBtn,addBtn' && d.querySelector('#agentMark').hidden, 'toolbar: Briefing, filters, Discard, Load, Refresh, (the agent-access mark, hidden while that is off), Google, Settings, New task');
     check(!!$('#syncBtn svg.g') && $('#syncBtn svg.g path').length !== 0, 'the sync button is the colored Google G');
     check(!$('#briefBtn').hidden, 'Briefing button is on by default');
     let asked = null; const real = T.SAMPLE;

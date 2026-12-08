@@ -288,6 +288,9 @@ days shown in Load, how often to check Google Tasks for changes (never, every 5,
 minutes, every hour, every 12 hours or once a day; the check only marks the Google button, and with Never it still runs once at launch), Tasker's folder in Google Drive (for attachments and backups, "Tasker" by default), Briefing (on or off, its model and effort), the quit confirmation and hiding the development
 lists.
 
+At the end is **Agent access**, an optional add-on that is off: it lets AI agents read and change
+your tasks, once you generate a token. Tasker doesn't need it. See [Agent access](AGENT-ACCESS.md).
+
 ## Google sync on or off
 
 **Settings → Sync with Google Tasks** is on by default. With it on, your tasks are also in Google

@@ -388,5 +388,6 @@ uses the `~/.config/gws-tasker` profile and touches only the "Tasker Testing" li
 | Local repeats (sync off) | `engine.js`, `localStore` (`repeatOn`) |
 | REST + MCP joining, write routing, quota, unavailability | `google.js` |
 | MCP transport and token | `index.html`, `curlPost`, `mcpToken`, `mcpCall` |
+| Agent access (optional add-on; Tasker as an MCP server, see [AGENT-ACCESS.md](AGENT-ACCESS.md)) | `agent.js` (`TOOLS`, `guide`, `bridge`); `index.html`, `AGENT_TOOLS`, `agentCall`, `agentStart` |
 | Editor (Time, Repeat presets, custom rule, notes) | `index.html`, `fillRepeat`, `openCustom`, `customRule`, `extrasUi` |
 | Rows, details, conflicts, menu bar, Briefing | `index.html`, `rowHtml`, `renderDetail`, `FN`/`fv`, `trayModel`, the Briefing prompt |

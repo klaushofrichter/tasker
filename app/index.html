@@ -299,6 +299,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .rpdays button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:50%;width:30px;height:30px;font:inherit;font-size:12px;cursor:pointer}
 .rpdays button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .rpl label{display:flex;align-items:center;gap:5px}.rpl input[type=radio]{accent-color:var(--acc);margin:0}
+.agent{border-top:1px solid var(--line);margin-top:10px;padding-top:14px}.agent h5{margin:0 0 8px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}.agent h5 .pill{font-weight:400}
+.agent .xnote{margin:0 0 10px}.agent .xnote a{color:var(--acc-ink)}.agst{margin:0 0 8px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.agst .warn{color:var(--late-ink)}
+.agrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.agrow code{flex:1;font-size:13px;min-width:120px}
+.agsc{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px;margin:0 0 12px}.agsc label{display:flex;gap:6px;align-items:center;cursor:pointer}.agsc input{accent-color:var(--acc)}
+.agsnip{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}.agsnip pre{flex:1;margin:0;font-size:12px;background:var(--hover);padding:10px;border-radius:8px;white-space:pre-wrap;word-break:break-all;user-select:text}
+.aglog{font-size:12px;color:var(--mute);margin:0 0 10px}.aglog summary{cursor:pointer}.aglog>div{max-height:110px;overflow:auto;margin-top:6px;font-variant-numeric:tabular-nums}
+#agentMark{color:var(--acc-ink)}#agentMark.warn{color:var(--late-ink)}.unsync .byag{display:block;color:var(--mute);font-size:12px;margin-top:2px}
 .xnote{margin:-4px 0 12px;font-size:12px;color:var(--mute)}.xnote:empty{display:none}.xnote.warn{color:var(--acc-ink)}
 #xRow.off{opacity:.5;pointer-events:none}
 .row .tm{font-variant-numeric:tabular-nums;color:var(--acc-ink);font-weight:600;font-size:12px;margin-right:7px}
@@ -359,6 +366,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
   <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button></span>
   <button class="ib" id="loadBtn" title="Load: open tasks per day" aria-label="Load"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-4M11 16V7M15 16v-6M19 16v-9"/></svg></button>
   <button class="ib" id="refresh" title="Refresh: get the latest from Google Tasks (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+  <button class="ib" id="agentMark" aria-label="Agent access" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v2M15 13v2"/><circle cx="12" cy="3.5" r="1"/></svg></button>
   <button class="ib gbtn" id="syncBtn" aria-label="Sync with Google"><span class="prog" aria-hidden="true"><i></i></span><svg class="g" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span class="sbadge" hidden></span></button>
   <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="ib add" id="addBtn" title="New task (⌘N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New task</span></button>
@@ -422,6 +430,22 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
       <label class="fld side"><span>Briefing effort</span><select class="in" id="sBriefEffort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div>
     <label class="chk"><input type="checkbox" id="sConfirmQuit"><span>Ask before quitting with unsynced changes</span></label>
     <label class="chk"><input type="checkbox" id="sHideTest"><span>Hide the “Tasker Testing” lists<small>Removes the development lists (any list named “Tasker Testing…”) from filters, the list picker, “All lists” views and the menu bar.</small></span></label>
+    <div class="agent" id="sAgent">
+      <h5>Agent access <span class="pill">add-on</span></h5>
+      <p class="xnote" id="sAgNote"></p>
+      <div id="sAgOff"><button type="button" class="btn" id="sAgGen">Generate token</button></div>
+      <div id="sAgOn" hidden>
+        <p class="agst"><span id="sAgState"></span> <button type="button" class="btn" id="sAgRestart" hidden>Start again</button></p>
+        <div class="agrow"><code id="sAgTok"></code><button type="button" class="btn" id="sAgCopy">Copy token</button><button type="button" class="btn" id="sAgRegen" title="Replace the token; the current one stops working">Regenerate</button><button type="button" class="btn" id="sAgRemove" title="Delete the token and stop the service">Remove</button></div>
+        <div class="agsc"><span>Agents may</span><label><input type="checkbox" id="sAgRead">Read</label><label><input type="checkbox" id="sAgWrite">Change</label><label title="Send the unsynced changes to Google Tasks"><input type="checkbox" id="sAgSync">Sync with Google</label></div>
+        <label class="fld side"><span>Port<small>On this computer only (127.0.0.1)</small></span><input class="in" type="number" id="sAgPort" min="1024" max="65535" step="1"></label>
+        <label class="fld side"><span>Public address<small>Only if a tunnel of yours carries the service further</small></span><input class="in" id="sAgHost" placeholder="None" spellcheck="false" autocapitalize="off"></label>
+        <label class="fld side"><span>Connect</span><select class="in" id="sAgFor"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="connector">claude.ai connector</option><option value="other">Another agent</option></select></label>
+        <div class="agsnip"><pre id="sAgSnip"></pre><button type="button" class="btn" id="sAgSnipCopy">Copy</button></div>
+        <details class="aglog"><summary>Latest calls</summary><div id="sAgLog"></div></details>
+      </div>
+      <p class="xnote warn" id="sAgMsg"></p>
+    </div>
     <div class="foot"><small id="sMsg"></small>
       <span style="display:flex;gap:8px"><button type="button" class="btn" id="sCancel">Cancel</button><button class="btn pri">Save</button></span></div>
   </form>
@@ -525,6 +549,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
 </div>
 <script src="engine.js"></script>
 <script src="google.js"></script>
+<script src="agent.js"></script>
 <script>
 {
 const E = window.TaskerEngine;
@@ -974,6 +999,7 @@ async function pushRun() {
   /* What is left: the records as they are now (with sync off, edits go on while this runs), less
      what was sent; see E.settle. */
   S.records = E.settle(S.records, r.results, r.made, snap); saveState();
+  LAST_PUSH = r;
   if (FILTERS.some(f => f.lists.some(x => r.made[x]))) {
     FILTERS = relist(x => r.made[x] || x); saveFilters().catch(() => {});
   }
@@ -1529,9 +1555,10 @@ function renderDetail() {
     ...(moved ? [['List', `<span class="was">${esc(listName(rec.listId))}</span> → ${esc(listName(t.listId))}`]] : [])]
     .map(([n, v]) => `<tr><th>${esc(n)}</th><td>${v}</td></tr>`).join('');
   const where = isLocal() ? 'saved' : 'synced';
+  const byAgent = agentTouched(t.key) ? '<small class="byag">Changed by an agent</small>' : '';
   const unsync = !t.pending ? '' : t.isNew
-    ? `<div class="unsync"><b>New task, not ${isLocal() ? 'saved' : 'in Google'} yet</b><div class="ub"><button type="button" class="btn" id="dRevert">Delete draft</button></div></div>`
-    : `<div class="unsync"><b>Not ${where} yet</b>${lines ? `<table>${lines}</table>` : ''}<div class="ub"><button type="button" class="btn" id="dRevert" title="Back to the version in ${isLocal() ? 'the saved file' : 'Google'}">Undo changes</button></div></div>`;
+    ? `<div class="unsync"><b>New task, not ${isLocal() ? 'saved' : 'in Google'} yet</b>${byAgent}<div class="ub"><button type="button" class="btn" id="dRevert">Delete draft</button></div></div>`
+    : `<div class="unsync"><b>Not ${where} yet</b>${byAgent}${lines ? `<table>${lines}</table>` : ''}<div class="ub"><button type="button" class="btn" id="dRevert" title="Back to the version in ${isLocal() ? 'the saved file' : 'Google'}">Undo changes</button></div></div>`;
   const dueText = k ? esc(dayLabel(k)) + (t.time ? ' · ' + esc(fmtTime(t.time)) : '') + (k < tk ? ' · overdue' : '') : 'No date';
   const extraPills = (t.repeat ? `<span class="pill${dot('repeat')}" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '');
   /* The deadline: a flag and its date, on the right of the due date's row. Under the two dates,
@@ -1956,6 +1983,7 @@ function openSettings() {
   fillScope($('#sTray'), 'All tasks with a date', SET.trayFilter);
   const ver = version();
   $('#sMsg').textContent = `Tasker${S.appLook && ver === 'dev' ? '' : ' ' + ver} · ` + (inFiles() ? 'saved in ' + shownPath('settings.json') : 'saved in this browser');
+  $('#sAgMsg').textContent = ''; agentUi();
   $('#ssheet').classList.add('open');
 }
 function settingsAccount() {
@@ -2912,6 +2940,7 @@ async function startLocal() {
   DIR = S.trying ? `${ROOT}/sample` : ROOT;
   S.firstRun = !S.trying && !(await hasRealData());
   await loadLocal(); recompute(); appMenu(); render();
+  agentLoad();   // the agent-access add-on: starts only if a token was generated
 }
 async function grant() {
   const st = await desktop.permissions.request(['full-access', 'menu-bar']).catch(e => { S.error = e.message; return null; });
@@ -3001,6 +3030,388 @@ function sampleData() {
 /* For the screenshots and videos (scripts/): the sample filters and settings, and a task changed
    both here and in "Google", so the next Sync shows the conflict dialog. */
 async function demoSetup(settings) { const d = exportData(); await applyImport({ ...d, filters: SAMPLE_FILTERS(), settings: { ...d.settings, ...settings } }); }
+/* ---------- agent access (an optional add-on, off by default; docs/AGENT-ACCESS.md) ----------
+   AI agents read and change the tasks through an MCP server. The server is a helper process
+   (agent.js: bridge) that Tasker starts while a token exists; each tool call arrives here as
+   agentCall(tool, args) and is done with the functions the window uses, so an agent's change is a
+   local edit like any other: shown at once, "not synced yet", undoable. Nothing here runs, and no
+   file is written, until a token is generated in Settings. */
+const AG = TaskerAgent, AGENT_PORT = 47800;
+let AGENT = null;                 // { token, scopes, port, host } while it is on; null: off
+let BRIDGE = null;                // the helper: { proc, state: 'starting' | 'ready' | 'error', error, buf }
+let LAST_PUSH = null;             // what the last sync sent (pushRun), for the sync tool's answer
+const AGENT_KEYS = new Set();     // the unsynced changes an agent made, by task key
+const AGENT_LOG = [];             // the latest calls, newest first (Settings shows them)
+const agentTouched = key => AGENT_KEYS.has(key) && !!S.records[key];
+const isDay = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && dayKey(keyDate(k)) === k;
+const agentSeen = t => !(SET.hideTesting && isTesting(t.listId));   // lists hidden in the window are hidden from agents
+
+/* A task as the tools return it: Google's field names, and what Tasker works out. */
+function agentTask(t) {
+  const next = t.repeat && dueOf(t) && t.status !== 'completed' ? E.R.next(t.repeat, dueOf(t)) : null;
+  return JSON.parse(JSON.stringify({
+    id: t.key, taskListId: t.listId, taskList: listName(t.listId), title: t.title || '', description: t.notes || undefined,
+    scheduledDate: dueOf(t) || undefined, scheduledTime: t.time || undefined,
+    recurrenceRule: t.repeat || undefined, repeats: t.repeat ? repeatText(t.repeat) : undefined, nextOccurrence: next || undefined,
+    deadlineDate: t.deadline || undefined, completed: t.status === 'completed',
+    place: placeOf(t) || undefined, conflict: conflict(t) || undefined,
+    unsynced: t.isNew ? 'new' : t.pending ? 'changed' : undefined,
+    link: t.webViewLink?.startsWith('https://') ? t.webViewLink : undefined,
+  }));
+}
+function agentArgs(tool, args) {
+  const spec = AG.TOOLS.find(t => t.name === tool);
+  if (!spec) throw new Error(`Unknown tool: ${tool}`);
+  if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('The arguments must be an object.');
+  const props = spec.inputSchema.properties;
+  for (const k of Object.keys(args)) if (!(k in props)) throw new Error(`${tool} has no argument "${k}". It takes: ${Object.keys(props).join(', ') || 'none'}.`);
+  for (const k of spec.inputSchema.required) if (args[k] == null) throw new Error(`${tool} needs "${k}".`);
+  return args;
+}
+const agentDay = (a, k) => {
+  if (a[k] === null) return null;
+  if (!isDay(a[k])) throw new Error(`"${k}" must be a day as YYYY-MM-DD${/^\d{4}-\d{2}-\d{2}$/.test(a[k]) ? `; ${a[k]} is not a day` : ''}.`);
+  return a[k];
+};
+function agentList(id) {
+  const l = shownLists().find(x => x.id === id);
+  if (!l) throw new Error(`No list with the id "${id}". list_task_lists gives the lists.`);
+  return l;
+}
+function agentFind(id) {
+  const t = S.tasks.find(x => x.key === id && agentSeen(x));
+  if (!t) throw new Error('No task with that id. The id changes when a task made here is first synced, or the task is gone: find it with list_tasks.');
+  return t;
+}
+const agentWritable = () => { if (googleBusy()) throw new Error('A sync is running: wait a few seconds and call again.'); };
+const agentIdle = () => {
+  if (S.firstRun || S.needsAccess) throw new Error('Tasker is not set up yet: the person has to finish that in its window.');
+  if (S.syncRun || S.syncing || S.loading) throw new Error('A sync is running: wait a few seconds and call again.');
+};
+function agentApply(recs, key) {
+  if (setRecords(recs) === false) throw new Error('A sync is running: wait a few seconds and call again.');
+  if (key) AGENT_KEYS.add(key);
+}
+/* What a create or update call asks for, checked, as the fields of a task (the editor's rules;
+   for the two dates, docs/DEADLINES.md). t: the task being changed, null for a new one. */
+function agentFields(t, a) {
+  const has = k => a[k] !== undefined, next = {};
+  const text = k => { if (typeof a[k] !== 'string') throw new Error(`"${k}" must be text.`); return a[k]; };
+  if (has('title')) { next.title = text('title').replace(/\s+/g, ' ').trim(); if (!next.title) throw new Error('A task needs a title.'); if (next.title.length > 1024) throw new Error('The title is too long: Google Tasks takes up to 1,024 characters.'); }
+  if (has('description')) { next.notes = a.description === null ? '' : text('description'); if (next.notes.length > 8192) throw new Error('The description is too long: Google Tasks takes up to 8,192 characters.'); }
+  if (has('taskListId')) next.listId = agentList(a.taskListId).id;
+  const cur = { due: t ? dueOf(t) : null, time: t?.time || null, repeat: t?.repeat || null, deadline: t?.deadline || null };
+  let due = has('scheduledDate') ? agentDay(a, 'scheduledDate') : cur.due, { time, repeat, deadline } = cur;
+  const extras = ['scheduledTime', 'recurrenceRule', 'deadlineDate'].filter(has);
+  if (extras.length && !extrasOk()) throw new Error(`${extras.join(', ')} can't be changed right now: Google's service for times, repeats and deadlines can't be reached. Other fields still work.`);
+  if (has('scheduledTime')) {
+    if (a.scheduledTime !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(a.scheduledTime)) throw new Error('"scheduledTime" must be a time as HH:MM, 24 hours (09:30, 14:00).');
+    time = a.scheduledTime;
+  }
+  if (has('recurrenceRule')) {
+    if (a.recurrenceRule !== null && !E.R.parse(text('recurrenceRule'))) throw new Error(`"${a.recurrenceRule}" is not a repeat rule Tasker knows. Examples: FREQ=DAILY, FREQ=WEEKLY;BYDAY=MO,FR, FREQ=MONTHLY;BYMONTHDAY=8, FREQ=YEARLY.`);
+    repeat = a.recurrenceRule;
+  }
+  if (has('deadlineDate')) deadline = agentDay(a, 'deadlineDate');
+  if (!due) {
+    if (has('scheduledTime') && time) throw new Error('A time needs a due date (scheduledDate).');
+    if (repeat) throw new Error(has('recurrenceRule') ? 'A repeat needs a due date (scheduledDate): its first time.' : 'A repeating task keeps its due date. Stop the repeat first (recurrenceRule: null).');
+    time = null;
+  }
+  if (repeat && deadline) throw new Error('A repeating task can\'t have a deadline (Google Tasks doesn\'t allow one). Remove one of the two.');
+  const how = a.ifAfterDeadline ?? 'refuse';
+  if (!['refuse', 'align', 'allow'].includes(how)) throw new Error('"ifAfterDeadline" is "refuse", "align" or "allow".');
+  /* Asked once per crossing, as in the window: a task already due after its deadline moves to
+     another such day without a question. Here a changed deadline is asked about too. */
+  const was = !!cur.due && !!cur.deadline && cur.due > cur.deadline;
+  if ((has('scheduledDate') || has('deadlineDate')) && due && deadline && due > deadline && !(was && !has('deadlineDate'))) {
+    if (how === 'refuse') throw new Error(`The due date, ${due}, would be after its deadline, ${deadline}. Nothing was changed. Choose with ifAfterDeadline: "align" makes the due date ${deadline}; "allow" keeps both, and Tasker warns the person. Or give another date.`);
+    if (how === 'align') {
+      if (deadline < todayKey()) throw new Error(`The deadline, ${deadline}, has passed, so the due date can't be aligned to it. Give the task a new deadline, or pass ifAfterDeadline: "allow".`);
+      due = deadline;
+    }
+  }
+  if (due !== cur.due) next.due = due;
+  if (extrasOk()) {
+    /* As Google will store it (Weekly gets its weekday); an unchanged rule stays as it was. */
+    if (has('recurrenceRule') && repeat) repeat = cur.repeat && E.R.complete(cur.repeat, due) === E.R.complete(repeat, due) ? cur.repeat : E.R.complete(repeat, due);
+    if (time !== cur.time) next.time = time;
+    if (repeat !== cur.repeat) next.repeat = repeat;
+    if (deadline !== cur.deadline) next.deadline = deadline;
+  }
+  return next;
+}
+function agentStatus() {
+  const change = { create: 'new', update: 'changed', delete: 'deleted', list: 'new list', dellist: 'list deleted' };
+  return JSON.parse(JSON.stringify({
+    today: todayKey(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, syncWithGoogle: !isLocal(),
+    syncing: !!(S.syncRun || S.syncing || S.loading),
+    unsynced: Object.values(S.records).map(r => ({ id: r.key, title: S.tasks.find(t => t.key === r.key)?.title ?? r.changes?.title ?? r.base?.title ?? '', change: change[r.kind] || r.kind, ...(agentTouched(r.key) && { byAgent: true }) })),
+    conflicts: S.conflicts.length, lastRead: S.lastLoad ? new Date(S.lastLoad).toISOString() : undefined,
+    timesAndDeadlines: extrasOk(),
+  }));
+}
+const AGENT_TOOLS = {
+  guide: () => AG.guide(),
+  list_task_lists: () => ({ taskLists: shownLists().map(l => ({ id: l.id, title: lname(l), open: S.tasks.filter(t => t.listId === l.id && t.status !== 'completed').length })) }),
+  list_filters: () => ({ filters: FILTERS.map(f => { const c = filterCounts(f); return { id: f.id, name: f.name, open: c.open, dueNow: c.due }; }) }),
+  list_tasks(a) {
+    let f = null;
+    if (a.taskListId !== undefined) agentList(a.taskListId);
+    if (a.filterId !== undefined && !(f = FILTERS.find(x => x.id === a.filterId))) throw new Error(`No filter with the id "${a.filterId}". list_filters gives the filters.`);
+    const from = a.from === undefined ? null : agentDay(a, 'from'), to = a.to === undefined ? null : agentDay(a, 'to');
+    const words = a.text == null ? '' : String(a.text).toLowerCase().trim();
+    const limit = a.limit === undefined ? 100 : a.limit;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error('"limit" is a whole number from 1 to 500.');
+    const all = S.tasks.filter(t => t.status !== 'completed' && agentSeen(t) && (!f || matchF(f, t)) && (a.taskListId === undefined || t.listId === a.taskListId)
+      && (!from || (placeOf(t) && placeOf(t) >= from)) && (!to || (placeOf(t) && placeOf(t) <= to))
+      && (!words || `${t.title || ''}\n${t.notes || ''}`.toLowerCase().includes(words))).sort(byDue);
+    return { tasks: all.slice(0, limit).map(agentTask), ...(all.length > limit && { more: all.length - limit }) };
+  },
+  get_task: a => agentTask(agentFind(a.id)),
+  create_task(a) {
+    agentWritable();
+    const next = agentFields(null, a), listId = next.listId || shownLists()[0]?.id;
+    if (!listId) throw new Error('No task list is loaded yet.');
+    const r = E.create(S.records, { notes: '', due: null, ...next, listId, status: 'needsAction' });
+    agentApply(r.records, r.key);
+    return agentTask(agentFind(r.key));
+  },
+  update_task(a) {
+    agentWritable();
+    const t = agentFind(a.id);
+    if (!Object.keys(a).some(k => k !== 'id' && k !== 'ifAfterDeadline')) throw new Error('Nothing to change: give at least one field.');
+    agentApply(E.edit(S.records, t, { ...t, ...agentFields(t, a) }), t.key);
+    return agentTask(agentFind(t.key));
+  },
+  complete_task(a) {
+    agentWritable();
+    const t = agentFind(a.id);
+    if (a.completed !== undefined && typeof a.completed !== 'boolean') throw new Error('"completed" is true or false.');
+    agentApply(E.edit(S.records, t, { ...t, status: a.completed === false ? 'needsAction' : 'completed' }), t.key);
+    return agentTask(agentFind(t.key));
+  },
+  delete_task(a) {
+    agentWritable();
+    const t = agentFind(a.id), google = !isLocal() && !t.isNew, rep = !!t.repeat && !t.isNew;
+    agentApply(E.deleteTask(S.records, t, { series: !(google && rep) || a.series === true }), t.key);
+    if (S.sel === t.key) { S.sel = null; render(); }
+    return { deleted: true, id: t.key, title: t.title || '', note: t.isNew ? 'It was never synced, so it is gone.'
+      : !google ? 'It is deleted.'
+      : `It is hidden in Tasker now and is deleted from Google at the next sync${rep ? (a.series === true ? ', with the rest of its series' : '; Google then makes the next occurrence') : ''}. Until then, undo_changes brings it back.` };
+  },
+  undo_changes(a) {
+    agentWritable();
+    const rec = S.records[a.id];
+    if (!rec || !['create', 'update', 'delete'].includes(rec.kind)) { agentFind(a.id); throw new Error('That task has no unsynced change.'); }
+    agentApply(E.revert(S.records, a.id));
+    return rec.kind === 'create' ? { removed: true, id: a.id, note: 'It was only made here and never synced, so it is gone.' } : agentTask(agentFind(a.id));
+  },
+  sync_status: () => agentStatus(),
+  async refresh() {
+    agentIdle();
+    api().retryMcp?.();
+    if (!(await refresh('auto'))) throw new Error('Google could not be read: ' + (S.error || 'try again.'));
+    return agentStatus();
+  },
+  /* The Sync button's steps, without its dialog: conflicts stop it and stay for the person. */
+  async sync() {
+    agentIdle();
+    const none = { sent: 0, failed: [], ids: [], stillUnsynced: 0 };
+    if (!nPending()) { S.syncRun = true; render(); try { if (!(await refresh('auto'))) throw new Error('Google could not be read: ' + (S.error || 'try again.')); } finally { S.syncRun = false; render(); } return none; }
+    S.syncRun = true; setProg(.03); render();
+    let ok; try { ok = await refresh('auto'); } finally { S.syncRun = false; }
+    if (!ok || S.conflicts.length) {
+      setProg(null); render();
+      throw new Error(!ok ? 'Google could not be read, so nothing was sent: ' + (S.error || 'try again.')
+        : `${plural(S.conflicts.length, 'task')} changed in Google and here: ${S.conflicts.map(c => `“${S.tasks.find(t => t.key === c.key)?.title || '(untitled)'}”`).join(', ')}. Nothing was sent. The person chooses which version to keep in Tasker (Review), then syncs.`);
+    }
+    setProg(.15); LAST_PUSH = null;
+    await push();
+    const res = LAST_PUSH?.results || [];
+    for (const x of res) if (x.ok) AGENT_KEYS.delete(x.key);
+    return { sent: res.filter(x => x.ok).length, failed: res.filter(x => !x.ok).map(x => ({ id: x.key, error: x.error })),
+      ids: res.filter(x => x.ok && x.to && x.to !== x.key).map(x => ({ from: x.key, to: x.to })), stillUnsynced: nPending() };
+  },
+};
+async function agentCall(tool, args = {}) {
+  if (!AGENT_TOOLS[tool]) throw new Error(`Unknown tool: ${tool}`);
+  if (tool !== 'guide' && (S.firstRun || S.needsAccess)) throw new Error('Tasker is not set up yet: the person has to finish that in its window.');
+  return AGENT_TOOLS[tool](agentArgs(tool, args));
+}
+
+/* ---- the token, the helper and the Settings section ---- */
+const AGENT_DOCS = GITHUB + '/blob/main/docs/AGENT-ACCESS.md';
+let AGENT_DEFAULT_PORT = AGENT_PORT;
+const agentAvail = () => !!(desktop?.fs && desktop?.childProcess && ROOT);
+const agentBase = () => `http://127.0.0.1:${AGENT.port}`;
+const agentMask = tok => tok.slice(0, 4) + '••••••••' + tok.slice(-4);
+const fitPort = p => Number.isInteger(+p) && +p >= 1024 && +p <= 65535 ? +p : null;
+/* A public address as typed, down to its host name; null when it is none. */
+const fitHost = s => { const h = String(s || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, ''); return !h ? '' : /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(h) ? h : null; };
+function agentToken() {
+  const b = crypto.getRandomValues(new Uint8Array(32));
+  return 'tsk_' + btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+/* agent.json: in Tasker's folder (never the sample's), apart from settings.json so that no export
+   or backup carries the token, and readable by the person only. */
+async function agentSave() {
+  const file = `${ROOT}/agent.json`;
+  if (!AGENT) { await desktop.fs.rm(file, { force: true }).catch(() => {}); await desktop.fs.rm(`${ROOT}/agent-bridge.mjs`, { force: true }).catch(() => {}); return; }
+  await desktop.fs.mkdir(ROOT, { recursive: true });
+  if (!(await desktop.fs.exists(file).catch(() => false))) await desktop.fs.writeFile(file, '', 'utf8');
+  if (PLATFORM !== 'win32') await desktop.childProcess.exec(`chmod 600 '${file.replace(/'/g, `'\\''`)}'`).catch(() => {});
+  await desktop.fs.writeFile(file, JSON.stringify(AGENT, null, 2), 'utf8');
+}
+/* At start: on only if a token was generated before. */
+async function agentLoad() {
+  agentStop(); AGENT = null;
+  if (agentAvail()) try {
+    const a = JSON.parse(await desktop.fs.readFile(`${ROOT}/agent.json`, 'utf8'));
+    if (typeof a?.token === 'string' && a.token.length >= 20) AGENT = { token: a.token, scopes: AG.SCOPES.filter(s => a.scopes?.includes(s)), port: fitPort(a.port) || AGENT_PORT, host: fitHost(a.host) || '' };
+  } catch {}
+  if (AGENT) { agentTrimLog(); await agentStart(); }
+  agentUi();
+}
+async function findNode() {
+  const home = await desktop.os.homedir(), exists = p => desktop.fs.exists(p).catch(() => false);
+  const out = async cmd => (await desktop.childProcess.exec(cmd).catch(() => null))?.stdout || '';
+  if (PLATFORM === 'win32') {
+    const p = (await out('where node')).split(/\r?\n/).map(l => l.trim()).find(l => /\.exe$/i.test(l));
+    if (p) return p;
+  } else {
+    for (const d of ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', `${home}/.local/bin`, `${home}/.volta/bin`, '/home/linuxbrew/.linuxbrew/bin']) if (await exists(d + '/node')) return d + '/node';
+    for (const sh of PLATFORM === 'linux' ? ['bash -lc', 'bash -ic'] : ['/bin/zsh -lc', '/bin/zsh -ic']) {
+      const p = (await out(`${sh} "command -v node"`)).split('\n').map(l => l.trim()).filter(l => l.startsWith('/')).pop();
+      if (p) return p;
+    }
+  }
+  throw new Error('Node.js was not found. Agent access needs it: install it from nodejs.org, then choose Start again.');
+}
+const agentWrite = (b, m) => b.proc?.stdin.write(JSON.stringify(m) + '\n').catch(() => {});
+/* The helper's configuration; sent again whenever the token, scopes, port or address change (it
+   moves to a new port without a restart). */
+function agentConfig() {
+  const b = BRIDGE; if (!b?.proc || !AGENT) return;
+  if (b.port !== AGENT.port) { b.state = 'starting'; b.error = null; }
+  agentWrite(b, { type: 'config', port: AGENT.port, token: AGENT.token, scopes: AGENT.scopes, hosts: AGENT.host ? [AGENT.host] : [],
+    tools: AG.TOOLS.map(({ name, scope, description, inputSchema }) => ({ name, scope, description, inputSchema })), instructions: AG.INSTRUCTIONS, guide: AG.guide(), version: version() });
+}
+async function agentStart() {
+  agentStop();
+  if (!AGENT || !agentAvail()) return;
+  const b = BRIDGE = { proc: null, state: 'starting', error: null, buf: '', port: null };
+  const down = msg => { if (BRIDGE !== b) return; b.state = 'error'; b.error = msg; b.proc = null; agentUi(); };
+  try {
+    const node = await findNode(), file = `${ROOT}/agent-bridge.mjs`;
+    await desktop.fs.mkdir(ROOT, { recursive: true });
+    await desktop.fs.writeFile(file, AG.bridgeSource(), 'utf8');
+    if (BRIDGE !== b) return;
+    const p = b.proc = desktop.childProcess.spawn(node, [file]);
+    p.stdout.on('data', c => {
+      b.buf += c;
+      for (let i; (i = b.buf.indexOf('\n')) >= 0;) { const line = b.buf.slice(0, i); b.buf = b.buf.slice(i + 1); if (line.trim()) agentMessage(b, line); }
+    });
+    p.stderr.on('data', c => console.warn('agent helper:', c));
+    p.on('error', e => down(e.message));
+    p.on('exit', code => down(`The helper stopped${code ? ` (code ${code})` : ''}.`));
+    agentConfig();
+  } catch (e) { down(e.message); }
+  agentUi();
+}
+function agentStop() {
+  const b = BRIDGE; BRIDGE = null;
+  if (b?.proc) { const p = b.proc; b.proc = null; Promise.resolve(p.kill()).catch(() => {}); }
+}
+function agentMessage(b, line) {
+  let m; try { m = JSON.parse(line); } catch { return; }
+  if (BRIDGE !== b) return;
+  if (m.type === 'ready') { b.state = 'ready'; b.error = null; b.port = m.port; agentUi(); }
+  else if (m.type === 'error') { b.state = 'error'; b.error = m.message; b.port = null; agentUi(); }
+  else if (m.type === 'log') agentLog(m);
+  else if (m.type === 'call') agentCall(m.tool, m.args).then(result => agentWrite(b, { type: 'result', id: m.id, result }), e => agentWrite(b, { type: 'result', id: m.id, error: e.message || String(e) }));
+}
+/* One line per call or refusal: when, which tool, how it ended. Never the token or task text. */
+function agentLog(m) {
+  const e = { at: new Date().toISOString(), ...(m.tool && { tool: m.tool }), ...(m.refused ? { refused: m.refused } : { ok: !!m.ok, ms: m.ms }) };
+  AGENT_LOG.unshift(e); AGENT_LOG.length = Math.min(AGENT_LOG.length, 50);
+  if (agentAvail()) desktop.fs.appendFile(`${ROOT}/agent-log.jsonl`, JSON.stringify(e) + '\n', 'utf8').catch(() => {});
+  if ($('#ssheet').classList.contains('open')) agentLogUi();
+}
+async function agentTrimLog() {
+  try {
+    const file = `${ROOT}/agent-log.jsonl`, lines = (await desktop.fs.readFile(file, 'utf8')).split('\n').filter(Boolean);
+    if (lines.length > 1000) await desktop.fs.writeFile(file, lines.slice(-1000).join('\n') + '\n', 'utf8');
+  } catch {}
+}
+/* What to give an agent. masked: as shown on screen; Copy gives the real token. */
+function agentSnippet(kind, masked = false) {
+  if (!AGENT) return '';
+  const tok = masked ? agentMask(AGENT.token) : AGENT.token, local = agentBase() + '/mcp', pub = AGENT.host ? `https://${AGENT.host}/mcp` : null;
+  if (kind === 'claude') return `claude mcp add --transport http tasker ${local} --header "Authorization: Bearer ${tok}"` + (pub ? `\n\n# From another computer:\nclaude mcp add --transport http tasker ${pub} --header "Authorization: Bearer ${tok}"` : '');
+  if (kind === 'codex') return `# In ~/.codex/config.toml\n[mcp_servers.tasker]\nurl = "${local}"${pub ? `   # from another computer: ${pub}` : ''}\nbearer_token_env_var = "TASKER_TOKEN"\n\n# In your shell profile\nexport TASKER_TOKEN="${tok}"`;
+  if (kind === 'connector') return pub ? `Name: Tasker\nRemote MCP server URL: ${pub}\nRequest header name: Authorization\nRequest header value: Bearer ${tok}`
+    : 'A claude.ai connector reaches Tasker over the internet, so it needs a public address: set up a tunnel (see the documentation), then enter its name above.';
+  return `MCP endpoint (Streamable HTTP): ${pub || local}\nHeader: Authorization: Bearer ${tok}\nInstructions for the agent: GET ${pub ? `https://${AGENT.host}` : agentBase()}/llms.txt (same header), or the "guide" tool`;
+}
+function agentLogUi() {
+  const when = iso => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  const why = { token: 'wrong or missing token', scope: 'scope not allowed', origin: 'call from a web page', host: 'unknown address' };
+  $('#sAgLog').innerHTML = AGENT_LOG.length ? AGENT_LOG.slice(0, 20).map(e => `<div>${esc(when(e.at))} · ${esc(e.tool || 'request')} · ${e.refused ? 'refused: ' + esc(why[e.refused] || e.refused) : e.ok ? 'done' : 'failed'}</div>`).join('') : 'No calls yet.';
+}
+/* The Settings section and the toolbar mark, as things are now. */
+function agentUi() {
+  const mark = $('#agentMark'), bad = !!AGENT && BRIDGE?.state !== 'ready' && BRIDGE?.state !== 'starting';
+  mark.hidden = !AGENT; mark.classList.toggle('warn', bad);
+  mark.title = !AGENT ? '' : bad ? 'Agent access is on, but not running: ' + (BRIDGE?.error || 'stopped') : `Agent access is on: programs that have the token can ${AGENT.scopes.includes('write') ? 'read and change' : 'read'} your tasks`;
+  $('#sAgNote').innerHTML = `An add-on, off unless you turn it on: AI agents such as Claude Code can then read and change your tasks through a small service on ${esc(here())}, with a token. Tasker doesn't need it. ${agentAvail() ? '' : '<b>It works in the installed app only.</b> '}<a href="${AGENT_DOCS}" target="_blank" rel="noopener">How it works</a>`;
+  $('#sAgOff').hidden = !!AGENT; $('#sAgOn').hidden = !AGENT; $('#sAgGen').disabled = !agentAvail();
+  if (!AGENT) return;
+  const st = $('#sAgState');
+  st.classList.toggle('warn', bad);
+  st.textContent = BRIDGE?.state === 'ready' ? `Running: ${agentBase()}/mcp` : BRIDGE?.state === 'starting' ? 'Starting…' : 'Not running: ' + (BRIDGE?.error || 'stopped.');
+  $('#sAgRestart').hidden = !bad;
+  $('#sAgTok').textContent = agentMask(AGENT.token);
+  $('#sAgRead').checked = AGENT.scopes.includes('read'); $('#sAgWrite').checked = AGENT.scopes.includes('write'); $('#sAgSync').checked = AGENT.scopes.includes('sync');
+  if (document.activeElement !== $('#sAgPort')) $('#sAgPort').value = AGENT.port;
+  if (document.activeElement !== $('#sAgHost')) $('#sAgHost').value = AGENT.host;
+  $('#sAgSnip').textContent = agentSnippet($('#sAgFor').value, true);
+  agentLogUi();
+}
+/* Everything in the section applies at once (the token is not a setting that Save writes). */
+async function agentSet(change) {
+  $('#sAgMsg').textContent = '';
+  AGENT = { ...AGENT, ...change };
+  try { await agentSave(); } catch (e) { $('#sAgMsg').textContent = 'Not saved: ' + e.message; }
+  agentConfig(); agentUi();
+}
+$('#sAgGen').onclick = async () => {
+  if (!agentAvail()) return;
+  if (!(await ask('Turn agent access on?', `Tasker starts a small service on ${here()}. Any program that has the token can read and change your tasks through it. Agents can't sync with Google unless you allow that too. You can turn it off here at any time.`,
+    [{ label: 'Cancel', value: false }, { label: 'Turn on', value: true, pri: true }]))) return;
+  AGENT = { token: agentToken(), scopes: ['read', 'write'], port: AGENT_DEFAULT_PORT, host: '' };
+  try { await agentSave(); } catch (e) { AGENT = null; $('#sAgMsg').textContent = 'Not turned on: ' + e.message; return agentUi(); }
+  agentUi(); await agentStart();
+};
+$('#sAgRegen').onclick = async () => {
+  if (await ask('Make a new token?', 'The current token stops working at once. Every agent that uses it needs the new one.', [{ label: 'Cancel', value: false }, { label: 'Regenerate', value: true, pri: true }])) await agentSet({ token: agentToken() });
+};
+$('#sAgRemove').onclick = async () => {
+  if (!(await ask('Turn agent access off?', 'The token is deleted and the service stops. Agents can no longer reach your tasks; changes they made stay.', [{ label: 'Cancel', value: false }, { label: 'Turn off', value: true, danger: true }]))) return;
+  agentStop(); AGENT = null; AGENT_LOG.length = 0; $('#sAgMsg').textContent = '';
+  await agentSave().catch(() => {}); agentUi();
+};
+$('#sAgRestart').onclick = () => agentStart();
+const copyText = (text, by) => navigator.clipboard.writeText(text).then(() => toast('Copied', by), () => toast('Could not copy', by));
+$('#sAgCopy').onclick = e => copyText(AGENT.token, e.currentTarget);
+$('#sAgSnipCopy').onclick = e => copyText(agentSnippet($('#sAgFor').value), e.currentTarget);
+$('#sAgFor').onchange = () => agentUi();
+for (const [id, scope] of [['#sAgRead', 'read'], ['#sAgWrite', 'write'], ['#sAgSync', 'sync']])
+  $(id).onchange = e => agentSet({ scopes: AG.SCOPES.filter(s => s === scope ? e.target.checked : AGENT.scopes.includes(s)) });
+$('#sAgPort').onchange = e => { const p = fitPort(e.target.value); if (!p) { $('#sAgMsg').textContent = 'The port is a number from 1024 to 65535.'; e.target.value = AGENT.port; return; } agentSet({ port: p }); };
+$('#sAgHost').onchange = e => { const h = fitHost(e.target.value); if (h === null) { $('#sAgMsg').textContent = 'The public address is a host name, such as tasks.example.com.'; return; } e.target.value = h; agentSet({ host: h }); };
+$('#agentMark').onclick = () => openSettings();
+
 function demoConflict() {
   const t = S.tasks.find(x => x.title.startsWith('Book flights'));
   setRecords(E.edit(S.records, t, { ...t, title: 'Book flights for the March conference (aisle seats)' }));
@@ -3026,7 +3437,7 @@ async function sample() {
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
   const real = fn => () => { const sm = S.sample; S.sample = false; return fn().finally(() => { S.sample = sm; }); };   // run as outside the preview
-  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();
