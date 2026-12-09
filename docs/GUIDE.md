@@ -67,7 +67,10 @@ own tasks wait untouched, unsynced changes included.
 - **Move a date quickly:** an overdue task has **+0** (today), **+1**, **+2** and **+7** buttons on
   the right, counted in days from today; a task due today has **+1**, **+2** and **+7**. A task due later has
   arrows instead, counted from its own day: **‹** and **›** move it a day earlier or later, **«**
-  and **»** a week (an arrow that would lead before today is left out). Or **drag** a task onto another day's heading or tasks (near the list's top or bottom edge, it
+  and **»** a week. No arrow leads before today: **«** is there from two days out, and moves the
+  task to today when a week earlier would be in the past (its tooltip says so). While a task's
+  details are open, the list has less room, and these buttons show only on the row under the
+  pointer and on the selected one; with the details closed, every row shows them. Or **drag** a task onto another day's heading or tasks (near the list's top or bottom edge, it
   scrolls);
   onto **Without Due Date** removes its date (not for a repeating task, which keeps one).
 - **Several tasks at once:** ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task,
