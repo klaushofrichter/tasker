@@ -477,7 +477,8 @@ const { sleep, check, boot } = require('./helpers.cjs');
       check(/^A day earlier: \S/.test(mv(-1).title) && mv(-1).getAttribute('aria-label') === 'A day earlier', 'an arrow names its day, and what it does');
       mv(-1).click(); await sleep(20);
       check(at() === T.addDays(tk, 6) && now().pending, '‹ moves it a day earlier, from its own day');
-      check(qa(rowOf(now())) === '‹,›,»', 'no « when a week earlier would be before today');
+      { const back = rowOf(now()).querySelector('.qa button');
+        check(qa(rowOf(now())) === '«,‹,›,»' && back.dataset.mv === tk && back.getAttribute('aria-label') === 'To today', 'less than a week out: « is still there, and leads to today'); }
       mv(7).click(); await sleep(20);
       check(at() === T.addDays(tk, 13), '» moves it a week later');
       mv(-7).click(); await sleep(20); mv(1).click(); await sleep(20); mv(1).click(); await sleep(20);
@@ -938,7 +939,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const qd = () => [...d.querySelectorAll('#detail .qa button')].map(b => b.textContent).join(',');
     check(qd() === '+0,+1,+2,+7', 'an overdue task\'s details have the quick moves too: +0, +1, +2, +7');
     d.querySelector('#detail .qa [data-mv]:nth-child(3)').click(); await sleep(20);
-    check(SS.tasks.find(x => x.key === t.key).due.slice(0, 10) === T.addDays(tk, 2) && SS.sel === t.key && qd() === '‹,›,»', '+2 there moves it two days on (a later task has the arrows), and it stays selected');
+    check(SS.tasks.find(x => x.key === t.key).due.slice(0, 10) === T.addDays(tk, 2) && SS.sel === t.key && qd() === '«,‹,›,»', '+2 there moves it two days on (two days out, the details have all four arrows), and it stays selected');
     const notes = () => $('#detail .notes');
     check(/No description/.test(notes().textContent), 'no description yet');
     notes().querySelector('p').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await sleep(10);

@@ -1216,9 +1216,13 @@ const MAIL_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" s
 const LINK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
 /* What every row of one render shares: today and the quick-move buttons. */
 const moveBtns = (tk, days, attr, cls, what) => `<span class="qa${cls}">${days.map(n => { const k = addDays(tk, n); return `<button type="button" data-${attr}="${k}" title="Move ${what}to ${esc(fmtLong(k))}">+${n}</button>`; }).join('')}</span>`;
-/* A later task's moves, counted from its own day: a week or a day earlier (never before today), a day or a week later. */
+/* A later task's moves, counted from its own day: a week or a day earlier, a day or a week later. Never before today:
+   less than a week out, « leads to today (from two days out; tomorrow, ‹ does that already). */
 const ARROWS = [[-7, '«', 'A week earlier'], [-1, '‹', 'A day earlier'], [1, '›', 'A day later'], [7, '»', 'A week later']];
-const arrowBtns = (due, tk) => `<span class="qa ar">${ARROWS.map(([n, sign, what]) => { const k = addDays(due, n); return k < tk ? '' : `<button type="button" data-mv="${k}" aria-label="${what}" title="${what}: ${esc(fmtLong(k))}">${sign}</button>`; }).join('')}</span>`;
+const arrowBtns = (due, tk) => `<span class="qa ar">${ARROWS.map(([n, sign, what]) => {
+  if (n === -7 && due < addDays(tk, 2)) return '';
+  const to = addDays(due, n), k = to < tk ? tk : to, say = to < tk ? 'To today' : what;
+  return `<button type="button" data-mv="${k}" aria-label="${say}" title="${say}: ${esc(fmtLong(k))}">${sign}</button>`; }).join('')}</span>`;
 function rowCtx(ck) {
   const tk = todayKey();
   return { ck, tk,
