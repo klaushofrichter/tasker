@@ -1,10 +1,10 @@
-// The agents video: Tasker's MCP server with Claude, other agents and Claude Duet. About a minute:
+// The agents video: Tasker's MCP server with Claude, other agents and Claude Duet. About 1¼ minutes:
 // the claude.ai and Duet screenshots (docs/images/claude-*.png) build up as the chat did.
 //   npm run video:agents   writes dist/video/tasker-agents.mp4 and a thumbnail
 // The narration is one file per scene in scripts/video/vo-agents/ (text: scripts/video/script-agents.md).
 import { startRecording, wait } from './record.mjs';
 
-const rec = await startRecording({ name: 'tasker-agents', stage: 'scripts/video/agents.html', vo: 'scripts/video/vo-agents', count: 7, thumbAt: 1.5 });
+const rec = await startRecording({ name: 'tasker-agents', stage: 'scripts/video/agents.html', vo: 'scripts/video/vo-agents', count: 7, thumbAt: 7 });
 const { S } = rec, scene = rec.scene;
 await rec.rolling();
 
@@ -15,13 +15,16 @@ async function reveal(id, steps, ms) { for (const f of steps) { await shot(id, f
 async function build(id, n, ms) { for (let s = 1; s <= n; s++) { await S(([id, s]) => stage.slide(id, s), [id, s]); if (s < n) await wait(ms / n); } }
 
 await scene(0, async () => {
-  await S(() => stage.card('<h1>Task<span class="acc">er</span> <span style="font-weight:300;color:#8a8190">+</span> Claude</h1><h2>Ask an AI agent about your Google Tasks</h2>'
-    + '<div class="end" style="margin-top:50px"><img class="thumb" src="../../docs/images/video-tour.png" alt=""><p style="margin:0;text-align:left">The first video:<br><b style="color:#1d1d1f">the Tasker tour</b><br>(linked below)</p></div>'));
+  await S(() => stage.intro(1));
+  await wait(3600);
+  await S(() => stage.intro(2));
+  await wait(2200);
+  await S(() => stage.intro(3));
 });
 await scene(1, async () => {
-  await S(() => stage.card(''));
-  await cap('Built with Claude, fast', 'Tasker is a Claude artifact');
-  await build('s-day', 4, 7000);
+  await S(() => stage.intro(0));
+  await cap('Built with Claude, fast', 'Claude artifacts are quick to change');
+  await build('s-day', 4, 6000);
 });
 await scene(2, async () => {
   await S(() => stage.slide(null));
@@ -43,7 +46,7 @@ await scene(5, async () => {
   await cap('Claude Duet: live, by voice', 'On the desktop and on the iPhone, with the sample tasks');
   await reveal('duet', [0.13, 0.27, 0.48, 0.65, 0.76, 0.88, 1], 6500);
   await S(() => stage.phone(true));
-}, 1);
+}, 3.5);
 await scene(6, async () => {
   await S(() => stage.phone(false)); await shot(null);
   await cap('Set it up', 'The agent access guide on GitHub');

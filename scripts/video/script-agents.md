@@ -1,6 +1,6 @@
 # Tasker + Claude: agents video, script
 
-About 1¼ minutes (1:13): Tasker's MCP server with Claude, other agents and Claude Duet. Made by
+About 1¼ minutes (1:11): Tasker's MCP server with Claude, other agents and Claude Duet. Made by
 `npm run video:agents`, which writes `dist/video/tasker-agents.mp4` (1920×1080, 30 fps) and
 `dist/video/tasker-agents-thumbnail.png`. The stage is `scripts/video/agents.html`: the claude.ai and
 Duet screenshots (`docs/images/claude-*.png`, real conversations on the sample tasks) build up step
@@ -9,8 +9,8 @@ made with Higgsfield (`seed_audio`, preset voice **Nadine**), as for the other t
 
 | # | Narration | On screen |
 | --- | --- | --- |
-| 1 | Tasker puts your Google Tasks on the desktop. Our first video shows its main features. This one is about something new: Claude can now work with your tasks. | Title card "Tasker + Claude", with the tour video's thumbnail and link |
-| 2 | Tasker is a Claude artifact, and that development cycle is really fast. We added an MCP server to the app within a single day. | The idea → MCP server → released, "all within one day" |
+| 1 | Tasker brings Google Tasks to the desktop, as a Claude artifact. This video shows how Claude can now work with your tasks. | "Tasker + Claude": the Tasker window, then a claude.ai chat about its tasks beside it; a note that the tour (the first video) is linked in the description |
+| 2 | Building with Claude artifacts is really fast. We added an MCP server to Tasker in just a few hours. | The idea → MCP server → released, "in just a few hours" |
 | 3 | Now you can ask Claude, or any other AI agent like Codex, what's on your plate today, and it answers from your own tasks. | claude.ai: what's on my plate today (`claude-today.png`), answered line by line |
 | 4 | It plans around deadlines, and notices when something is scheduled too late. | claude.ai: deadlines (`claude-deadlines.png`) |
 | 5 | And it adds tasks in plain words. They show up in Tasker right away, marked as the agent's change, until you sync. | claude.ai: two tasks added, with the tool calls (`claude-create.png`); then Tasker (`agent-created.png`) |
@@ -37,5 +37,5 @@ made with Higgsfield (`seed_audio`, preset voice **Nadine**), as for the other t
 >
 > The tasks in this video are sample data. Narration: AI voice.
 
-**Chapters:** 0:00 Intro · 0:13 Built in a day · 0:23 What's due today · 0:32 Deadlines ·
-0:39 Adding tasks · 0:50 Claude Duet · 1:01 Setup
+**Chapters:** 0:00 Intro · 0:10 Built in a few hours · 0:18 What's due today · 0:28 Deadlines ·
+0:34 Adding tasks · 0:45 Claude Duet · 0:59 Setup
