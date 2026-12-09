@@ -12,11 +12,11 @@ A Mac app for your tasks, with its own window and a menu-bar list of what is due
 Windows and Linux (new, see [Windows and Linux](#windows-and-linux)). Tasker is a
 [Claude artifact](https://claude.ai) that you install as an app from the Claude desktop app.
 
-| [![The Tasker tour, 1:55: watch on YouTube](docs/images/video-tour.png)](https://youtu.be/nZtocxRIBuk) | [![How Tasker works, 2:50: watch on YouTube](docs/images/video-how-it-works.png)](https://youtu.be/8R9EyHE3r5I) |
-| :---: | :---: |
-| **The tour** (2 minutes): what Tasker adds to Google Tasks | **How Tasker works** (2¾ minutes): the two Google APIs, refresh and sync, files to Google Drive, Google's quirks, setup |
+| [![The Tasker tour, 1:55: watch on YouTube](docs/images/video-tour.png)](https://youtu.be/nZtocxRIBuk) | [![How Tasker works, 2:50: watch on YouTube](docs/images/video-how-it-works.png)](https://youtu.be/8R9EyHE3r5I) | [![Tasker and Claude, 1:10: watch on YouTube](docs/images/video-agents.png)](https://youtu.be/LRVcWAODdJc) |
+| :---: | :---: | :---: |
+| **The tour** (2 minutes): what Tasker adds to Google Tasks | **How Tasker works** (2¾ minutes): the two Google APIs, refresh and sync, files to Google Drive, Google's quirks, setup | **Tasker and Claude** (1 minute): ask Claude, Codex or another AI agent about your tasks, by chat or by voice (Claude Duet) |
 
-The videos play on YouTube (Ctrl-click, or ⌘-click on a Mac, to open them in a new tab). Both show
+The videos play on YouTube (Ctrl-click, or ⌘-click on a Mac, to open them in a new tab). All three show
 made-up sample tasks.
 
 ## Why Tasker

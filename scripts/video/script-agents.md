@@ -1,6 +1,6 @@
 # Tasker + Claude: agents video, script
 
-About 1¼ minutes (1:11): Tasker's MCP server with Claude, other agents and Claude Duet. Made by
+About 1¼ minutes (1:10), on YouTube: https://youtu.be/LRVcWAODdJc: Tasker's MCP server with Claude, other agents and Claude Duet. Made by
 `npm run video:agents`, which writes `dist/video/tasker-agents.mp4` (1920×1080, 30 fps) and
 `dist/video/tasker-agents-thumbnail.png`. The stage is `scripts/video/agents.html`: the claude.ai and
 Duet screenshots (`docs/images/claude-*.png`, real conversations on the sample tasks) build up step
@@ -38,4 +38,4 @@ made with Higgsfield (`seed_audio`, preset voice **Nadine**), as for the other t
 > The tasks in this video are sample data. Narration: AI voice.
 
 **Chapters:** 0:00 Intro · 0:10 Built in a few hours · 0:18 What's due today · 0:28 Deadlines ·
-0:34 Adding tasks · 0:45 Claude Duet · 0:59 Setup
+0:34 Adding tasks · 0:45 Claude Duet · 0:58 Setup

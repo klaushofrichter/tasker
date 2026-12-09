@@ -1,6 +1,6 @@
 // The README's video thumbnails: each video's thumbnail with a play button and a "Watch on
 // YouTube" bar, so it's clear that a click opens YouTube (GitHub can't embed a player).
-//   node scripts/video/readme-thumbs.mjs   (after npm run video / video:tech)
+//   node scripts/video/readme-thumbs.mjs   (after npm run video / video:tech / video:agents)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const VIDEOS = [
   { thumb: 'dist/video/tasker-tour-thumbnail.png', out: 'docs/images/video-tour.png', label: 'Tour', length: '1:55' },
   { thumb: 'dist/video/tasker-how-it-works-thumbnail.png', out: 'docs/images/video-how-it-works.png', label: 'How it works', length: '2:50' },
+  { thumb: 'dist/video/tasker-agents-thumbnail.png', out: 'docs/images/video-agents.png', label: 'Claude and AI agents', length: '1:10' },
 ];
 
 const browser = await chromium.launch();

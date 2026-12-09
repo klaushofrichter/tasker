@@ -46,7 +46,7 @@ await scene(5, async () => {
   await cap('Claude Duet: live, by voice', 'On the desktop and on the iPhone, with the sample tasks');
   await reveal('duet', [0.13, 0.27, 0.48, 0.65, 0.76, 0.88, 1], 6500);
   await S(() => stage.phone(true));
-}, 3.5);
+}, 2.5);
 await scene(6, async () => {
   await S(() => stage.phone(false)); await shot(null);
   await cap('Set it up', 'The agent access guide on GitHub');
