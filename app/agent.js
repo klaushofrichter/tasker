@@ -210,6 +210,21 @@ Remove a deadline:
 {"name": "update_task", "arguments": {"id": "...", "deadlineDate": null}}
 \`\`\`
 
+## A task from an email
+
+Google's APIs can't link a task to an email the way Gmail's "Add to Tasks" does. Put the link in the
+description instead, on a line of its own, as \`Email: <subject> (<link>)\`:
+
+\`\`\`json
+{"name": "create_task", "arguments": {"title": "Pay the GitHub invoice", "description": "Email: GitHub, Inc.: $4.14 USD (https://mail.google.com/mail/?authuser=...#all/thread-f:...|msg-f:...)"}}
+\`\`\`
+
+- Use the link your email tool gives for the message (for example the \`viewUrl\` of a Gmail
+  connector), unchanged. Don't build one from ids or from the recipient's address: the email may
+  be in another account than the one it was sent to, and Gmail then opens the wrong mailbox.
+- Tasker shows such a task like one made in Gmail: an envelope after the title, and **Open in
+  Gmail** with the subject in the details. Google's apps show the link in the description.
+
 ## When a call fails
 
 The answer says why, and what to do. The common ones:

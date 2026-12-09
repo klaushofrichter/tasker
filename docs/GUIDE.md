@@ -94,6 +94,10 @@ own tasks wait untouched, unsynced changes included.
   or Chat get a link icon and **Open in Google Docs** or **Open in Google Chat**. Tasker keeps these
   links, also when you move the task to another list, but never creates new ones. Files attached in
   Google (Drive) show as **Attached file** links in the details.
+  A task whose description links to an email on a line of its own (`Email: subject
+  (https://mail.google.com/…)`) gets the envelope and **Open in Gmail** too. That is how an
+  [agent](AGENT-USE-CASES.md#a-task-from-an-email) links an email: Google's APIs can't make the real
+  Gmail link.
 - **Files:** drop files on a task's details (not on the list, so they never land on the wrong
   task). Tasker asks first, then uploads them to your Google Drive, into the **attachments**
   folder of Tasker's folder (named in **Settings**: "Tasker" in My Drive by default, made the

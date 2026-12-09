@@ -59,6 +59,26 @@ the next sync; until then they have the orange dot, and the details say **Change
 
 ![The two new tasks in Tasker, not synced yet and marked as an agent's](images/agent-created.png)
 
+## A task from an email
+
+With a Gmail connector on as well, Claude can make a task from an email: "Make a task to pay the
+GitHub invoice from yesterday's email." Google's APIs can't link a task to an email the way
+Gmail's **Add to Tasks** does, so the agent puts the link in the description instead, on a line of
+its own:
+
+```text
+Email: GitHub, Inc.: $4.14 USD (https://mail.google.com/mail/?authuser=…#all/thread-f:…|msg-f:…)
+```
+
+Tasker shows such a task like one made in Gmail: an envelope after the title, and **Open in
+Gmail** with the subject in the details. Gmail and the Google Tasks apps show it as a link in the
+description.
+
+The link must be the one the Gmail connector gives for the message (its `viewUrl`), unchanged.
+A link the agent puts together itself, from the message id and the address the email was sent to,
+can open the wrong account when you have several, and land on the inbox instead of the email.
+Tasker's agent guide tells agents this, so you don't have to.
+
 ## More to ask
 
 - "What did I plan for this week that has no deadline but should have one?"

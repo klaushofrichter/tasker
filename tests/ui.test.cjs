@@ -421,6 +421,20 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(T.FILTERS.every(f => f.lists.every(x => !x.startsWith('title:') || !SS.lists.some(l => l.title === x.slice(6)))), 'filters still point at their lists');
   }
   // where a task came from: the Gmail link is shown, kept, and moves with the task
+  // a link to an email in the description (as an agent makes one: Google's APIs can't set links) counts as from Gmail
+  {
+    const url = 'https://mail.google.com/mail/?authuser=alex@example.com#all/thread-f:18840|msg-f:18840';
+    const t = await addTask('Pay the GitHub invoice', T.todayKey());
+    T.setRecords(T.E.edit(T.S.records, t, { ...t, notes: `Due on the 15th.\nEmail: GitHub, Inc.: $4.14 USD (${url})` })); await sleep(20);
+    const row = rowOf(T.S.tasks.find(x => x.key === t.key));
+    check(!!row?.querySelector('.src svg') && /From Gmail: GitHub, Inc\.: \$4\.14 USD/.test(row.querySelector('.src').title), 'a Gmail link in the description: the envelope in the list, with the subject');
+    row.click(); await sleep(20);
+    const a = $('#detail a.srcl');
+    check(a?.getAttribute('href') === url && /Open in Gmail/.test(a.textContent) && /GitHub, Inc/.test(a.textContent), 'a Gmail link in the description: Open in Gmail in the details');
+    const plain = await addTask('No mail here'); T.setRecords(T.E.edit(T.S.records, plain, { ...plain, notes: 'See https://example.com/mail.google.com/x' })); await sleep(20);
+    check(!rowOf(T.S.tasks.find(x => x.key === plain.key))?.querySelector('.src'), 'another link is not taken for an email');
+    await dropTasks(t.key, plain.key);
+  }
   {
     const SS = T.S, st = SS.sampleStore.find(t => t.status !== 'completed' && SS.lists.some(l => l.id === t.listId));
     st.links = [{ type: 'email', description: 'Northwind: Q4 invoice and timesheet', link: 'https://mail.google.com/mail/u/0/#inbox/sample' }];

@@ -1211,10 +1211,15 @@ const FLAG_ICON = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" s
 const conflictKeys = () => new Set(S.conflicts.map(c => c.key));
 
 /* Where Google says a task came from: an email (links, from Gmail) or an assignment in Docs or Chat
-   (assignmentInfo). Google sets these and Tasker keeps them; it never makes new ones. */
+   (assignmentInfo). Google sets these and Tasker keeps them; it never makes new ones. Google's APIs
+   can't set them either, so an agent links an email in the description instead ("Email: subject
+   (https://mail.google.com/…)", see the agent guide); such a link counts as from Gmail too. */
 const SOURCE_NAME = { email: 'Gmail', DOCUMENT: 'Google Docs', SPACE: 'Google Chat' };
+const MAIL_LINK = /^[ \t]*(?:[-*][ \t]+)?(?:(.*?)[ \t]*\()?(https:\/\/mail\.google\.com\/mail\/[^\s)]+)\)?[ \t]*$/gm;
+const mailLinks = notes => [...(notes || '').matchAll(MAIL_LINK)].map(m => ({ kind: 'email', name: 'Gmail', text: (m[1] || '').replace(/^(?:e-?mail|from)\s*:\s*/i, ''), href: m[2], inNotes: true }));
 function sources(t) {
   const out = (t.links || []).filter(l => l?.link?.startsWith('https://')).map(l => ({ kind: l.type === 'email' ? 'email' : 'link', name: SOURCE_NAME[l.type] || 'the source', text: l.description || '', href: l.link }));
+  if (!out.some(x => x.kind === 'email')) out.push(...mailLinks(t.notes));
   const a = t.assignmentInfo;
   if (a?.linkToTask?.startsWith('https://')) out.push({ kind: 'assigned', name: SOURCE_NAME[a.surfaceType] || 'Google', text: a.surfaceType === 'DOCUMENT' ? 'Assigned to you in a document' : 'Assigned to you in Chat', href: a.linkToTask });
   return out;
@@ -1894,7 +1899,7 @@ function extrasUi() {
   if (!ok) { note = `Times, repeats and deadlines need Google's Tasks MCP server, which can't be reached right now${S.mcp?.error ? ': ' + S.mcp.error : '.'}`; warn = true; }
   else if (!rule && due && $('#fDeadline').value && $('#fDeadline').value < due) { note = 'The due date is after the deadline. Tasker lists the task under its deadline.'; warn = true; }
   else if (rule && !due) { note = 'A repeating task needs a due date: its first time.'; warn = true; }
-  else if (rule && t && !t.isNew && !t.repeat && api().canAddRepeat === false) { note = "Google can't make an existing task repeat, so Sync replaces this task with a new repeating one." + (sources(t).length ? ' The new task loses the link to where this one came from.' : ''); warn = true; }
+  else if (rule && t && !t.isNew && !t.repeat && api().canAddRepeat === false) { note = "Google can't make an existing task repeat, so Sync replaces this task with a new repeating one." + (sources(t).some(x => !x.inNotes) ? ' The new task loses the link to where this one came from.' : ''); warn = true; }
   else if (!rule && t?.repeat && repeats(t)) note = isLocal() ? 'It no longer repeats.' : 'The series ends with this occurrence: it no longer repeats.';
   else if (rule && t?.repeat && E.R.complete(rule, due) !== E.R.complete(t.repeat, due)) note = 'The new repeat applies to every coming occurrence.';
   else if (rule) note = `${repeatText(E.R.complete(rule, due))}, starting ${fmtShort(due)}.`;
