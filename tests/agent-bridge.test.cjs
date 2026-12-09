@@ -102,7 +102,10 @@ const config = (more = {}) => ({ port: PORT, token: TOKEN, scopes: ['read', 'wri
   check(ro.json.result.isError === true && /write/.test(ro.json.result.content[0].text), 'with only the read scope, a write is refused');
   check((await post(rpc('ping'), { Authorization: 'Bearer ' + T2, Host: 'tasks.example.org' })).status === 200, 'the public address set in Tasker is a Host it accepts');
 
-  // too many wrong tokens
+  // too many wrong tokens: a made-up X-Forwarded-For on a local call doesn't get around the count
+  { let st = 0; for (let i = 0; i < 12; i++) st = (await post(rpc('ping'), { Authorization: 'Bearer nope', 'X-Forwarded-For': '10.0.0.' + i })).status;
+    check(st === 429, 'a local caller can\'t dodge the lockout by naming another address each time'); }
+  // and it holds
   let last = 0; for (let i = 0; i < 25; i++) last = (await post(rpc('ping'), { Authorization: 'Bearer nope' + i })).status;
   check(last === 429 && (await post(rpc('ping'), { Authorization: 'Bearer ' + T2 })).status === 429, 'many wrong tokens in a row: that address is locked out for a while, the right token too');
 

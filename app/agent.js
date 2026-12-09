@@ -284,7 +284,12 @@ The answer says why, and what to do. The common ones:
         res.writeHead(status, { ...(text && { 'Content-Type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json' }), 'Cache-Control': 'no-store', ...headers });
         res.end(text);
       };
-      const who = req => String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '?');
+      /* Who is calling: through the public address (a tunnel), the address the tunnel names; on a local call
+         the socket's own, since a caller could write anything in those headers. */
+      const who = req => {
+        const bare = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''), viaPublic = (cfg?.hosts || []).some(h => String(h).toLowerCase() === bare);
+        return String((viaPublic && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim())) || req.socket.remoteAddress || '?');
+      };
       function locked(addr) {
         const now = Date.now(), list = (fails.get(addr) || []).filter(t => now - t < LOCK_MS);
         if (list.length) fails.set(addr, list); else fails.delete(addr);
@@ -300,7 +305,9 @@ The answer says why, and what to do. The common ones:
           if (locked(addr)) return send(res, 429, 'Too many wrong tokens. Try again in a minute.', { 'Retry-After': '60' });
           const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
           if (!m || !cfg.token || !crypto.timingSafeEqual(digest(m[1]), digest(cfg.token))) {
-            fails.set(addr, [...(fails.get(addr) || []), Date.now()]);
+            if (fails.size > 2000) for (const k of fails.keys()) { locked(k); if (fails.size <= 1000) break; }   // drop those that have run out
+            if (fails.size > 2000) fails.clear();
+            fails.set(addr, [...(fails.get(addr) || []), Date.now()].slice(-LOCK_AFTER));
             out({ type: 'log', refused: 'token' });
             return send(res, 401, 'A valid token is needed: Authorization: Bearer <token>.', { 'WWW-Authenticate': 'Bearer' });
           }

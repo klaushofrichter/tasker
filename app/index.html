@@ -666,7 +666,7 @@ const WORDS = new Map(), TEXTS = new Map();
 function wordsOf(words) {
   if (!WORDS.has(words)) {
     if (WORDS.size > 200) WORDS.clear();   // typing in the filter editor or in Search makes one per keystroke
-    WORDS.set(words, fold(words).split(',').map(w => ({ plain: w.trim().replace(/\s+/g, ' '), tight: squeeze(w) })).filter(w => w.tight));
+    WORDS.set(words, fold(words).split(',').map(w => ({ plain: w.trim().replace(/\s+/g, ' '), tight: squeeze(w) })).filter(w => w.plain));   // a word without letters or digits ("!!!") is looked for as it is
   }
   return WORDS.get(words);
 }
@@ -687,7 +687,7 @@ function matchWords(f, t) {
   const x = textOf(`${t.title || ''}\n${t.notes || ''}`);
   return ws.some(w => {
     if (x.plain.includes(w.plain)) return true;
-    for (let i = x.tight.indexOf(w.tight); i >= 0; i = x.tight.indexOf(w.tight, i + 1)) if (x.starts.has(i)) return true;
+    if (w.tight) for (let i = x.tight.indexOf(w.tight); i >= 0; i = x.tight.indexOf(w.tight, i + 1)) if (x.starts.has(i)) return true;
     return false;
   });
 }
@@ -1330,7 +1330,10 @@ function fromBtn(t) {
 }
 /* The list behind the window follows the typing; Esc puts filter and words back as they were. */
 let SEARCH_WAS = null;
-function openSearch() { SEARCH_WAS = { filter: S.filter, search: S.search }; $('#qIn').value = S.search || ''; $('#qsheet').classList.add('open'); $('#qIn').focus(); $('#qIn').select(); }
+function openSearch() {
+  if ($('#qsheet').classList.contains('open')) { $('#qIn').focus(); return; }   // asked again (the menu's shortcut): the way back stays
+  if (document.querySelector('.modal.open')) return;   // not on top of another window
+  SEARCH_WAS = { filter: S.filter, search: S.search }; $('#qIn').value = S.search || ''; $('#qsheet').classList.add('open'); $('#qIn').focus(); $('#qIn').select(); }
 function filterCounts(f) {
   const tk = todayKey(), open = S.tasks.filter(t => t.status !== 'completed' && matchF(f, t));
   const overdue = open.filter(t => placeOf(t) && placeOf(t) < tk).length, today = open.filter(t => placeOf(t) === tk).length;
@@ -1998,7 +2001,8 @@ let FD = [], FSel = null, feOpen = false;   // the editor is open: the window pr
 /* While the editor is open the window shows its draft: the filter being edited, with every change at
    once (a preview). Cancel, Esc or a click outside puts back what was there; Save keeps it. */
 function openFE() {
-  if (!feOpen) { FD = structuredClone(FILTERS); FSel = curF().id; feOpen = true; feRender(); }   // the menu bar can ask again while open
+  if (!feOpen) { FD = structuredClone(FILTERS); FSel = (FD.find(f => f.id === S.filter) || FD[0]).id; feOpen = true; feRender(); }   // from Search: the first saved filter
+    // the menu bar can ask again while open
   $('#fsheet').classList.add('open');
 }
 /* Typing waits for a pause before the window follows; clicks show at once. */
@@ -2576,7 +2580,8 @@ $('#filters').addEventListener('click', e => {
   if (e.target.closest('#searchChip')) return openSearch();
   const b = e.target.closest('[data-f]'); if (b) setFilter(b.dataset.f);
 });
-$('#qIn').addEventListener('input', () => { S.search = $('#qIn').value.trim(); S.filter = SEARCH_ID; render(); });
+/* Only while the window is open: on Esc, browsers clear a search field after the window has closed. */
+$('#qIn').addEventListener('input', () => { if (!$('#qsheet').classList.contains('open')) return; S.search = $('#qIn').value.trim(); S.filter = SEARCH_ID; render(); });
 $('#qForm').addEventListener('submit', e => { e.preventDefault(); S.search = $('#qIn').value.trim(); SEARCH_WAS = null; closeModal($('#qsheet')); setFilter(SEARCH_ID); });
 /* The row can also be dragged sideways with the mouse (a touchpad and touch scroll it natively). */
 const fDrag = { x: 0, left: 0, on: false, moved: false };
@@ -3260,7 +3265,7 @@ const AGENT_TOOLS = {
     const words = a.text == null ? '' : String(a.text).toLowerCase().trim();
     const limit = a.limit === undefined ? 100 : a.limit;
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error('"limit" is a whole number from 1 to 500.');
-    const flag = k => { if (a[k] !== undefined && typeof a[k] !== 'boolean') throw new Error(`"${k}" is true or false.`); return a[k]; };
+    const flag = k => { if (a[k] == null) return undefined; if (typeof a[k] !== 'boolean') throw new Error(`"${k}" is true or false.`); return a[k]; };
     const day = k => a[k] === undefined ? null : agentDay(a, k), yes = (want, has) => want === undefined || want === !!has;
     const hasDue = flag('hasDueDate'), hasDl = flag('hasDeadline'), rep = flag('repeating'), countOnly = flag('countOnly');
     const dueFrom = day('dueFrom'), dueTo = day('dueTo'), dlFrom = day('deadlineFrom'), dlTo = day('deadlineTo'), status = a.status ?? 'open';
@@ -3310,6 +3315,7 @@ const AGENT_TOOLS = {
   undo_changes(a) {
     agentWritable();
     const rec = S.records[a.id];
+    if (rec && ![rec.listId, rec.changes?.listId].every(l => !l || agentSeen({ listId: l }))) agentFind('');   // in a hidden list: as if it were not there
     if (!rec || !['create', 'update', 'delete'].includes(rec.kind)) { agentFind(a.id); throw new Error('That task has no unsynced change.'); }
     agentApply(E.revert(S.records, a.id));
     return rec.kind === 'create' ? { removed: true, id: a.id, note: 'It was only made here and never synced, so it is gone.' } : agentTask(agentFind(a.id));
@@ -3363,7 +3369,10 @@ function agentToken() {
 }
 /* agent.json: in Tasker's folder (never the sample's), apart from settings.json so that no export
    or backup carries the token, and readable by the person only. */
-async function agentSave() {
+/* One save at a time, in the order asked for: the file ends as the last change left it. */
+let agentSaving = Promise.resolve();
+const agentSave = () => agentSaving = agentSaving.catch(() => {}).then(agentStore);
+async function agentStore() {
   const file = `${ROOT}/agent.json`;
   if (!AGENT) { await desktop.fs.rm(file, { force: true }).catch(() => {}); await desktop.fs.rm(`${ROOT}/agent-bridge.mjs`, { force: true }).catch(() => {}); return; }
   await desktop.fs.mkdir(ROOT, { recursive: true });
@@ -3531,7 +3540,7 @@ $('#sAgRemove').onclick = async () => {
   await agentSave().catch(() => {}); agentUi();
 };
 $('#sAgRestart').onclick = () => agentStart();
-$('#sAgEnabled').onchange = async e => { await agentSet({ on: e.target.checked }); if (AGENT.on) await agentStart(); else { agentStop(); agentUi(); } };
+$('#sAgEnabled').onchange = async e => { await agentSet({ on: e.target.checked }); if (!AGENT) return; if (AGENT.on) await agentStart(); else { agentStop(); agentUi(); } };
 const copyText = (text, by) => navigator.clipboard.writeText(text).then(() => toast('Copied', by), () => toast('Could not copy', by));
 $('#sAgCopy').onclick = $('#sAgSnipTok').onclick = e => copyText(AGENT.token, e.currentTarget);
 $('#sAgSnipCopy').onclick = e => copyText(agentCopies($('#sAgFor').value), e.currentTarget);

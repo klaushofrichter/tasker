@@ -39,6 +39,17 @@ const { sleep, check, boot } = require('./helpers.cjs');
     d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
     await search('zzqx-nothing');
     check(rows().length === 0 && /zzqx-nothing/.test($('.empty').textContent), 'no match: the list says so, with the words');
+    check(T.matchWords({ words: '!!!' }, { title: 'abc' }) === false && T.matchWords({ words: '!!!' }, { title: 'wow!!!' }) === true && T.matchWords({ words: '!!!, abc' }, { title: 'abc' }) === true, 'words without letters or digits are looked for as they are (they don\'t match everything)');
+    $('#editF').click(); await sleep(20);
+    check($('#fsheet').classList.contains('open') && !!d.querySelector('#fsheet [aria-current="true"], #fsheet .on, #fsheet [aria-selected="true"]'), 'the filter editor opens from Search too, on a saved filter');
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
+    d.querySelector('.chip[data-f="default"]').click(); await sleep(20);
+    $('#searchChip').click(); await sleep(20); $('#qIn').value = 'a'; $('#qIn').dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(20);
+    $('#searchChip').click(); await sleep(20);
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
+    check(pressed().dataset.f === 'default', 'asked for again while open, the Search window still goes back to where it started');
+    $('#qIn').value = ''; $('#qIn').dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(20);
+    check(pressed().dataset.f === 'default' && T.S.search === 'zzqx-nothing', 'the field cleared after the window closed (as browsers do on Esc) changes nothing');
     // ---------- which filter holds the task in the details
     d.querySelector('.chip[data-f="default"]').click(); await sleep(20);
     const first = rows()[0].dataset.key; T.select(first); await sleep(20);

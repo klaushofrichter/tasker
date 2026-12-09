@@ -48,6 +48,7 @@ const A = require('../app/agent.js');
     check(ids(await call('list_tasks', { status: 'completed', ...S5 })) === done.map(t => t.key).sort().join() && (await call('list_tasks', { status: 'all', ...S5 })).tasks.length === open.length + done.length, 'status: completed tasks, or all');
     const cnt = await call('list_tasks', { repeating: true, countOnly: true });
     check(cnt.count === open.filter(t => t.repeat).length && !('tasks' in cnt), 'countOnly: the number alone');
+    check(Array.isArray((await call('list_tasks', { countOnly: null, repeating: null, hasDueDate: null, hasDeadline: null })).tasks), 'null for a yes/no argument means it was not given');
     await fails('list_tasks', { hasDueDate: 'yes' }, /hasDueDate.*true or false/, 'a flag that is not true or false is refused');
     await fails('list_tasks', { status: 'late' }, /status/, 'an unknown status is refused');
     check(/search/i.test(A.TOOLS.find(t => t.name === 'list_tasks').description), 'the tool says that it searches');
@@ -180,11 +181,21 @@ const A = require('../app/agent.js');
 
   // ---------- hidden test lists stay hidden
   T.SET.hideTesting = true;
+  const other = T.S.lists.find(l => T.S.tasks.some(t => t.listId === l.id && t.status !== 'completed' && !t.virtual && !T.S.records[t.key])), otherTitle = other.title;
+  if (!T.S.lists.some(l => /^Tasker Testing/.test(l.title))) other.title = 'Tasker Testing (for this check)';
   const hid = T.S.lists.find(l => /^Tasker Testing/.test(l.title));
-  if (hid) {
+  {
     check(!(await call('list_task_lists')).taskLists.some(l => l.id === hid.id) && !(await call('list_tasks', { limit: 500 })).tasks.some(t => t.taskListId === hid.id), 'lists hidden in Tasker are hidden from agents');
     await fails('create_task', { title: 'x', taskListId: hid.id }, /No list/, 'and can\'t be written to');
+    const ht = T.S.tasks.find(t => t.listId === hid.id && t.status !== 'completed' && !t.virtual);
+    if (ht) {
+      T.setRecords(T.E.edit(T.S.records, ht, { ...ht, title: ht.title + ' (edited)' })); await new Promise(r => setTimeout(r, 20));
+      await fails('undo_changes', { id: ht.key }, /No task with that id/, 'undo_changes can\'t reach a task in a hidden list');
+      check(!!T.S.records[ht.key], 'and its change is still there');
+      T.setRecords(T.E.revert(T.S.records, ht.key));
+    } else check(false, 'no task in the hidden list to test with');
   }
+  other.title = otherTitle;
   T.SET.hideTesting = false;
   eq(errors, [], 'no page errors');
   process.exit(process.exitCode || 0);
