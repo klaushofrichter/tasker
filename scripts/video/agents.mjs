@@ -16,7 +16,7 @@ async function build(id, n, ms) { for (let s = 1; s <= n; s++) { await S(([id, s
 
 await scene(0, async () => {
   await S(() => stage.card('<h1>Task<span class="acc">er</span> <span style="font-weight:300;color:#8a8190">+</span> Claude</h1><h2>Ask an AI agent about your Google Tasks</h2>'
-    + '<div class="end" style="margin-top:50px"><img class="thumb" src="../../docs/images/video-tour.png" alt=""><p style="margin:0;text-align:left">The first video:<br><b style="color:#1d1d1f">the Tasker tour</b><br>youtu.be/nZtocxRIBuk</p></div>'));
+    + '<div class="end" style="margin-top:50px"><img class="thumb" src="../../docs/images/video-tour.png" alt=""><p style="margin:0;text-align:left">The first video:<br><b style="color:#1d1d1f">the Tasker tour</b><br>(linked below)</p></div>'));
 });
 await scene(1, async () => {
   await S(() => stage.card(''));
@@ -26,23 +26,22 @@ await scene(1, async () => {
 await scene(2, async () => {
   await S(() => stage.slide(null));
   await cap("What's on my plate today?", 'Claude, Codex or any other AI agent, through MCP');
-  await reveal('today', [0.13, 0.3, 0.47, 0.64, 0.82, 1], 7500);
+  await reveal('today', [0.12, 0.3, 0.6, 0.9, 1], 7000);
 }, 0.5);
 await scene(3, async () => {
   await cap('Planning around deadlines', 'And what is planned too late');
-  await reveal('deadlines', [0.17, 0.46, 0.75, 1], 4500);
+  await reveal('deadlines', [0.18, 0.42, 0.67, 0.85, 1], 4500);
 }, 0.8);
 await scene(4, async () => {
   await cap('Adding tasks in plain words', 'Claude calls Tasker\'s create_task');
-  await reveal('create', [0.16, 0.38, 0.62, 1], 4200);
+  await reveal('create', [0.15, 0.4, 0.63, 0.81, 1], 4200);
   await wait(800);
   await cap('In Tasker right away', 'Marked as the agent\'s change, until you sync');
   await shot('created', 1);
 }, 1.5);
 await scene(5, async () => {
-  await cap('Claude Duet: live, by voice', 'A real conversation, on the sample tasks');
+  await cap('Claude Duet: live, by voice', 'On the desktop and on the iPhone, with the sample tasks');
   await reveal('duet', [0.13, 0.27, 0.48, 0.65, 0.76, 0.88, 1], 6500);
-  await cap('Claude Duet: live, by voice', 'On the desktop and on the iPhone');
   await S(() => stage.phone(true));
 }, 1);
 await scene(6, async () => {

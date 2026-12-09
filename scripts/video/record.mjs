@@ -26,12 +26,14 @@ export async function startRecording({ name, stage, vo, count, thumbAt = 2.5 }) 
   rmSync(frames, { recursive: true, force: true }); mkdirSync(frames, { recursive: true }); mkdirSync(trim, { recursive: true });
   /* The voice's silence before and after each line is cut, so the scenes follow the words. */
   const cut = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05';
+  /* At the end the cut is gentler: a fading last syllable stays whole. */
+  const tail = 'silenceremove=start_periods=1:start_threshold=-65dB:start_silence=0.25';
   /* and a long pause inside a line (the voice sometimes takes three seconds) is cut to a short one. */
   const squeeze = 'silenceremove=stop_periods=-1:stop_duration=0.6:stop_threshold=-45dB:stop_silence=0.45';
   const lines = Array.from({ length: count }, (_, i) => {
     const f = path.join(root, vo, String(i + 1).padStart(2, '0') + '.flac'), t = path.join(trim, path.basename(f, '.flac') + '.wav');
     if (!existsSync(f)) throw new Error('missing narration ' + f);
-    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', f, '-af', `${cut},areverse,${cut},areverse,${squeeze}`, t]); return t;
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', f, '-af', `${cut},areverse,${tail},areverse,${squeeze}`, t]); return t;
   });
 
   /* The app and the stage from one local server, so a stage can reach into the app's iframe. */
