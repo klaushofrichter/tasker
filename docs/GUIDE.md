@@ -125,7 +125,9 @@ own tasks wait untouched, unsynced changes included.
   sync on: a number counts your changes, a dot alone means Google changed) and **New task**. A
   small robot in front of your account, at the top right, shows once the optional
   [agent access](AGENT-ACCESS.md) is set up: in color while it is on, gray while it is switched off,
-  red if its service isn't running. A click on it opens the Agent Access window. When
+  red if its service isn't running. A click on it opens the Agent Access window. Hover over any of
+  these for a second for what it does and how things stand (the last read, what is due, which filter
+  shows, the agent's state); Tasker's tooltips come sooner than the system's. When
   the window fills the screen, a gear for Settings appears before New task.
 
 ## The filter bar

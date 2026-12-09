@@ -22,6 +22,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system
 button{font:inherit;color:inherit}
 .notmac .tbar{padding-left:14px;app-region:no-drag;-webkit-app-region:no-drag}
 .tbar{app-region:drag;-webkit-app-region:drag;display:flex;align-items:center;justify-content:space-between;gap:10px;height:36px;padding:0 14px 0 84px;background:var(--bar);flex:none;user-select:none}
+.tbar>*:not(h1){app-region:no-drag;-webkit-app-region:no-drag}   /* the mark and the account take clicks and hovers */
 .tbar h1{font-size:13px;font-weight:700;margin:0;letter-spacing:-.01em}
 header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line);flex:none}
 /* The filter chips keep their width; when they don't fit, the row scrolls sideways (no scrollbar;
@@ -221,6 +222,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .btn:disabled{opacity:.5;cursor:default}
 .x{float:right}.btn.from{float:right;margin:2px 6px 0 10px;padding:3px 10px;font-size:12px;min-height:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btn.from:disabled{color:var(--mute);cursor:default;border-style:dashed}
 /* sheet */
+#tip{position:fixed;z-index:60;max-width:340px;padding:6px 9px;border-radius:7px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:450;line-height:1.4;white-space:pre-line;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;z-index:9;padding:82px 16px 16px}
 .modal.open{display:flex}
 #asheet{z-index:11}#csheet{z-index:10}
@@ -307,7 +309,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .agsc{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px;margin:0 0 12px}.agsc label{display:flex;gap:6px;align-items:center;cursor:pointer}.agsc input{accent-color:var(--acc)}
 .agsnip{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}.agcp{display:flex;flex-direction:column;gap:8px;flex:none}.agsnip pre{flex:1;margin:0;font-size:12px;background:var(--hover);padding:10px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 .aglog{font-size:12px;color:var(--mute);margin:0 0 10px}.aglog summary{cursor:pointer}.aglog>div{max-height:110px;overflow:auto;margin-top:6px;font-variant-numeric:tabular-nums}
-#agentMark{color:var(--acc-ink);width:24px;height:24px;border-radius:50%;margin:0 -4px 0 auto;app-region:no-drag;-webkit-app-region:no-drag}#agentMark.warn{color:var(--late-ink)}#agentMark.off{color:var(--mute)}
+#agentMark{cursor:pointer;color:var(--acc-ink);width:28px;height:28px;border-radius:50%;margin:0 -4px 0 auto;app-region:no-drag;-webkit-app-region:no-drag}#agentMark.warn{color:var(--late-ink)}#agentMark.off{color:var(--mute)}
 #agentMark.busy{animation:aghalo 1s ease-out infinite}@keyframes aghalo{0%{box-shadow:0 0 0 0 var(--acc)}100%{box-shadow:0 0 0 7px transparent}}
 @media(prefers-reduced-motion:reduce){#agentMark.busy{animation:none;box-shadow:0 0 0 2px var(--acc)}}
 #sAgNotes{resize:vertical;font:inherit;font-size:13px;line-height:1.4}.agent .fld>span>small{font-weight:400}
@@ -367,6 +369,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
 </style>
 </head>
 <body>
+<div id="tip" role="tooltip" hidden></div>
 <div class="tbar"><h1>Tasker</h1><button class="ib" id="agentMark" aria-label="Agent access" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v2M15 13v2"/><circle cx="12" cy="3.5" r="1"/></svg></button><span class="acct" id="acct"></span></div>
 <header>
   <nav class="filters" id="filters" aria-label="Filters"></nav>
@@ -1249,11 +1252,23 @@ function rowHtml(t, c) {
     ${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
 }
 
+/* The toolbar's tooltips: what each button is, and how things are now. */
+const clock = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function toolbarTips() {
+  const tk = todayKey(), open = openPlaced(), late = open.filter(t => placeOf(t) < tk).length, today = open.filter(t => placeOf(t) === tk).length, F = curF();
+  const read = S.lastLoad ? `Last read at ${clock(S.lastLoad)}.` : 'Not read yet.';
+  $('#refresh').title = isLocal() ? `Reload: read your tasks again from ${here()} (${keyName('R')}).\n${read}` : `Refresh: get the latest from Google Tasks (${keyName('R')}).\nOnly reads: your changes here stay unsent until you Sync. ${read}`;
+  $('#briefBtn').title = `Briefing: Claude sums up what is overdue, due today and coming up.\nNow: ${late} overdue, ${today} due today.`;
+  $('#editF').title = `Edit filters: their names, lists, words, dates and order (${plural(FILTERS.length, 'filter')}).\nShowing now: ${F.id === SEARCH_ID ? `Search for "${S.search}"` : F.name}.`;
+  $('#loadBtn').title = `Load: how many open tasks fall on each day of the coming weeks (${keyName('L')}).\n${plural(open.length, 'open task')} with a date.`;
+  $('#addBtn').title = `New task (${keyName('N')}): due today unless you pick another day.`;
+  $('#acct').title = S.trying ? 'Sample tasks: made-up tasks to try Tasker with; nothing reaches Google.' : isLocal() ? `Google sync is off: your tasks are kept on ${here()}.` : S.account ? `Signed in to Google Tasks as ${S.account}.` : '';
+}
 function render() {
   document.body.classList.toggle('gsync', googleBusy());
   document.body.classList.toggle('first', S.firstRun && !S.needsAccess);
   $('#acct').textContent = S.trying ? 'Sample tasks' : S.firstRun ? '' : isLocal() ? `Tasks on ${here()}` : S.account || '';
-  $('#refresh').title = isLocal() ? `Reload tasks from ${here()} (${keyName('R')})` : `Refresh: get the latest from Google Tasks (${keyName('R')}).\nOnly reads: your changes here stay unsent until you Sync.`;
+  toolbarTips();
   const F = curF(); if (!feOpen) S.filter = F.id;
   $('#filters').innerHTML = shownFilters().list.map(f => {
     const c = filterCounts(f);
@@ -3516,7 +3531,7 @@ function agentLogUi() {
 function agentUi() {
   const mark = $('#agentMark'), on = !!AGENT?.on, bad = on && BRIDGE?.state !== 'ready' && BRIDGE?.state !== 'starting';
   mark.hidden = !AGENT; mark.classList.toggle('warn', bad); mark.classList.toggle('off', !on);   // set up: always there; plain while off
-  mark.title = !on ? 'Agent access is off. Click to open its settings.' : bad ? 'Agent access is on, but not running: ' + (BRIDGE?.error || 'stopped') : `Agent access is on: programs that have the token can ${AGENT.scopes.includes('write') ? 'read and change' : 'read'} your tasks`;
+  mark.title = (!on ? 'Agent access is off: agents can\'t reach your tasks; the token is kept.' : bad ? 'Agent access is on, but not running: ' + (BRIDGE?.error || 'stopped') : `Agent access is on: agents that have the token can ${AGENT.scopes.includes('write') ? 'read and change' : 'read'} your tasks.`) + '\nClick to open its settings.';
   $('#sAgNote').innerHTML = `An add-on, off unless you turn it on: AI agents such as Claude Code can then read and change your tasks through a small service on ${esc(here())}, with a token. Tasker doesn't need it. It needs Node.js on ${esc(here())}. ${agentAvail() ? '' : '<b>It works in the installed app only.</b> '}<a href="${AGENT_DOCS}" target="_blank" rel="noopener">How it works</a>`;
   $('#sAgOff').hidden = !!AGENT; $('#sAgOn').hidden = !AGENT; $('#sAgGen').disabled = !agentAvail();
   if (!AGENT) return;
@@ -3571,6 +3586,37 @@ $('#sAgNotes').onchange = e => agentSet({ notes: fitNotes(e.target.value) });
 $('#sAgPort').onchange = e => { const p = fitPort(e.target.value); if (!p) { $('#sAgMsg').textContent = 'The port is a number from 1024 to 65535.'; e.target.value = AGENT.port; return; } agentSet({ port: p }); };
 $('#sAgHost').onchange = e => { const h = fitHost(e.target.value); if (h === null) { $('#sAgMsg').textContent = 'The public address is a host name, such as tasks.example.com.'; return; } e.target.value = h; agentSet({ host: h }); };
 /* The add-on's own window (File → Agent Access…), apart from Tasker Settings. */
+/* Tasker's own tooltips: they come after a second, where the system's take about two. While the pointer
+   is on an element, its title is kept aside (so the system shows none) and put back when it leaves. */
+const TIP_MS = 1000;
+let tipOn = null, tipTimer = 0;
+function tipHide() {
+  clearTimeout(tipTimer); $('#tip').hidden = true;
+  const el = tipOn; tipOn = null;
+  if (el && !el.hasAttribute('title') && el.dataset.tipT != null) el.title = el.dataset.tipT;
+  if (el) delete el.dataset.tipT;
+}
+function tipShow(el) {
+  if (tipOn !== el || !el.isConnected) return;
+  if (el.hasAttribute('title')) { el.dataset.tipT = el.title; el.removeAttribute('title'); }   // changed meanwhile: the new text
+  const tip = $('#tip'), text = el.dataset.tipT; if (!text) return;
+  tip.textContent = text; tip.hidden = false;
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const below = r.bottom + 8 + h <= innerHeight;
+  tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
+  tip.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + 'px';
+}
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest?.('[title], [data-tip-t]');
+  if (el === tipOn) return;
+  tipHide();
+  if (!el || !el.title) return;
+  tipOn = el; el.dataset.tipT = el.title; el.removeAttribute('title');
+  tipTimer = setTimeout(() => tipShow(el), TIP_MS);
+});
+document.addEventListener('mouseout', e => { if (tipOn && !tipOn.contains(e.relatedTarget)) tipHide(); });
+for (const ev of ['mousedown', 'keydown', 'wheel']) document.addEventListener(ev, () => { if (tipOn) tipHide(); }, true);
+window.addEventListener('blur', () => { if (tipOn) tipHide(); });
 function openAgent() { $('#sAgMsg').textContent = ''; agentUi(); $('#agsheet').classList.add('open'); }
 $('#agClose').onclick = () => closeModal($('#agsheet'));
 $('#agentMark').onclick = () => openAgent();

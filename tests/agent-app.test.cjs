@@ -76,7 +76,7 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   const file = JSON.parse(fs.readFileSync(ROOT + '/agent.json', 'utf8'));
   check(file.token === tok && (fs.statSync(ROOT + '/agent.json').mode & 0o777) === 0o600, 'it is kept in its own file, readable by the person only');
   check(!JSON.stringify(await T.exportData()).includes(tok) && !JSON.stringify(T.SET).includes(tok), 'not in the settings, not in an export');
-  check(!$('#agentMark').hidden && /on/i.test($('#agentMark').title) && $('#agentMark').nextElementSibling === $('#acct'), 'a mark in the title bar, before the account, says agent access is on');
+  check(!$('#agentMark').hidden && /on/i.test($('#agentMark').title) && /click to open/i.test($('#agentMark').title) && $('#agentMark').nextElementSibling === $('#acct'), 'a mark in the title bar, before the account, says agent access is on');
   check($('#sAgEnabled').checked && G.config.on === true && file.on === true, 'the window has an on/off switch, on');
   $('#agClose').click(); $('#agentMark').click(); check($('#agsheet').classList.contains('open'), 'a click on the mark opens the window');
   check($('#sAgOff').hidden && !$('#sAgOn').hidden && /127\.0\.0\.1:\d+\/mcp/.test($('#sAgState').textContent), 'the window shows where it listens');

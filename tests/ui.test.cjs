@@ -117,6 +117,18 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const ids = [...d.querySelectorAll('header > button, header > span')].map(e => e.id).filter(Boolean);
     check(ids.join() === 'briefBtn,editF,sync,loadBtn,refresh,syncBtn,settingsBtn,addBtn', 'toolbar: Briefing, filters, Discard, Load, Refresh, Google, Settings, New task');
+    {   // Tasker's own tooltips: after a second (the system's take about two), with what a button is and how things are
+      const r = $('#refresh'), text = r.title, over = el => el.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true })), out = el => el.dispatchEvent(new w.MouseEvent('mouseout', { bubbles: true, relatedTarget: d.body }));
+      check(/Refresh/.test(text) && /Last read|read at/i.test(text), 'Refresh says what it does and when tasks were last read: ' + text);
+      over(r); await sleep(500);
+      check(!r.hasAttribute('title') && $('#tip').hidden, 'while the pointer is on it, the system\'s tooltip is kept away, and after half a second there is none yet');
+      await sleep(600);
+      check(!$('#tip').hidden && $('#tip').textContent === text, 'after a second, Tasker\'s tooltip shows the same text');
+      out(r); await sleep(10);
+      check($('#tip').hidden && r.title === text, 'the pointer leaves: the tooltip goes, and the title is back');
+      for (const id of ['briefBtn', 'editF', 'loadBtn', 'syncBtn', 'addBtn', 'acct']) check(($(`#${id}`).title || '').length > 12, `#${id} has a tooltip: ${$(`#${id}`).title.split('\n')[0]}`);
+      check(/filter/i.test($('#editF').title) && /Current|Default|showing/i.test($('#editF').title), 'Edit filters names the filter shown: ' + $('#editF').title);
+    }
     check(d.querySelector('.tbar #agentMark').hidden && d.querySelector('#agentMark').nextElementSibling === d.querySelector('#acct'), 'the agent-access mark is in the title bar, before the account, hidden while that is off');
     check(!!$('#syncBtn svg.g') && $('#syncBtn svg.g path').length !== 0, 'the sync button is the colored Google G');
     check(!$('#briefBtn').hidden, 'Briefing button is on by default');
