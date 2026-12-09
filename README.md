@@ -68,7 +68,12 @@ that you can change freely. They live in a folder of their own (`~/.config/taske
 from your own tasks, filters and settings, and nothing is sent to Google. A banner says you're
 trying sample tasks; **Start using Tasker** (in the banner or the File menu) deletes them and takes
 you back to your own tasks, or, if you haven't used Tasker before, asks where your tasks should
-live. **File → Try Sample Tasks…** brings them back any time, without touching your own tasks.
+live.
+
+You can switch to sample tasks at any time, also once you use Tasker with your own tasks:
+**File → Try Sample Tasks…** starts a fresh set. Your own tasks, filters and settings wait
+untouched, unsynced changes included, and **Start using Tasker** brings them back. It's a safe
+place to try a feature, or an agent, before you use it on your real tasks.
 
 Sample tasks can do everything Tasker does except what needs Google: syncing, file attachments
 (they go to Google Drive) and backups to Drive. That includes [agent access](docs/AGENT-ACCESS.md):
@@ -128,6 +133,11 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
   briefing sends those tasks' titles, lists, dates, times, repeat rules, deadlines and the start of
   their descriptions (up to 40 tasks per group) to Claude
   and uses some of your Claude usage; nothing else in Tasker uses Claude.
+- **Ask Claude about your tasks** (optional, [agent access](#optional-add-on-agent-access)): a
+  built-in MCP server lets Claude (claude.ai, Claude Code, or Claude Duet by voice) and other AI
+  agents answer questions about your tasks and add, change, reschedule and complete them, in your
+  own words. Filters, deadlines and repeats included. An agent's change is a local edit, marked as
+  the agent's and undoable until you sync. See [what that looks like](docs/AGENT-USE-CASES.md).
 - **Simple formatting:** bold, italic, bullets and links. Google Tasks stores plain text, so
   Tasker saves them as plain-text conventions that read naturally in Gmail and the Google Tasks
   apps too (`**bold**`, `*italic*`, `- item`, `the cabin list (https://…)`), and shows them
