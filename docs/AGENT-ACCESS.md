@@ -10,6 +10,11 @@ change them, mark them done and, if you allow it, sync with Google. The tools ar
 [AGENT-TOOLS.md](AGENT-TOOLS.md); the text an agent reads is [llms.txt](llms.txt).
 [AGENT-USE-CASES.md](AGENT-USE-CASES.md) shows it at work in claude.ai, with screenshots.
 
+> **Try it on sample tasks first.** Choose **File → Try Sample Tasks…**, then turn agent access
+> on. Agents work on sample tasks exactly as on your own, through the same connector, Claude Duet's
+> voice dialog included; only Google sync is off. Your own tasks wait untouched, and
+> **Start using Tasker** brings them back. [AGENT-USE-CASES.md](AGENT-USE-CASES.md) was made this way.
+
 ## What you need
 
 - **[Node.js](https://nodejs.org) 18 or later, installed on the computer that runs Tasker.** The

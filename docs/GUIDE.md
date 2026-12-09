@@ -31,6 +31,11 @@ The first time Tasker opens, it asks where your tasks should live:
   own data, in `~/.config/tasker/sample/`, and Google sync and signing in stay off while you try
   them. Each try starts from fresh sample tasks.
 
+  Everything else works on sample tasks: filters, deadlines, repeats, Search, the briefing, export
+  and restore, and [agent access](AGENT-ACCESS.md), so Claude (also by voice, in Claude Duet) can
+  read and change them. Only what needs Google is off: syncing, file attachments (they go to
+  Google Drive) and backups to Drive.
+
 A banner shows while you try sample tasks. **Start using Tasker** (in the banner or the File menu)
 deletes them, then either brings your own tasks, filters and settings back or, if you haven't used
 Tasker before, asks where your tasks should live. **File → Try Sample Tasks…** works any time; your

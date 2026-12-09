@@ -5,9 +5,23 @@ and add or change tasks for you, in your own words. This page shows what that lo
 claude.ai. The setup (a token, a public address and a custom connector) is in
 [AGENT-ACCESS.md](AGENT-ACCESS.md#claudeai-the-claude-apps-and-claude-code-cloud-sessions).
 
-Everything below was done on Tasker's **sample tasks** (**File → Try Sample Tasks…**) on Wednesday,
-December 9, 2026. That is also the safest way to try it: the agent works on made-up tasks, and your
-own tasks and Google stay untouched. Your answers will differ with your tasks, the day and the model.
+## Try it on sample tasks
+
+Everything below was done on Tasker's **sample tasks** on Wednesday, December 9, 2026, and you can
+do the same:
+
+1. In Tasker, choose **File → Try Sample Tasks…**. Your own tasks wait untouched.
+2. Turn on agent access (**File → Agent Access…**) and connect Claude, as
+   [AGENT-ACCESS.md](AGENT-ACCESS.md#connect-an-agent) describes.
+3. Ask away, in claude.ai or by voice in Claude Duet.
+
+Sample tasks can do everything except Google sync (and the file attachments and backups that go to
+Google Drive). Agents read, add, change and complete them just as they would your own tasks, and
+every change shows in Tasker at once. It is the safest way to see what an agent does: nothing it
+does can reach your own tasks or Google. **Start using Tasker** (in the banner or the File menu)
+takes you back to your own tasks.
+
+Your answers will differ with the day and the model.
 
 ## What's on today?
 

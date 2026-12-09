@@ -70,6 +70,11 @@ trying sample tasks; **Start using Tasker** (in the banner or the File menu) del
 you back to your own tasks, or, if you haven't used Tasker before, asks where your tasks should
 live. **File → Try Sample Tasks…** brings them back any time, without touching your own tasks.
 
+Sample tasks can do everything Tasker does except what needs Google: syncing, file attachments
+(they go to Google Drive) and backups to Drive. That includes [agent access](docs/AGENT-ACCESS.md):
+Claude, in claude.ai or by voice in Claude Duet, can read and change the sample tasks, so you can
+try an agent without letting it near your own tasks.
+
 ## Google Tasks sync is optional
 
 Tasker works with or without a Google account. Choose in **Settings → Sync with Google Tasks**:
