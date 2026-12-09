@@ -42,6 +42,7 @@ scene in `scripts/video/vo-tech/` (FLAC), made with Higgsfield (`seed_audio`, pr
 > Code (MIT): https://github.com/klaushofrichter/tasker
 >
 > See also: the Tasker tour, what it does: https://youtu.be/nZtocxRIBuk
+> New: Tasker + Claude, ask an AI agent about your tasks (MCP, Claude Duet): https://youtu.be/LRVcWAODdJc
 >
 > The tasks in this video are sample data. Narration: AI voice.
 

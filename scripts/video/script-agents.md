@@ -21,21 +21,22 @@ made with Higgsfield (`seed_audio`, preset voice **Nadine**), as for the other t
 
 **Title:** Tasker + Claude: ask an AI agent about your Google Tasks (MCP, Claude Duet)
 
-**Description:**
+**Description** (as uploaded; YouTube makes chapters from the times):
 
-> Tasker, a desktop app for Google Tasks, now has an MCP server built in. Claude (claude.ai,
-> Claude Code, Claude Duet by voice), Codex or any other MCP client can answer questions about
-> your tasks, plan around deadlines, and add or change tasks in plain words. An agent's change
-> shows in Tasker at once, marked as the agent's, and reaches Google only when you sync. Try it on
-> Tasker's sample tasks first: everything works there except the Google sync.
+> Tasker brings Google Tasks to the desktop, as a Claude artifact. Its main features are in the Tasker tour: https://youtu.be/nZtocxRIBuk
+>
+> Tasker now has an MCP server built in. Claude (claude.ai, Claude Code, Claude Duet by voice), Codex or any other MCP client can answer questions about your tasks, plan around deadlines, and add or change tasks in plain words. An agent's change shows in Tasker at once, marked as the agent's, and reaches Google only when you sync. Try it on Tasker's sample tasks first: everything works there except the Google sync.
 >
 > Agent access guide: https://github.com/klaushofrichter/tasker/blob/main/docs/AGENT-ACCESS.md
 > Use cases, with screenshots: https://github.com/klaushofrichter/tasker/blob/main/docs/AGENT-USE-CASES.md
 > Code (MIT): https://github.com/klaushofrichter/tasker
+> How Tasker works (technical): https://youtu.be/8R9EyHE3r5I
 >
-> See also: the Tasker tour, what it does: https://youtu.be/nZtocxRIBuk
+> 0:00 Intro · 0:10 Built in a few hours · 0:18 What's due today · 0:28 Deadlines · 0:34 Adding tasks · 0:45 Claude Duet · 0:58 Setup (one per line)
 >
 > The tasks in this video are sample data. Narration: AI voice.
+
+**Card:** from 0:05, "Watch the Tasker tour" (the tour video).
 
 **Chapters:** 0:00 Intro · 0:10 Built in a few hours · 0:18 What's due today · 0:28 Deadlines ·
 0:34 Adding tasks · 0:45 Claude Duet · 0:58 Setup
