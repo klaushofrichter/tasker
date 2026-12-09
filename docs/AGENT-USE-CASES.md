@@ -62,8 +62,13 @@ the next sync; until then they have the orange dot, and the details say **Change
 
 ## Claude Duet
 
-Claude Duet uses the connector you added in claude.ai, with no setup of its own. It can read your
-tasks and change them in the same way.
+Claude Duet uses the connector you added in claude.ai, with no setup of its own, and you can talk
+to it. Here, by voice, it finds a task in the sample data, gives it a due date for tomorrow and a
+deadline for Christmas:
+
+![Claude Duet: finding a task, setting its due date and its deadline by voice](images/claude-duet.png)
+
+It keeps the two dates apart: the deadline is added, and the due date stays tomorrow.
 
 ## Things to know
 
