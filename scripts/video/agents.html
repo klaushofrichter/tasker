@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- The stage for the agents video (scripts/video/agents.mjs): the shared stage (stage.css, stage.js)
+     plus screenshots that build up step by step. shot(id, frac) shows a screenshot down to a fraction
+     of its height (a chat answering line by line); slide(id, step) as in tech.html. -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="stage.css"><style>
+  .slide{position:absolute;left:0;right:0;top:180px;bottom:40px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .5s ease;pointer-events:none}
+  .slide.on{opacity:1}
+  [data-s]{opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
+  [data-s].in{opacity:1;transform:none}
+  .shot{position:absolute;left:50%;top:205px;transform:translateX(-50%) scale(.97);opacity:0;transition:opacity .6s ease,transform .6s ease;border-radius:18px;overflow:hidden;
+    box-shadow:0 0 0 1px rgba(0,0,0,.1),0 30px 80px rgba(40,20,50,.35)}
+  .shot.on{opacity:1;transform:translateX(-50%) scale(1)}
+  .shot img{display:block;width:100%;clip-path:inset(0 0 calc(100% - var(--f, 100%)) 0);transition:clip-path .9s ease}
+  .shot.dark{background:#1f1f1f}
+  .box{background:rgba(255,255,255,.88);border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 18px 50px rgba(60,30,60,.16);padding:28px 34px}
+  .step{display:flex;flex-direction:column;align-items:center;gap:12px;width:300px;text-align:center}
+  .step .ic{width:110px;height:110px;border-radius:28px;display:grid;place-items:center;font-size:56px;color:#fff;background:linear-gradient(140deg,#ff8a3d,#e8590c);box-shadow:0 10px 24px rgba(232,89,12,.3)}
+  .step b{font-size:34px}.step span{font-size:26px;color:#5b5560}
+  .to{font-size:64px;color:#e8590c;font-weight:300}
+  .day{margin-top:46px;font-size:44px;font-weight:750;letter-spacing:-.01em;text-align:center}.day em{font-style:normal;color:#e8590c}
+  .chip{font-size:30px;padding:10px 22px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08);white-space:nowrap}
+  .chip.acc{background:#fde7d9;color:#b4440a;font-weight:650}
+  .mono{font-family:"SF Mono",Menlo,monospace}
+  .phone{position:absolute;left:1560px;top:200px;transform:translateX(-50%) translateY(30px);opacity:0;transition:opacity .7s ease,transform .7s ease;
+    border:12px solid #0d0d0f;border-radius:58px;overflow:hidden;box-shadow:0 0 0 2px #3a3a40,0 30px 80px rgba(20,10,30,.45);width:380px}
+  .phone.on{opacity:1;transform:translateX(-50%)}
+  .phone img{display:block;width:100%}
+  .thumb{width:560px;border-radius:16px;box-shadow:0 0 0 1px rgba(0,0,0,.1),0 20px 50px rgba(60,30,60,.25)}
+</style></head><body>
+  <div id="cap" class="out"><h1></h1><p></p></div>
+  <div id="win" style="display:none"><iframe id="app"></iframe></div>
+  <div id="card"></div>
+
+  <!-- 2: built within a day -->
+  <div class="slide" id="s-day"><div style="display:flex;flex-direction:column;align-items:center">
+    <div style="display:flex;align-items:center;gap:30px">
+      <div class="step" data-s="1"><div class="ic">💡</div><b>The idea</b><span>agents should see my tasks</span></div>
+      <div class="to" data-s="2">→</div>
+      <div class="step" data-s="2"><div class="ic">⚙︎</div><b>MCP server</b><span>built into the app, with Claude</span></div>
+      <div class="to" data-s="3">→</div>
+      <div class="step" data-s="3"><div class="ic">✓</div><b>Released</b><span>tested, documented, on GitHub</span></div>
+    </div>
+    <div class="day" data-s="4">All within <em>one day</em></div>
+  </div></div>
+
+  <!-- 7: the setup -->
+  <div class="slide" id="s-setup"><div style="display:flex;align-items:center;gap:70px">
+    <div style="display:flex;flex-direction:column;gap:22px;align-items:flex-start">
+      <div class="chip" data-s="1">File → Try Sample Tasks… <span style="color:#5b5560">(safe to try)</span></div>
+      <div class="chip" data-s="2">File → Agent Access… → Generate token</div>
+      <div class="chip" data-s="2">claude.ai · Claude Duet · Claude Code · Codex · any MCP client</div>
+      <div class="chip mono" data-s="3">docs/AGENT-ACCESS.md</div>
+      <div class="chip acc" data-s="3">github.com/klaushofrichter/tasker</div>
+    </div>
+    <img class="qr" data-s="3" src="qr-github.svg" alt="" style="width:260px;height:260px">
+  </div></div>
+
+  <div class="shot dark" id="today" style="width:1060px"><img src="../../docs/images/claude-today.png" alt=""></div>
+  <div class="shot dark" id="deadlines" style="width:1100px"><img src="../../docs/images/claude-deadlines.png" alt=""></div>
+  <div class="shot dark" id="create" style="width:1060px"><img src="../../docs/images/claude-create.png" alt=""></div>
+  <div class="shot" id="created" style="width:1260px"><img src="../../docs/images/agent-created.png" alt=""></div>
+  <div class="shot dark" id="duet" style="width:1100px;top:300px;left:660px"><img src="../../docs/images/claude-duet.png" alt=""></div>
+  <div class="phone" id="phone"><img src="../../docs/images/claude-duet-iphone.png" alt=""></div>
+  <svg id="ptr" viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#111"/></svg>
+<script src="stage.js"></script>
+<script>
+  /* A screenshot, shown down to `f` (0–1) of its height; null hides it. */
+  stage.shot = (id, f) => {
+    for (const s of document.querySelectorAll('.shot')) if (s.id !== id) s.classList.remove('on');
+    const s = id && document.getElementById(id); if (!s) return;
+    s.classList.add('on'); s.querySelector('img').style.setProperty('--f', (f * 100).toFixed(1) + '%');
+  };
+  stage.phone = on => document.getElementById('phone').classList.toggle('on', on);
+  stage.slide = (id, step) => {
+    for (const s of document.querySelectorAll('.slide')) s.classList.toggle('on', s.id === id);
+    if (id) for (const p of document.querySelectorAll(`#${id} [data-s]`)) p.classList.toggle('in', +p.dataset.s <= step);
+  };
+</script></body></html>

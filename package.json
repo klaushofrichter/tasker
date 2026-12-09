@@ -18,7 +18,8 @@
     "release": "bash scripts/build-release.sh",
     "screenshots": "node scripts/screenshots.mjs",
     "video": "node scripts/video/make.mjs",
-    "video:tech": "node scripts/video/tech.mjs"
+    "video:tech": "node scripts/video/tech.mjs",
+    "video:agents": "node scripts/video/agents.mjs"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",
