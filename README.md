@@ -175,7 +175,7 @@ Off by default, and not needed to use Tasker. When you turn it on (File → Agen
 Claude Code or Codex can read and change your tasks through a local MCP server, protected by a
 token with scopes (read, change, sync). An agent's change is a local edit: shown at once, marked
 "Not synced yet", undoable. You can then ask an agent "What are my tasks today?" or "How many
-tasks are on my Home filter?". The add-on needs Node.js; a tunnel (for example Cloudflare Tunnel,
+tasks are on my Home filter?". The add-on needs Node.js 18 or later on the computer that runs Tasker (Tasker itself doesn't); any program can also call it with plain HTTP and JSON, `curl` included. A tunnel (for example Cloudflare Tunnel,
 with a domain of your own) makes it reachable from other computers, claude.ai and Claude Duet. See
 **[docs/AGENT-ACCESS.md](docs/AGENT-ACCESS.md)** and the tool reference,
 [docs/AGENT-TOOLS.md](docs/AGENT-TOOLS.md).

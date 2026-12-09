@@ -307,7 +307,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .agsc{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px;margin:0 0 12px}.agsc label{display:flex;gap:6px;align-items:center;cursor:pointer}.agsc input{accent-color:var(--acc)}
 .agsnip{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}.agcp{display:flex;flex-direction:column;gap:8px;flex:none}.agsnip pre{flex:1;margin:0;font-size:12px;background:var(--hover);padding:10px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 .aglog{font-size:12px;color:var(--mute);margin:0 0 10px}.aglog summary{cursor:pointer}.aglog>div{max-height:110px;overflow:auto;margin-top:6px;font-variant-numeric:tabular-nums}
-#agentMark{color:var(--acc-ink);width:24px;height:24px;border-radius:50%;margin:0 -4px 0 auto;app-region:no-drag;-webkit-app-region:no-drag}#agentMark.warn{color:var(--late-ink)}
+#agentMark{color:var(--acc-ink);width:24px;height:24px;border-radius:50%;margin:0 -4px 0 auto;app-region:no-drag;-webkit-app-region:no-drag}#agentMark.warn{color:var(--late-ink)}#agentMark.off{color:var(--mute)}
 #agentMark.busy{animation:aghalo 1s ease-out infinite}@keyframes aghalo{0%{box-shadow:0 0 0 0 var(--acc)}100%{box-shadow:0 0 0 7px transparent}}
 @media(prefers-reduced-motion:reduce){#agentMark.busy{animation:none;box-shadow:0 0 0 2px var(--acc)}}
 #sAgNotes{resize:vertical;font:inherit;font-size:13px;line-height:1.4}.agent .fld>span>small{font-weight:400}
@@ -2057,7 +2057,14 @@ $('#feDl').addEventListener('change', e => {
 const feMove = d => { const i = FD.findIndex(f => f.id === FSel), j = i + d; if (j < 0 || j >= FD.length) return; [FD[i], FD[j]] = [FD[j], FD[i]]; feRender(); };
 $('#feUp').onclick = () => feMove(-1);
 $('#feDown').onclick = () => feMove(1);
-$('#feDel').onclick = () => { if (FD.length < 2) return; const i = FD.findIndex(f => f.id === FSel); FD.splice(i, 1); FSel = FD[Math.max(0, i - 1)].id; feRender(); };
+$('#feDel').onclick = async () => {
+  if (FD.length < 2) return;
+  const f = feCur(); if (!f) return;
+  const go = await ask(`Delete the filter "${f.name}"?`, 'Its tasks stay where they are; only the filter goes. Nothing is saved until you choose Save filters, and Cancel brings it back.', [{ label: 'Cancel', value: false }, { label: 'Delete', value: true, pri: true, danger: true }]);
+  if (!go || !feOpen) return;
+  const i = FD.findIndex(x => x.id === f.id); if (i < 0) return;
+  FD.splice(i, 1); FSel = FD[Math.max(0, i - 1)].id; feRender();
+};
 $('#feCancel').onclick = () => closeModal($('#fsheet'));
 $('#fform').addEventListener('submit', async e => {
   e.preventDefault();
@@ -2221,6 +2228,7 @@ async function continueLocally() {
 
 /* ---------- first start, sample tasks, Google sign-in ---------- */
 const SETUP_URL = GITHUB + '/blob/main/docs/SETUP.md';
+const FILTER_BAR_URL = GITHUB + '/blob/main/docs/GUIDE.md#the-filter-bar';
 function resetView() {
   Object.assign(S, { remote: [], tasks: [], conflicts: [], records: {}, sel: null, error: null, info: null, lastLoad: 0,
     googleAhead: false, offerLocal: false, checkError: null, newFields: null, failedRecords: null });
@@ -3021,10 +3029,13 @@ function menuTemplate() {
       { label: 'Restore…', click: () => openRestore() } ] },
     { role: 'editMenu' },
     { label: 'View', submenu: [...FILTERS.slice(0, 9).map((f, i) => ({ label: f.name, accelerator: `CmdOrCtrl+${i + 1}`, click: () => setFilter(f.id) })), { label: 'Search…', accelerator: 'CmdOrCtrl+F', click: () => openSearch() }, { type: 'separator' }, { label: 'Briefing…', visible: briefOn(), click: () => openBrief() }, { label: 'Load…', accelerator: 'CmdOrCtrl+L', click: () => openLoad() }, { label: 'Edit Filters…', click: () => openFE() }] },
-    { label: 'Help', submenu: [
+    /* On the Mac, a menu named exactly "Help" gets macOS's own Search field, which finds nothing in
+       Tasker; an invisible character after the name keeps it out. ↗: opens the browser. */
+    { label: isMac() ? 'Help\u2060' : 'Help', submenu: [
       { label: 'About Tasker', click: () => openAbout() },
-      { label: 'Tasker on GitHub', href: GITHUB, click: () => {} },
-      { label: 'Setting up Google sync', href: SETUP_URL, click: () => {} } ] },
+      { label: 'The Filter Bar Explained ↗', href: FILTER_BAR_URL, click: () => {} },
+      { label: 'Setting up Google Sync ↗', href: SETUP_URL, click: () => {} },
+      { label: 'Tasker on GitHub ↗', href: GITHUB, click: () => {} } ] },
   ];
 }
 /* macOS: the menu bar. Windows and Linux have none for the app, so the toolbar's menu button opens
@@ -3504,15 +3515,15 @@ function agentLogUi() {
 /* The Agent Access window and the toolbar mark, as things are now. */
 function agentUi() {
   const mark = $('#agentMark'), on = !!AGENT?.on, bad = on && BRIDGE?.state !== 'ready' && BRIDGE?.state !== 'starting';
-  mark.hidden = !on; mark.classList.toggle('warn', bad);
-  mark.title = !on ? '' : bad ? 'Agent access is on, but not running: ' + (BRIDGE?.error || 'stopped') : `Agent access is on: programs that have the token can ${AGENT.scopes.includes('write') ? 'read and change' : 'read'} your tasks`;
-  $('#sAgNote').innerHTML = `An add-on, off unless you turn it on: AI agents such as Claude Code can then read and change your tasks through a small service on ${esc(here())}, with a token. Tasker doesn't need it. ${agentAvail() ? '' : '<b>It works in the installed app only.</b> '}<a href="${AGENT_DOCS}" target="_blank" rel="noopener">How it works</a>`;
+  mark.hidden = !AGENT; mark.classList.toggle('warn', bad); mark.classList.toggle('off', !on);   // set up: always there; plain while off
+  mark.title = !on ? 'Agent access is off. Click to open its settings.' : bad ? 'Agent access is on, but not running: ' + (BRIDGE?.error || 'stopped') : `Agent access is on: programs that have the token can ${AGENT.scopes.includes('write') ? 'read and change' : 'read'} your tasks`;
+  $('#sAgNote').innerHTML = `An add-on, off unless you turn it on: AI agents such as Claude Code can then read and change your tasks through a small service on ${esc(here())}, with a token. Tasker doesn't need it. It needs Node.js on ${esc(here())}. ${agentAvail() ? '' : '<b>It works in the installed app only.</b> '}<a href="${AGENT_DOCS}" target="_blank" rel="noopener">How it works</a>`;
   $('#sAgOff').hidden = !!AGENT; $('#sAgOn').hidden = !AGENT; $('#sAgGen').disabled = !agentAvail();
   if (!AGENT) return;
   const st = $('#sAgState');
   st.classList.toggle('warn', bad);
   $('#sAgEnabled').checked = on;
-  st.textContent = !on ? 'Off. The token and these settings are kept.' : BRIDGE?.state === 'ready' ? `Running: ${agentBase()}/mcp` : BRIDGE?.state === 'starting' ? 'Starting…' : 'Not running: ' + (BRIDGE?.error || 'stopped.');
+  st.textContent = !on ? 'Agent access is off. The token and these settings are kept.' : BRIDGE?.state === 'ready' ? `Running: ${agentBase()}/mcp` : BRIDGE?.state === 'starting' ? 'Starting…' : 'Not running: ' + (BRIDGE?.error || 'stopped.');
   $('#sAgRestart').hidden = !bad;
   $('#sAgTok').textContent = agentMask(AGENT.token);
   $('#sAgRead').checked = AGENT.scopes.includes('read'); $('#sAgWrite').checked = AGENT.scopes.includes('write'); $('#sAgSync').checked = AGENT.scopes.includes('sync');

@@ -913,6 +913,18 @@ const { sleep, check, boot } = require('./helpers.cjs');
     $('#editF').click(); await sleep(20);   // asked again while open: the draft isn't taken as the original
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
     check(!$('#fsheet').classList.contains('open') && SS.filter === before && JSON.stringify(chips()) === JSON.stringify(was), 'Esc (or Cancel) puts the window back as it was');
+    {   // deleting a filter asks first
+      $('#editF').click(); await sleep(20);
+      const before = T.S.filter, asking = () => $('#asheet').classList.contains('open'), buttons = () => [...d.querySelectorAll('#askB button')].map(b => b.textContent).join(',');
+      $('#feDel').click(); await waitAsk();
+      check(asking() && /Delete the filter/.test($('#askT').textContent) && buttons() === 'Cancel,Delete', 'Delete filter asks first: ' + $('#askT').textContent + ' / ' + buttons());
+      pickAsk('Cancel'); await sleep(20);
+      check(!asking() && $('#fsheet').classList.contains('open') && $('#feDel').disabled === false, 'Cancel: the filter stays, the editor stays open');
+      $('#feDel').click(); await waitAsk(); pickAsk('Delete'); await sleep(20);
+      check($('#fsheet').classList.contains('open'), 'Delete: removed from the draft, the editor stays open');
+      d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
+      check(T.S.filter === before, 'and Cancel of the editor still puts it back');
+    }
   }
   // several tasks: ⌘-click and Shift-click select them, and dragging one moves them all
   {

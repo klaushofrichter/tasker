@@ -210,6 +210,25 @@ try {
     await shot(page, `agent-change${sfx}.png`);
   }
 
+  // The filter bar's marks (docs/GUIDE.md, "The filter bar"): a count, orange when overdue tasks are in it;
+  // bold where the task in the details is; the pressed one is the current filter; a red border for a
+  // deadline today or passed; Search last. The car registration gets a deadline today for the border.
+  for (const scheme of ['light', 'dark']) {
+    const page = await open(browser, scheme);
+    await page.evaluate(() => { const T = window.__taskerSample, t = T.S.tasks.find(x => /car registration/i.test(x.title)); T.setRecords(T.E.edit(T.S.records, t, { ...t, deadline: T.todayKey() })); });
+    await page.click('#filters [data-f="home"]');
+    await page.evaluate(async () => {   // the car registration in the details: Current, which shows it, is bold; Home is pressed
+      const T = window.__taskerSample; T.select(T.S.tasks.find(x => /car registration/i.test(x.title)).key);
+      await new Promise(res => setTimeout(res, 20)); document.activeElement.blur();
+    });
+    const box = await page.locator('#filters').boundingBox();
+    await page.evaluate(() => document.fonts.ready);
+    const name = `filter-bar${scheme === 'dark' ? '-dark' : ''}.png`;
+    await page.screenshot({ path: path.join(out, name), clip: { x: box.x - 8, y: box.y - 8, width: Math.min(box.width, 520) + 16, height: box.height + 16 } });
+    console.log('docs/images/' + name);
+    await page.close();
+  }
+
   // First start: where should tasks live?
   const welcome = await browser.newPage({ viewport: { width: 1100, height: 720 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' });
   await welcome.goto(url + '&welcome');

@@ -177,7 +177,8 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   $('#sAgEnabled').click();
   check(await until(async () => (await post(P2, tok2, { jsonrpc: '2.0', id: 4, method: 'ping' })).status === 0), 'switched off: the service stops');
   check(G.config.token === tok2 && G.config.on === false && G.bridge === null && JSON.parse(fs.readFileSync(ROOT + '/agent.json', 'utf8')).token === tok2 && JSON.parse(fs.readFileSync(ROOT + '/agent.json', 'utf8')).on === false, 'the token is kept, and the switch is saved');
-  check($('#agentMark').hidden && !$('#sAgOn').hidden && !$('#sAgEnabled').checked && /Off/.test($('#sAgState').textContent) && $('#sAgRestart').hidden && $('#sAgTok').textContent.endsWith(tok2.slice(-4)), 'no mark; the window still shows the token and its settings, and says it is off');
+  check(!$('#agentMark').hidden && $('#agentMark').classList.contains('off') && /off/i.test($('#agentMark').title) && !$('#sAgOn').hidden && !$('#sAgEnabled').checked && /^Agent access is off/.test($('#sAgState').textContent) && !/^Off\b/.test($('#sAgState').textContent) && $('#sAgRestart').hidden && $('#sAgTok').textContent.endsWith(tok2.slice(-4)), 'switched off: the mark stays, plain, and says so; the window still shows the token and its settings, and says agent access is off');
+  $('#agClose').click(); $('#agentMark').click(); check($('#agsheet').classList.contains('open'), 'a click on the mark opens the window while it is off too');
   await G.load(); await sleep(200);
   check(G.bridge === null && G.config.on === false && (await post(P2, tok2, { jsonrpc: '2.0', id: 4, method: 'ping' })).status === 0, 'it stays off at the next start');
   $('#sAgEnabled').click();
@@ -205,7 +206,7 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   // ---------- no Node.js
   T.platform.setDesktop(desktopOn({ node: null }));
   $('#sAgGen').click(); await answer('Turn on');
-  check(await until(() => G.bridge?.state === 'error') && /Node\.js/.test($('#sAgState').textContent), 'without Node.js it says what is missing');
+  check(await until(() => G.bridge?.state === 'error') && /Node\.js was not found/.test($('#sAgState').textContent) && !$('#sAgRestart').hidden && $('#agentMark').classList.contains('warn') && !$('#agentMark').hidden, 'without Node.js it says what is missing, offers Start again, and the mark is red');
   $('#sAgRemove').click(); await answer('Remove'); await sleep(50);
 
   eq(errors, [], 'no page errors');

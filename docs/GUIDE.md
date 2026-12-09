@@ -40,10 +40,7 @@ own tasks wait untouched, unsynced changes included.
 
 ![Main window](images/main.png)
 
-- **Filters** run across the top. The selected one is filled. The badge counts tasks due today or
-  overdue; it is dark orange when any are overdue and hidden when there are none. A task with a
-  deadline counts from the earlier of its due date and its deadline, and a filter has a red border
-  when one of its tasks has a deadline that is today or has passed. Hover over a
+- **Filters** run across the top; [The filter bar](#the-filter-bar) explains its marks. Hover over a
   filter for a summary of its lists and counts. ⌘1 to ⌘9 switch filters. When they don't all fit,
   the row scrolls sideways: drag it with the mouse, or use the wheel or a touchpad (a fade marks
   the side with more).
@@ -126,9 +123,27 @@ own tasks wait untouched, unsynced changes included.
 - The toolbar, left to right: **Briefing** (the sparkle), the filter editor, **Discard** (when there
   are unsynced changes), **Load**, **Refresh**, the colored **Google** button that syncs (with Google
   sync on: a number counts your changes, a dot alone means Google changed) and **New task**. A
-  small robot in front of your account, at the top right, shows only while the optional
-  [agent access](AGENT-ACCESS.md) is on. When
+  small robot in front of your account, at the top right, shows once the optional
+  [agent access](AGENT-ACCESS.md) is set up: in color while it is on, gray while it is switched off,
+  red if its service isn't running. A click on it opens the Agent Access window. When
   the window fills the screen, a gear for Settings appears before New task.
+
+## The filter bar
+
+![The filter bar: Current with a count and a red border, bold; Home pressed, with a count; Work, No date, Search](images/filter-bar.png)
+
+Each filter in the row can show several things at once:
+
+| What you see | What it means |
+| --- | --- |
+| **Filled background** (Home above) | The filter the list shows now. |
+| **Number** | Its open tasks that are due today or overdue. Gray when they are all due today; **orange** when any is overdue (both are orange above). No number: none. A task with a deadline counts from the earlier of its due date and its deadline. |
+| **Red border** (Current above) | One of its open tasks has a deadline that is today or has passed. |
+| **Bold name** (Current above) | It shows the task that is open in the details. With no task open, or several picked, nothing is bold. The details name the filter you picked the task from (or **No filter match**). |
+| **Search**, always last | Not a filter you made: it looks through the titles and descriptions of all lists. It is filled while it shows its matches, bold when the task in the details matches its words, and never has a number or a border. It isn't saved; its words last until you quit. |
+
+Hover over a filter for its lists, its words and its counts. **Help → The Filter Bar Explained**
+opens this section.
 
 Tasker follows the system appearance unless you pick Light or Dark in Settings:
 
@@ -392,7 +407,10 @@ Restore never changes or deletes an existing task, and restoring twice adds noth
 | File | New Task ⌘N · New List… · Delete List… · Refresh from Google ⌘R (**Reload** with sync off) · Sync with Google ⌘S · Tasker Settings… · Sign in to Google… · Try Sample Tasks… (**Start Using Tasker…** while you try them) · Export… · Restore… |
 | Edit | The usual editing commands |
 | View | Your first nine filters (⌘1 to ⌘9) · Search… ⌘F · Briefing… · Load… ⌘L · Edit Filters… |
-| Help | About Tasker · Tasker on GitHub · Setting up Google sync |
+| Help | About Tasker · The Filter Bar Explained ↗ · Setting up Google Sync ↗ · Tasker on GitHub ↗ (↗ opens your browser) |
+
+On the Mac, Tasker's Help menu has no **Search** field: macOS adds one to Help menus, and it finds
+nothing in Tasker.
 
 The first menu, **Tasker**, is Claude's own (its About, Settings, Permissions and Quit), which an
 app can't change; Tasker's own About, with its version, is in **Help**.

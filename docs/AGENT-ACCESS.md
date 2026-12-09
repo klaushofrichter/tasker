@@ -11,8 +11,17 @@ change them, mark them done and, if you allow it, sync with Google. The tools ar
 
 ## What you need
 
+- **[Node.js](https://nodejs.org) 18 or later, installed on the computer that runs Tasker.** The
+  add-on's small service is a Node program; without Node it can't start. Tasker itself doesn't
+  need Node, and nothing else in Tasker does. Check with `node --version` in a terminal.
 - Tasker installed as an app (the browser preview can't run it).
-- [Node.js](https://nodejs.org) 18 or later. Tasker itself doesn't need Node; this add-on does.
+
+Without Node, you can still generate a token and switch agent access on, but the service doesn't
+start: the window says **Not running: Node.js was not found**, with **Start again**, and the robot
+mark turns red. Install Node (from nodejs.org, or `brew install node`), then choose **Start again**;
+there is no need to restart Tasker. Tasker looks for Node where installers put it
+(`/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, Volta, `~/.local/bin`) and in your login
+shell's path; on Windows, wherever `where node` finds it.
 
 ## Turn it on
 
@@ -23,9 +32,10 @@ change them, mark them done and, if you allow it, sync with Google. The tools ar
 
 ![Agent Access before a token exists](images/agent-access-off.png)
 
-While it is on, a small robot mark shows at the top right, in front of your account; a click on it
-opens the window. A halo pulses around it while an agent's call runs (for half a second at least,
-so that you see it). It turns red if the service is not running.
+Once a token exists, a small robot mark shows at the top right, in front of your account; a click
+on it opens the window. It is in color while agent access is on, and gray, like the account
+beside it, while it is switched off. A halo pulses around it while an agent's call runs (for half
+a second at least, so that you see it). It turns red if the service is not running.
 
 ## The Agent Access window
 
@@ -326,6 +336,29 @@ yourself if you like.
 | The tunnel's name doesn't resolve | The domain is paused in Cloudflare, or your computer cached an earlier "not found": see [Cloudflare Tunnel](#cloudflare-tunnel). |
 | "This token does not have the "sync" scope" | Tick **Sync with Google**, if you want that. |
 | "A sync is running" | The agent should wait a few seconds and call again. |
+
+## Without an agent: scripts and curl
+
+The service is plain HTTP and JSON, so any program can use it, with no extra API: a shell script
+with `curl`, a Node or Python program, a shortcut. MCP over HTTP is
+[JSON-RPC 2.0](https://www.jsonrpc.org/specification) sent with `POST` to `/mcp`, with the token
+in the `Authorization` header. One request is enough; no session or handshake is needed.
+
+```sh
+TOKEN=tsk_…   # from Copy token
+curl -s http://127.0.0.1:47800/mcp \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_tasks","arguments":{"to":"2026-12-09","countOnly":true}}}'
+```
+
+- `tools/list` lists the tools and their arguments; `tools/call` runs one, as above. The tools and
+  their arguments are in [AGENT-TOOLS.md](AGENT-TOOLS.md).
+- The answer's `result.structuredContent` holds the data as JSON (`result.content[0].text` has the
+  same as text). A refused call has `result.isError: true` and says why in that text.
+- The scopes apply as for an agent, and so does everything else here: a change is an unsynced local
+  change, and the robot's halo shows each call.
+- Use your own port if you changed it, and keep the token out of scripts you share (read it from a
+  file or an environment variable).
 
 ## How it works
 

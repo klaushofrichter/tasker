@@ -37,6 +37,8 @@ function fakeDesktop({ home, files = [], exec = {}, real = {}, answers = null })
     check(['About Tasker', 'New Task', 'Tasker Settings…', 'Export…', 'Restore…', 'View', 'Help'].every(l => labels.some(x => x === l || x?.startsWith(l))), 'Windows: the menu button has File, View and Help items');
     check(!items.some(i => i.role), 'Windows: the menu has no Edit roles (a popup refuses Paste)');
     check(items.filter(i => i.label === 'About Tasker').length === 1 && items[0].label === 'About Tasker' && !items.find(i => i.label === 'Help').submenu.some(i => i.label === 'About Tasker'), 'Windows: About once, at the top of the menu');
+    { const help = items.find(i => i.label === 'Help').submenu, web = help.filter(i => i.href);
+      check(web.length === 3 && web.every(i => i.label.endsWith(' ↗')) && help.some(i => /Filter Bar/i.test(i.label) && i.href?.includes('GUIDE.md')), 'Help: links that open the browser end in ↗, and the filter bar\'s marks are explained there'); }
     const tm = T.trayModel();
     check(tm.iconIsTemplate === false && tm.icon.startsWith('data:image/png'), 'Windows: a colored tray icon');
     $('#settingsBtn').click(); await sleep(20);
