@@ -67,7 +67,9 @@ own tasks wait untouched, unsynced changes included.
   and **»** a week. No arrow leads before today: **«** is there from two days out, and moves the
   task to today when a week earlier would be in the past (its tooltip says so). While a task's
   details are open, the list has less room, and these buttons show only on the row under the
-  pointer and on the selected one; with the details closed, every row shows them. Or **drag** a task onto another day's heading or tasks (near the list's top or bottom edge, it
+  pointer and on the selected one; with the details closed, every row shows them. When the list beside the
+  details gets narrow, its rows leave the buttons out, so the titles have the room; the details have
+  them. Only in a very narrow window (under about 560 points) do the details lie over the list. Or **drag** a task onto another day's heading or tasks (near the list's top or bottom edge, it
   scrolls);
   onto **Without Due Date** removes its date (not for a repeating task, which keeps one).
 - **Several tasks at once:** ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task,

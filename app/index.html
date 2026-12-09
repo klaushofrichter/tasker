@@ -138,7 +138,9 @@ main.nodetail{grid-template-columns:minmax(0,1fr) 0 0}
 #split:hover::after,#split.drag::after,#split:focus-visible::after{left:1px;width:4px;background:var(--acc)}
 main.nodetail #split{display:none}
 body.resizing{cursor:col-resize;user-select:none}
-#list{overflow-y:auto;padding:6px 0 40px}
+#list{overflow-y:auto;padding:6px 0 40px;container-type:inline-size}
+/* A narrow list beside the details leaves its width to the titles: the quick moves are in the details. */
+@container (max-width:460px){main:not(.nodetail) #list .row .qa{display:none}}
 .note{margin:12px 20px;padding:10px 14px;border-radius:10px;background:var(--hover);font-size:13px;color:var(--mute);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .note.err{background:light-dark(#fff1ec,#3a2420);color:var(--acc-ink)}
 .note b{color:var(--ink)}
@@ -364,7 +366,8 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
 .ed:empty::before{content:attr(data-ph);color:var(--mute)}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}
 .foot small{color:var(--mute);font-size:12px}
-@media(max-width:700px){main,main.nodetail{grid-template-columns:minmax(0,1fr)}#split{display:none}#detail{border-left:1px solid var(--line);position:fixed;inset:82px 0 0 auto;width:min(420px,100%);box-shadow:-10px 0 30px rgba(0,0,0,.15)}.row{margin-left:16px}.day{padding-left:16px}.two{grid-template-columns:minmax(0,1fr)}}
+/* Narrow: the details lie over the list (below 560px; above that, side by side, as the list's titles would hide under them). */
+@media(max-width:560px){main,main.nodetail{grid-template-columns:minmax(0,1fr)}#split{display:none}#detail{border-left:1px solid var(--line);position:fixed;inset:82px 0 0 auto;width:min(420px,100%);box-shadow:-10px 0 30px rgba(0,0,0,.15)}.row{margin-left:16px}.day{padding-left:16px}.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.add span{display:none}.add{padding:0 8px}}
 </style>
 </head>
