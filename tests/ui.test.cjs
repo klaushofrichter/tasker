@@ -554,13 +554,13 @@ const { sleep, check, boot } = require('./helpers.cjs');
     SS.filter = 'default'; T.setRecords(before);
     // the deadline against the due date: orange less than a week after it, red on or before it, red once passed
     const c2 = SS.tasks.find(t => t.title.startsWith("Call Dr. Patel's office"));   // due today
-    const row = () => d.querySelector(`#list .row[data-key="${c2.key}"]`), flag = () => row().querySelector('.l .dl');
+    const row = () => d.querySelector(`#list .row[data-key="${c2.key}"]`), flag = () => row().querySelector('.t .dl');
     const pill = () => d.querySelector('#detail .meta .dlp');
     const lvl = el => ['late', 'near'].find(c => el.classList.contains(c)) || '';
     const dl = async (deadline, more = {}) => { const cur = SS.tasks.find(t => t.key === c2.key); T.setRecords(T.E.edit(SS.records, cur, { ...cur, deadline, ...more })); T.select(c2.key); await sleep(10); };
     T.FILTERS.push({ id: 'dly', name: 'All lists', lists: [], dates: 'any' }); SS.filter = 'dly'; w.eval('render()');   // every list: rows named theirs
     await dl(T.addDays(tk, 7));
-    check(!!flag() && !row().querySelector('.t .dl') && !row().querySelector('.l').textContent.includes(SS.lists.find(l => l.id === c2.listId).title), 'the deadline is on the right of the row, where the list name was');
+    check(!!flag() && !row().querySelector('.l .dl') && !row().querySelector('.l').textContent.includes(SS.lists.find(l => l.id === c2.listId).title), 'the deadline follows the title (no list name on the right)');
     check(!!pill() && !!d.querySelector('#detail .meta #dDue') && !!pill().querySelector('svg') && pill().textContent.trim() === T.fmtShort(T.addDays(tk, 7)) && /^Deadline: /.test(pill().title), 'the details show the deadline in the row of the due date: a flag and the date: ' + pill().textContent);
     check(lvl(flag()) === '' && lvl(pill()) === '', 'a deadline a week or more after the due date: no colour');
     await dl(T.addDays(tk, 6));
@@ -723,8 +723,8 @@ const { sleep, check, boot } = require('./helpers.cjs');
     // the deadline in the details opens the date window too; in the row it is left of the quick moves
     const pk = await mk('T pick', D(0), D(3));
     T.select(pk); await sleep(10);
-    check(row(pk).querySelector('.l').firstElementChild.classList.contains('dl') && !!row(pk).querySelector('.l .dl + .qa'), 'in the row, the deadline is left of the quick moves');
-    check(row(conf).querySelector('.l').firstElementChild.classList.contains('dl') && !!row(conf).querySelector('.l .dl + .dbd'), 'and left of "Deadline before due"');
+    check(row(pk).querySelector('.t').lastElementChild.classList.contains('dl') && !row(pk).querySelector('.l .dl') && row(pk).querySelector('.l').firstElementChild.classList.contains('qa'), 'in the row, the deadline follows the title, and the quick moves keep their place on the right');
+    check(!!row(conf).querySelector('.t .dl') && row(conf).querySelector('.l').firstElementChild.classList.contains('dbd'), 'so does a conflict\'s flag; "Deadline before due" stays on the right');
     d.querySelector('#detail .dlp').click(); await sleep(20);
     check($('#dsheet').classList.contains('open') && $('#dsTitle').textContent === 'Deadline' && $('#dsClear').textContent === 'No deadline' && !$('#dsClear').hidden
       && d.querySelector(`#dsCals [data-day="${D(3)}"]`).getAttribute('aria-current') === 'true', 'a click on the deadline opens the date window for it, the deadline marked');

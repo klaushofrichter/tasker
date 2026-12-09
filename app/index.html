@@ -331,7 +331,7 @@ main:not(.nodetail) #list .row:not(:hover):not(.on):not(:focus-within) .qa{visib
 .qa.ar button{min-width:24px;padding:0 6px 1px;font-size:14px;line-height:19px}
 /* While a sync with Google runs, tasks can't be changed (see setRecords): the controls rest. */
 body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #detail .qa,body.gsync #detail .notes{opacity:.4;pointer-events:none}
-.row .dl{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 6px}
+.row .dl{margin-left:8px;vertical-align:1px;font-weight:450;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 6px}
 .row .dl.near{color:var(--near-ink);border-color:var(--near-ink)}.row .dl.late{color:var(--late-ink);border-color:var(--late-ink)}
 .pill.near{background:var(--near-bg);color:var(--near-ink)}.pill.late{background:var(--late-bg);color:var(--late-ink)}
 .row.virt{opacity:.62}.row.virt .t{font-style:italic}
@@ -1247,8 +1247,8 @@ function rowHtml(t, c) {
   const day = placeOf(t) || 'none', ck = c.ck;
   return `<div class="row${t.key === S.sel || S.picked.has(t.key) ? ' on' : ''}${t.status === 'completed' ? ' done' : ''}${t.pending ? ' pend' : ''}${t.virtual ? ' virt' : ''}${ck.has(t.key) ? ' conf' : ''}" data-key="${esc(t.key)}" data-day="${day}"${drag ? ' draggable="true"' : ''} tabindex="0"${t.virtual ? ' title="The next time this repeating task comes up"' : ''}>
     ${t.virtual ? `<span class="ck nx" aria-hidden="true">${REPEAT_ICON}</span>` : `<input type="checkbox" class="ck" data-ck="${esc(t.key)}" aria-label="Done" ${t.status === 'completed' ? 'checked' : ''}>`}
-    <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}</div>
-    <div class="l">${dl}${qa}</div>
+    <div class="t">${tags}${esc(t.title || '(untitled)')}${sources(t).map(x => `<span class="src" title="From ${esc(x.name)}${x.text ? ': ' + esc(x.text) : ''}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}</span>`).join('')}${dl}</div>
+    <div class="l">${qa}</div>
     ${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
 }
 

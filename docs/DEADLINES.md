@@ -61,7 +61,7 @@ doesn't show the time. The details do.
 
 ## The flag's colour
 
-The flag is on the right of the row, before the quick moves, and on the right of the due date in
+The flag follows the task's title in the row, and is on the right of the due date in
 the details.
 
 | Colour | When (open tasks only) | Example |
