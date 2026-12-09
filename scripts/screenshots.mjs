@@ -208,6 +208,16 @@ try {
     await page.click('#filters [data-f="home"]');
     await row(page, 'Call the plumber').click();
     await shot(page, `agent-change${sfx}.png`);
+    // Two tasks an agent added (docs/AGENT-USE-CASES.md): the ones Claude adds there, on this Friday and Saturday.
+    await page.evaluate(async () => {
+      const T = window.__taskerSample, tk = T.todayKey(), dow = new Date(tk + 'T12:00').getDay(), fri = T.addDays(tk, (5 - dow + 7) % 7 || 7);
+      const L = T.S.lists.find(l => l.title === 'Errands').id;
+      await T.agent.call('create_task', { title: 'Pick up new glasses', taskListId: L, scheduledDate: fri, scheduledTime: '16:00' });
+      await T.agent.call('create_task', { title: 'Buy birthday card for Sam', taskListId: L, scheduledDate: T.addDays(fri, 1), deadlineDate: T.addDays(fri, 3) });
+    });
+    await row(page, 'Buy birthday card for Sam').click(); await page.mouse.move(1, 1);
+    await page.evaluate(() => { const l = document.querySelector('#list'), h = [...l.querySelectorAll('.day')].find(x => /Tomorrow/.test(x.querySelector('h2')?.textContent)); if (h) l.scrollTop = h.offsetTop - l.offsetTop - 8; });
+    await shot(page, `agent-created${sfx}.png`);
   }
 
   // The filter bar's marks (docs/GUIDE.md, "The filter bar"): a count, orange when overdue tasks are in it;

@@ -8,6 +8,7 @@ With agent access on, Tasker offers its tasks to agents through an
 [MCP](https://modelcontextprotocol.io) server on your computer. An agent can list tasks, add and
 change them, mark them done and, if you allow it, sync with Google. The tools are listed in
 [AGENT-TOOLS.md](AGENT-TOOLS.md); the text an agent reads is [llms.txt](llms.txt).
+[AGENT-USE-CASES.md](AGENT-USE-CASES.md) shows it at work in claude.ai, with screenshots.
 
 ## What you need
 

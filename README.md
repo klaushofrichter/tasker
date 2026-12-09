@@ -178,7 +178,8 @@ token with scopes (read, change, sync). An agent's change is a local edit: shown
 tasks are on my Home filter?". The add-on needs Node.js 18 or later on the computer that runs Tasker (Tasker itself doesn't); any program can also call it with plain HTTP and JSON, `curl` included. A tunnel (for example Cloudflare Tunnel,
 with a domain of your own) makes it reachable from other computers, claude.ai and Claude Duet. See
 **[docs/AGENT-ACCESS.md](docs/AGENT-ACCESS.md)** and the tool reference,
-[docs/AGENT-TOOLS.md](docs/AGENT-TOOLS.md).
+[docs/AGENT-TOOLS.md](docs/AGENT-TOOLS.md). **[docs/AGENT-USE-CASES.md](docs/AGENT-USE-CASES.md)** shows Claude
+answering questions about tasks and adding new ones.
 
 ![Agent Access](docs/images/agent-access.png)
 
