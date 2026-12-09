@@ -249,6 +249,8 @@ The sliders button (or **View → Edit Filters…**) opens the filter editor. Fo
 - **Deadline:** any task, only tasks that have a deadline, tasks whose deadline is within a number of
   days from today (passed ones included), or open tasks whose deadline has passed.
 - **Only repeating tasks:** tasks with a repeat rule, and the next time each comes up.
+- **Only tasks with unsynced changes:** new and changed tasks that Google doesn't have yet (the
+  orange dot). With sync off, changes are saved at once, so it shows only those that could not be saved.
 
 Every filter shows its tasks in rows by day, with tasks without a date last, under **Without Due Date**.
 **+ New filter** adds one, **Delete filter** removes one (one filter always stays), and **Move left /

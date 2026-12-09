@@ -410,6 +410,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
           <label><input type="radio" name="feDl" value="passed"> Passed</label></div>
           <small class="hint">“Within” counts from today and includes deadlines that have passed.</small></div>
         <label class="chk"><input type="checkbox" id="feRep"><span>Only repeating tasks<small>Tasks with a repeat rule, and the next time each one comes up.</small></span></label>
+        <label class="chk"><input type="checkbox" id="feUns"><span>Only tasks with unsynced changes<small id="feUnsNote">New and changed tasks that Google doesn't have yet.</small></span></label>
         <div class="fmove"><button type="button" class="btn" id="feUp">Move left</button><button type="button" class="btn" id="feDown">Move right</button><button type="button" class="btn" id="feDel">Delete filter</button></div>
       </div>
     </div>
@@ -703,7 +704,7 @@ const DL_DAYS = 7;
 const matchDl = (f, t) => !f.deadline || !!t.deadline && (f.deadline === 'has'
   || f.deadline === 'passed' && t.status !== 'completed' && t.deadline < todayKey()
   || f.deadline === 'soon' && t.deadline <= addDays(todayKey(), f.deadlineDays || DL_DAYS));
-const matchF = (f, t) => (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t)) && (!f.repeating || !!t.repeat) && matchDl(f, t) && !(SET.hideTesting && isTesting(t.listId)) && matchWords(f, t);   // the words last: they cost the most
+const matchF = (f, t) => (!f.lists.length || f.lists.includes(t.listId)) && (f.dates === 'any' || (f.dates === 'none') === !dueOf(t)) && (!f.repeating || !!t.repeat) && (!f.unsynced || t.pending) && matchDl(f, t) && !(SET.hideTesting && isTesting(t.listId)) && matchWords(f, t);   // the words last: they cost the most
 /* How pressing an open task's deadline is, against the day it is planned (due) for: 'late' (red)
    once it has passed, or when it is on or before the due date; 'near' (orange) when it is less
    than DL_NEAR days after the due date. A task without a due date is measured from today (red
@@ -1368,7 +1369,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function filterTip(f, c) {
   const lists = f.lists.length ? f.lists.map(id => listName(id) || '(missing list)').join(', ') : (SET.hideTesting ? 'All lists except the Tasker Testing lists' : 'All lists');
   const dates = { any: 'With or without a due date', dated: 'Only tasks with a due date', none: 'Only tasks without a due date' }[f.dates] || '';
-  return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates, f.repeating && 'Only repeating tasks', f.deadline && { has: 'Only tasks with a deadline', soon: `Deadline within ${f.deadlineDays || DL_DAYS} days, or passed`, passed: 'Deadline passed' }[f.deadline],
+  return [f.name, `Lists: ${lists}`, f.words && `Words: ${f.words}`, dates, f.repeating && 'Only repeating tasks', f.unsynced && 'Only tasks with unsynced changes', f.deadline && { has: 'Only tasks with a deadline', soon: `Deadline within ${f.deadlineDays || DL_DAYS} days, or passed`, passed: 'Deadline passed' }[f.deadline],
     `${plural(c.open, 'open task')}: ${c.overdue} overdue, ${c.today} due today`, c.deadline && `${plural(c.deadline, 'deadline')} today or passed`].filter(Boolean).join('\n');
 }
 
@@ -2044,6 +2045,8 @@ function feRender() {
   $('#feWords').value = f.words || '';
   for (const r of document.querySelectorAll('[name=feDates]')) r.checked = r.value === f.dates;
   $('#feRep').checked = !!f.repeating;
+  $('#feUns').checked = !!f.unsynced;
+  $('#feUnsNote').textContent = isLocal() ? 'With sync off, changes are saved at once: this shows only those that could not be saved.' : "New and changed tasks that Google doesn't have yet.";
   for (const r of document.querySelectorAll('[name=feDl]')) r.checked = r.value === (f.deadline || '');
   $('#feDlDays').value = f.deadlineDays || DL_DAYS;
   $('#feDel').disabled = FD.length < 2;
@@ -2063,6 +2066,7 @@ $('#feLists').addEventListener('change', e => {
 $('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; fePreview(true); });
 $('#feWords').addEventListener('input', e => { feCur().words = e.target.value; fePreview(true); });
 $('#feRep').addEventListener('change', e => { const f = feCur(); if (e.target.checked) f.repeating = true; else delete f.repeating; fePreview(); });
+$('#feUns').addEventListener('change', e => { const f = feCur(); if (e.target.checked) f.unsynced = true; else delete f.unsynced; fePreview(); });
 $('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; fePreview(); });
 $('#feDl').addEventListener('change', e => {
   const f = feCur();

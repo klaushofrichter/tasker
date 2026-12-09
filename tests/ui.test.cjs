@@ -539,6 +539,19 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(shown.length > 0 && shown.every(t => t.repeat), `a repeating-only filter shows only repeating tasks (${shown.length})`);
     T.FILTERS.pop(); SS.filter = 'default'; w.eval('render()');
   }
+  // the filter editor: "Only tasks with unsynced changes"
+  {
+    const SS = T.S, before = SS.records;
+    check(!!$('#feUns'), 'filter editor: an "Only tasks with unsynced changes" checkbox');
+    const t = SS.tasks.find(x => x.status !== 'completed' && !x.pending && x.due);
+    T.setRecords(T.E.edit(SS.records, t, { ...t, title: t.title + ' (edited)' })); await sleep(20);
+    T.FILTERS.push({ id: 'unsx', name: 'Uns', lists: [], dates: 'any', unsynced: true });
+    SS.filter = 'unsx'; w.eval('render()');
+    const keys = [...d.querySelectorAll('.row')].map(r => r.dataset.key), shown = [...SS.tasks, ...SS.upcoming].filter(x => keys.includes(x.key));
+    check(keys.includes(t.key) && shown.length > 0 && shown.every(x => x.pending), `an unsynced-only filter shows only changed tasks (${shown.length})`);
+    check(/Only tasks with unsynced changes/.test(w.eval('filterTip')(T.FILTERS.at(-1), { open: 0, overdue: 0, today: 0 })), 'the filter tooltip names the condition');
+    T.FILTERS.pop(); T.setRecords(before); await sleep(20); SS.filter = 'default'; w.eval('render()');
+  }
   // deadlines: filter choices, and a warning when a task is planned after its deadline
   {
     const SS = T.S, tk = T.todayKey(), before = SS.records;
