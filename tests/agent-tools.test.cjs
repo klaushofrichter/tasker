@@ -34,7 +34,7 @@ const A = require('../app/agent.js');
   await fails('list_tasks', { from: 'tomorrow' }, /YYYY-MM-DD/, 'a date that is not YYYY-MM-DD is refused');
   // ---------- searching, with a filter's criteria, so that no agent has to fetch everything
   { const ids = r => r.tasks.map(t => t.id).sort().join(), keys = f => open.filter(f).map(t => t.key).sort().join(), tk = T.todayKey(), S5 = { limit: 500 };
-    const word = open.find(t => /^[A-Za-z]{5,}/.test(t.title)).title.match(/^[A-Za-z]+/)[0], re = { test: () => false }, hit = (words, t) => T.matchWords({ words }, t);
+    const word = open.find(t => /^[A-Za-z]{5,}/.test(t.title)).title.match(/^[A-Za-z]+/)[0], hit = (words, t) => T.matchWords({ words }, t);
     check(ids(await call('list_tasks', { words: `zzqx, ${word.toUpperCase()}`, ...S5 })) === keys(t => hit(word, t)) && keys(t => hit(word, t)) !== '', 'words: as a filter\'s words (any of them, any case)');
     check(ids(await call('list_tasks', { words: word.slice(0, 3), ...S5 })) === keys(t => hit(word.slice(0, 3), t)) && (await call('list_tasks', { words: word.slice(1, 4), ...S5 })).tasks.length > 0, '(part of a word matches too)');
     check(ids(await call('list_tasks', { hasDueDate: false, ...S5 })) === keys(t => !t.due) && ids(await call('list_tasks', { hasDueDate: true, ...S5 })) === keys(t => !!t.due), 'hasDueDate: with or without a due date');
@@ -192,6 +192,7 @@ const A = require('../app/agent.js');
       T.setRecords(T.E.edit(T.S.records, ht, { ...ht, title: ht.title + ' (edited)' })); await new Promise(r => setTimeout(r, 20));
       await fails('undo_changes', { id: ht.key }, /No task with that id/, 'undo_changes can\'t reach a task in a hidden list');
       check(!!T.S.records[ht.key], 'and its change is still there');
+      check(!(await call('sync_status')).unsynced.some(u => u.id === ht.key), 'sync_status doesn\'t name a change waiting in a hidden list');
       T.setRecords(T.E.revert(T.S.records, ht.key));
     } else check(false, 'no task in the hidden list to test with');
   }

@@ -286,10 +286,7 @@ The answer says why, and what to do. The common ones:
       };
       /* Who is calling: through the public address (a tunnel), the address the tunnel names; on a local call
          the socket's own, since a caller could write anything in those headers. */
-      const who = req => {
-        const bare = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''), viaPublic = (cfg?.hosts || []).some(h => String(h).toLowerCase() === bare);
-        return String((viaPublic && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim())) || req.socket.remoteAddress || '?');
-      };
+      const who = (req, viaPublic) => String((viaPublic && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim())) || req.socket.remoteAddress || '?');
       function locked(addr) {
         const now = Date.now(), list = (fails.get(addr) || []).filter(t => now - t < LOCK_MS);
         if (list.length) fails.set(addr, list); else fails.delete(addr);
@@ -298,9 +295,9 @@ The answer says why, and what to do. The common ones:
       async function handle(req, res) {
         try {
           if (!cfg) return send(res, 503, 'Not ready.');
-          const addr = who(req), host = String(req.headers.host || '').toLowerCase(), bare = host.replace(/:\d+$/, '');
-          const hosts = [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`, ...(cfg.hosts || []).map(h => String(h).toLowerCase())];
-          if (!hosts.includes(host) && !(cfg.hosts || []).some(h => String(h).toLowerCase() === bare)) { out({ type: 'log', refused: 'host' }); return send(res, 403, 'This address is not allowed.'); }
+          const host = String(req.headers.host || '').toLowerCase(), bare = host.replace(/:\d+$/, ''), pub = (cfg.hosts || []).map(h => String(h).toLowerCase());
+          const viaPublic = pub.includes(bare) || pub.includes(host), addr = who(req, viaPublic);
+          if (![`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`].includes(host) && !viaPublic) { out({ type: 'log', refused: 'host' }); return send(res, 403, 'This address is not allowed.'); }
           if (req.headers.origin) { out({ type: 'log', refused: 'origin' }); return send(res, 403, 'Calls from web pages are not allowed.'); }
           if (locked(addr)) return send(res, 429, 'Too many wrong tokens. Try again in a minute.', { 'Retry-After': '60' });
           const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
