@@ -282,7 +282,7 @@ day or have no date. Hover over the count to see which.
 The sparkle button (or **View → Briefing…**) asks Claude for a short briefing: a sentence on the
 day, up to three tasks to **start with** and why, and a note on each group: **Overdue**, **Today**
 and **Coming up** (the next 7 days). The tasks listed under each group come from Tasker, so they
-are always complete; only the words are Claude's. Click a task to open it. **Write again** asks for
+are always complete; only the words are Claude's. Click a task to open it. **Update Briefing** asks for
 a new briefing; the menu at the top limits it to one filter.
 
 Claude asks once whether Tasker may use it. Each briefing sends the titles, lists, due dates, times,

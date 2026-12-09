@@ -136,6 +136,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     T.SAMPLE = (prompt, opts) => { asked = { prompt, opts }; return real(prompt, opts); };
     $('#briefBtn').click(); await sleep(60);
     check($('#bsheet').classList.contains('open') && /overdue/.test($('.bsum').textContent), 'Briefing opens with Claude\'s summary');
+    check($('#bAgain').textContent === 'Update Briefing', 'its button to write it anew says Update Briefing');
     check(asked?.opts.model === 'claude-sonnet-5-5' && asked.opts.effort === 'medium', 'Briefing asks Sonnet with medium effort by default');
     check(!/alex\.rivera|"id"|webViewLink|selfLink/.test(asked.prompt), 'Claude gets titles, lists, dates and notes: no account, ids or Google links');
     const secs = [...d.querySelectorAll('.bsec h5')].map(h => h.textContent);
