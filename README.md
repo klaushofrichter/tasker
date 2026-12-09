@@ -134,7 +134,7 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
   Sync. Before each Sync that sends changes, a backup of everything goes to the backups folder (the
   last 100 are kept); File → Restore… lists them. The [guide](docs/GUIDE.md#export-and-restore) says
   which exports and backups are made when. Tasker asks only for access to the files it makes itself (`drive.file`).
-- **Quick rescheduling:** +0 (today), +1, +2 and +7 on overdue tasks (+1, +2, +7 on today's), in
+- **Quick rescheduling:** +0 (today), +1, +2 and +7 on overdue tasks (+1, +2, +7 on today's), arrows on later tasks (‹ › a day, « » a week, from the task's own day), in
   the list and in the details; drag tasks to another day, several at once with ⌘- or Shift-click
   (the list scrolls when you drag near its edge); or click the date for quick choices (today,
   tomorrow, in 2 days, in a week, in a month) and a two-month calendar.

@@ -65,7 +65,9 @@ own tasks wait untouched, unsynced changes included.
   deadline is listed under the earlier of its due date and its deadline
   (see [Due dates and deadlines](DEADLINES.md)).
 - **Move a date quickly:** an overdue task has **+0** (today), **+1**, **+2** and **+7** buttons on
-  the right, counted in days from today; a task due today has **+1**, **+2** and **+7**. Or **drag** a task onto another day's heading or tasks (near the list's top or bottom edge, it
+  the right, counted in days from today; a task due today has **+1**, **+2** and **+7**. A task due later has
+  arrows instead, counted from its own day: **‹** and **›** move it a day earlier or later, **«**
+  and **»** a week (an arrow that would lead before today is left out). Or **drag** a task onto another day's heading or tasks (near the list's top or bottom edge, it
   scrolls);
   onto **Without Due Date** removes its date (not for a repeating task, which keeps one).
 - **Several tasks at once:** ⌘-click (Ctrl-click on Windows and Linux) adds or removes a task,
@@ -102,7 +104,7 @@ own tasks wait untouched, unsynced changes included.
   later months and back (not before this month). It opens on the month of the date the task has. A click sets the date and
   closes the window; past days can't be picked. **No date** removes the date, **Cancel** (or Esc)
   leaves it as it is.
-  Under the date are the same quick moves as in the list (**+0**, **+1**, **+2**, **+7**). A deadline
+  Under the date are the same quick moves as in the list (**+0**, **+1**, **+2**, **+7**, or the arrows for a later day). A deadline
   is on the right of the same row, as a flag and its date; click it for the same date window, with
   **No deadline** to remove it. A deadline that is today or has passed has the
   same quick moves under it, which set the deadline to that many days from today.

@@ -471,7 +471,23 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(qa(rowOf(moved)) === '+1,+2,+7', 'a task due today: +1, +2, +7');
     [...rowOf(moved).querySelectorAll('[data-mv]')].at(-1).click(); await sleep(20);
     check(SS.tasks.find(t => t.key === late.key).due.slice(0, 10) === T.addDays(tk, 7), '+7 moves it a week on');
-    check(!rowOf(SS.tasks.find(t => t.key === late.key)).querySelector('.qa'), 'later tasks have no quick moves');
+    // a later task: arrows, counted from its own day
+    { const now = () => SS.tasks.find(t => t.key === late.key), at = () => now().due.slice(0, 10), mv = n => rowOf(now()).querySelector(`[data-mv="${T.addDays(at(), n)}"]`);
+      check(qa(rowOf(now())) === '«,‹,›,»', 'a later task has arrows: a week or a day earlier, a day or a week later: ' + qa(rowOf(now())));
+      check(/^A day earlier: \S/.test(mv(-1).title) && mv(-1).getAttribute('aria-label') === 'A day earlier', 'an arrow names its day, and what it does');
+      mv(-1).click(); await sleep(20);
+      check(at() === T.addDays(tk, 6) && now().pending, '‹ moves it a day earlier, from its own day');
+      check(qa(rowOf(now())) === '‹,›,»', 'no « when a week earlier would be before today');
+      mv(7).click(); await sleep(20);
+      check(at() === T.addDays(tk, 13), '» moves it a week later');
+      mv(-7).click(); await sleep(20); mv(1).click(); await sleep(20); mv(1).click(); await sleep(20);
+      check(at() === T.addDays(tk, 8), '« a week earlier, › a day later (twice)');
+      $('#list').querySelector(`.row[data-key="${late.key}"]`).click(); await sleep(20);
+      check([...d.querySelectorAll('#detail .qa:not(.dq) button')].map(b => b.textContent).join(',') === '«,‹,›,»', 'the details of a later task have the arrows too');
+      d.querySelector(`#detail .qa [data-mv="${T.addDays(tk, 1)}"]`).click(); await sleep(20);
+      check(at() === T.addDays(tk, 1) && qa(rowOf(now())) === '‹,›,»', '« from the details; due tomorrow, ‹ is left');
+      mv(-1).click(); await sleep(20);
+      check(at() === tk && qa(rowOf(now())) === '+1,+2,+7', '‹ on a task due tomorrow lands on today, which has the numbers again'); }
     { const b = d.querySelector('.qa button'), r = b.closest('.row'), t = SS.tasks.find(x => x.key === r.dataset.key), before = t.due;
       const ev = new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }); b.dispatchEvent(ev);
       check(!ev.defaultPrevented, 'Enter on a quick-move button is the button\'s (the row doesn\'t take it)'); }
@@ -620,6 +636,10 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(asking() && buttons() === 'Cancel,Align,Move anyway' && $('#askX').textContent.includes(T.fmtShort(D(1))) && cur(q).due === D(0), 'a quick move past the deadline asks: Cancel, Align, Move anyway: ' + $('#askT').textContent);
     pickAsk('Cancel'); await sleep(20);
     check(!asking() && cur(q).due === D(0), 'Cancel: nothing changes');
+    { const f = await mk('R arrow crossing', D(3), D(3));
+      row(f).querySelector(`.qa [data-mv="${D(4)}"]`).click(); await waitAsk();
+      check(asking() && buttons() === 'Cancel,Align,Move anyway' && cur(f).due === D(3), 'an arrow past the deadline asks the same');
+      pickAsk('Cancel'); await sleep(20); await dropTasks(f); }
     plus2(); await waitAsk(); pickAsk('Align'); await sleep(20);
     check(cur(q).due === D(1) && cur(q).deadline === D(1), 'Align: the due date becomes the deadline');
     await edit(q, { due: D(0) });
@@ -918,7 +938,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const qd = () => [...d.querySelectorAll('#detail .qa button')].map(b => b.textContent).join(',');
     check(qd() === '+0,+1,+2,+7', 'an overdue task\'s details have the quick moves too: +0, +1, +2, +7');
     d.querySelector('#detail .qa [data-mv]:nth-child(3)').click(); await sleep(20);
-    check(SS.tasks.find(x => x.key === t.key).due.slice(0, 10) === T.addDays(tk, 2) && SS.sel === t.key && qd() === '', '+2 there moves it two days on (later tasks have none), and it stays selected');
+    check(SS.tasks.find(x => x.key === t.key).due.slice(0, 10) === T.addDays(tk, 2) && SS.sel === t.key && qd() === '‹,›,»', '+2 there moves it two days on (a later task has the arrows), and it stays selected');
     const notes = () => $('#detail .notes');
     check(/No description/.test(notes().textContent), 'no description yet');
     notes().querySelector('p').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await sleep(10);
