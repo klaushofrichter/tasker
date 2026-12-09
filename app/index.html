@@ -322,8 +322,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 /* Quick moves of the due date: today/tomorrow for an overdue task, +1/+2/+7 for one due today. */
 .row .l{display:flex;align-items:center;gap:8px}
 .qa{display:inline-flex;gap:4px}
-/* In the list, a row's quick moves show when the pointer is on it, when it is selected, or when the keyboard is in it; their place is kept, so nothing shifts. */
-#list .row:not(:hover):not(.on):not(:focus-within) .qa{visibility:hidden}
+/* While the details are open (less room), a row's quick moves show only when the pointer is on it, when it is selected, or when the keyboard is in it; their place is kept, so nothing shifts. */
+main:not(.nodetail) #list .row:not(:hover):not(.on):not(:focus-within) .qa{visibility:hidden}
 .qa button{font:inherit;font-size:12px;color:var(--mute);background:none;border:1px solid var(--line);border-radius:6px;padding:0 7px;line-height:20px;cursor:pointer}
 .qa button:hover{color:var(--ink);border-color:var(--mute)}
 .qa.ar button{min-width:24px;padding:0 6px;font-size:14px;line-height:19px;padding-bottom:1px}
