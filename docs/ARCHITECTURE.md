@@ -210,7 +210,9 @@ the offline tests hold the code to them.
   (APIs & Services → the API → Quotas & System Limits). They likely depend on the account type, and
   Google can change them at any time, so Tasker doesn't assume any number. The MCP server's are much
   the lower ones, its daily limit above all. What Tasker does:
-  - The automatic check (every few minutes) reads REST only; the MCP server is used by a refresh
+  - The automatic check (every few minutes) reads REST only. That is enough: a change to a time,
+    repeat or deadline made through the MCP server moves the task's REST `updated` too (measured),
+    and the check compares it. The MCP server is used by a refresh
     (about one or two requests per list) and by a sync (a few for each change to a date, time,
     repeat or deadline). Normal use stays far below the limits.
   - A quota error ("Quota exceeded…", HTTP 429, `RESOURCE_EXHAUSTED`) is waited out: `google.js`
@@ -247,7 +249,11 @@ end. Neither API lists it before its date (nor does Gmail's Tasks panel), so Tas
    say what they are. They can't be edited or completed, because there is nothing in Google to
    change yet. They are not counted in filter badges, the menu bar or Load.
 4. When Google lists the real occurrence, it is open, so its group is skipped, and the virtual row
-   gives way to the real task.
+   gives way to the real task. The background check (`checkGoogle`) takes that in by itself: when
+   all that changed in Google is up to five new tasks, each matching a virtual row (list, title,
+   notes, date by REST; then time and rule, and no deadline, by one `get` each), it refreshes with
+   what it read, and a virtual row that was selected passes the selection to its task. Anything
+   else marks the Sync button as before.
 
 With Google sync off, there is no Google to make the next occurrence, so the local store makes it
 itself. The store knows its series: each occurrence carries a `series` id (Google has one too, and

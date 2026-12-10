@@ -55,6 +55,7 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 #syncBtn{position:relative}
 #syncBtn .sbadge{position:absolute;top:-1px;right:-3px;min-width:10px;height:10px;border-radius:8px;background:#c2410c;box-shadow:0 0 0 2px var(--bg);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
 #syncBtn .sbadge:not(:empty){min-width:16px;height:16px;padding:0 4px;top:-4px;right:-6px}
+#syncBtn .sbadge.ahead::before{content:'';position:absolute;left:-9px;top:3px;width:8px;height:8px;border-radius:50%;background:#c2410c;box-shadow:0 0 0 2px var(--bg)}
 /* While syncing with Google: a pulsing ring around the button. The logo itself stays as Google draws it. */
 #syncBtn.busy{cursor:progress}
 /* Syncing: a highlight circles the G (a ring with a bright arc, turning). */
@@ -849,16 +850,42 @@ async function mcpCall(name, args, again = false) {
   return j.result.structuredContent || {};
 }
 const gapi = TaskerGoogle.googleBackend({ gws: async args => { await initGws(); return run(args); }, mcp: mcpCall });
-/* In the browser preview the "Google" side is an in-memory copy. */
+/* In the browser preview the "Google" side is an in-memory copy. It behaves like Google, quirks
+   included (tests/fake-google.cjs does the same for the tests of google.js):
+     - every change to a task moves its `updated`, a time, repeat or deadline too;
+     - deleting an open occurrence of a repeating task skips it: the series goes on, its next
+       occurrence a task at once;
+     - a series whose occurrences are all completed gets its next one as a task only once that
+       date has come (sampleAdvance: the days passing, for the tests). */
+const gStamp = t => { t.updated = new Date().toISOString(); return t; };
+const sampleId = () => 's' + Date.now() + Math.random().toString(36).slice(2, 5);
+function sampleNext(last, due) {
+  const t = { ...JSON.parse(JSON.stringify(last)), id: sampleId(), status: 'needsAction', due: due + 'T00:00:00.000Z', position: String(S.sampleStore.length).padStart(5, '0') };
+  delete t.completed; S.sampleStore.push(gStamp(t)); return t;
+}
+function sampleAdvance(day) {
+  const series = new Map();
+  for (const t of S.sampleStore) if (t.extra?.repeat && t.due) { const k = [t.listId, t.title, E.R.base(t.extra.repeat)].join('\u0000'); series.set(k, [...(series.get(k) || []), t]); }
+  for (const ts of series.values()) {
+    if (ts.some(t => t.status !== 'completed')) continue;
+    const last = ts.reduce((a, b) => (b.due > a.due ? b : a)), r = E.R.parse(last.extra.repeat), next = E.R.next(last.extra.repeat, last.due.slice(0, 10));
+    if (next && next <= day && !(r?.count && ts.length >= r.count)) sampleNext(last, next);
+  }
+}
 const sapi = {
   async get(listId, id) { return S.sampleStore.find(t => t.listId === listId && t.id === id) || null; },
-  async insert(listId, body) { const t = { id: 's' + Date.now() + Math.random().toString(36).slice(2, 5), status: 'needsAction', ...body, listId, position: String(S.sampleStore.length).padStart(5, '0') }; S.sampleStore.push(t); return t; },
+  async insert(listId, body) { const t = gStamp({ id: sampleId(), status: 'needsAction', ...body, listId, position: String(S.sampleStore.length).padStart(5, '0') }); S.sampleStore.push(t); return t; },
   async patch(listId, id, body) {
     const t = await this.get(listId, id); if (!t) throw new Error('404 not found');
-    return E.applyPatch(t, body);
+    return gStamp(E.applyPatch(t, body));
   },
-  async move(listId, id, dest) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); t.listId = dest; t.position = '0'; return t; },
-  async del(listId, id) { S.sampleStore = S.sampleStore.filter(t => !(t.listId === listId && t.id === id)); },
+  async move(listId, id, dest) { const t = await this.get(listId, id); if (!t) throw new Error('404 not found'); t.listId = dest; t.position = '0'; return gStamp(t); },
+  async del(listId, id) {
+    const t = await this.get(listId, id);
+    S.sampleStore = S.sampleStore.filter(x => x !== t);
+    const next = t && t.status !== 'completed' && t.extra?.repeat && t.due && E.R.next(t.extra.repeat, t.due.slice(0, 10));
+    if (next) sampleNext(t, next);
+  },
   async insertList(title) { const l = { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 5), title }; S.sampleLists.push(l); return l; },
   async deleteList(id) { S.sampleLists = S.sampleLists.filter(l => l.id !== id); S.sampleStore = S.sampleStore.filter(t => t.listId !== id); },
   async lists() { return S.sampleLists.map(l => ({ ...l })); },
@@ -968,16 +995,53 @@ async function loadCache() {
   resolveFilters(); recompute(); render(); updateTray();
   return true;
 }
-/* Background check: has Google changed since Tasker last read it? Marks the Sync button; reads only. */
-const stateSig = (lists, tasks) => JSON.stringify([lists.map(l => [l.id, l.title]).sort(), tasks.map(t => [t.listId, t.id, t.updated || '', t.title, t.notes || '', t.due || '', t.status]).sort()]);
+/* Background check: has Google changed since Tasker last read it? Marks the Sync button. It reads
+   REST only (the MCP server's daily limit is low): a change to a time, repeat or deadline moves a
+   task's `updated` there too. It reads, with one exception: when all that changed is that Google
+   made the next occurrence of a repeating task, just as Tasker showed it in advance (E.upcoming),
+   that is taken in at once. */
+const listSig = lists => JSON.stringify(lists.map(l => [l.id, l.title]).sort());
+const taskSig = t => JSON.stringify([t.updated || '', t.title, t.notes || '', t.due || '', t.status]);
+/* The stand-in a task Google added is the expected occurrence of: same list, title, notes and date;
+   with `extra` (the MCP server's view), also the same time and rule, and no deadline. */
+function expectedOf(t, taken) {
+  const f = E.fieldsOf(t);
+  return S.upcoming.find(u => !taken.has(u) && u.listId === t.listId && f.status === 'needsAction' && f.title === u.title && f.notes === (u.notes || '') && f.due === u.due
+    && (t.extra === undefined || (!!t.extra && f.time === (u.time || null) && !f.deadline && !!f.repeat && E.R.base(f.repeat) === E.R.base(u.repeat)))) || null;
+}
+const EXPECTED_MAX = 5;   // more new tasks at once than this: not just occurrences coming due
 async function checkGoogle() {
   if (S.firstRun || isLocal() || S.loading || S.syncing || S.needsAccess) return;   // not before the welcome choice
   const gen = S.gen, was = { ahead: S.googleAhead, error: S.checkError };
   try {
-    const r = await fetchFrom(googleApi(), false, { extras: false });   // the check compares REST fields only
+    const b = googleApi(), r = await fetchFrom(b, false, { extras: false });
     if (gen !== S.gen || S.loading || S.syncing) return;      // a refresh or sync ran meanwhile: its data is newer
-    S.googleAhead = stateSig(r.lists, r.tasks) !== stateSig(S.remoteLists, S.remote);
+    const key = t => E.keyOf(t.listId, t.id), now = new Map(r.tasks.map(t => [key(t), t]));
+    const same = listSig(r.lists) === listSig(S.remoteLists) && S.remote.every(t => now.has(key(t)) && taskSig(now.get(key(t))) === taskSig(t));
+    const known = new Set(S.remote.map(key)), added = r.tasks.filter(t => !known.has(key(t)));
+    /* Each new task is matched by its REST fields first; only then is its time and rule read (one task each). */
+    let taken = null;
+    if (same && added.length && added.length <= EXPECTED_MAX) {
+      taken = new Map();
+      for (const t of added) {
+        if (!expectedOf({ ...t, extra: undefined }, new Set(taken.values()))) { taken = null; break; }
+        const full = await b.get(t.listId, t.id);
+        const u = full && expectedOf({ ...full, listId: t.listId, extra: full.extra ?? null }, new Set(taken.values()));
+        if (!u) { taken = null; break; }
+        taken.set({ ...full, listId: t.listId }, u);
+      }
+      if (gen !== S.gen || S.loading || S.syncing) return;
+    }
+    S.googleAhead = !same || (added.length > 0 && !taken);
     S.checkError = null;
+    if (taken) {                                              // only the expected occurrences: taken in
+      const old = new Map(S.remote.map(t => [key(t), t])), got = new Map([...taken.keys()].map(t => [key(t), t]));
+      const tasks = r.tasks.map(t => got.get(key(t)) || { ...t, extra: old.get(key(t))?.extra ?? null });   // unchanged: their times and rules as read before
+      const moved = new Map([...taken].map(([t, u]) => [u.key, key(t)]));
+      await refresh('auto', { lists: r.lists, tasks });
+      if (moved.has(S.sel)) select(moved.get(S.sel));
+      return;
+    }
   } catch (e) { S.checkError = e.message; }
   S.checkedAt = Date.now();
   if (S.googleAhead !== was.ahead || S.checkError !== was.error) render(); else $('#syncBtn').title = syncTip(nPending());
@@ -993,15 +1057,16 @@ function syncTip(np) {
 }
 
 /* Refresh = import Google data, then compare with local changes.
-   mode: 'auto' (after a push, the menu-bar Refresh: conflicts only flagged), 'manual' (opens the dialog), 'sync' (dialog, then push). */
-async function refresh(mode = 'manual') {
+   mode: 'auto' (after a push, the menu-bar Refresh: conflicts only flagged), 'manual' (opens the dialog), 'sync' (dialog, then push).
+   got: what the background check just read (lists and tasks), taken in without reading again. */
+async function refresh(mode = 'manual', got = null) {
   if (S.firstRun) return false;   // the welcome choice comes first
   if (S.loading || S.needsAccess) return false;
-  S.loading = true; S.error = null; spin(!googleBusy());
+  S.loading = true; S.error = null; spin(!got && !googleBusy());
   if (mode === 'manual') api().retryMcp?.();
   let ok = true;
   try {
-    const remote = await fetchRemote();
+    const remote = got ? (setLists(got.lists), got.tasks) : await fetchRemote();
     const snap = S.records;
     const d = await E.detect(remote, snap, api());
     const recs = { ...S.records };   // keep edits made while we were fetching
@@ -1298,6 +1363,7 @@ function render() {
   $('#sync').classList.toggle('on', np > 0);
   $('#discard').hidden = !np;
   badge.hidden = !need || googleBusy(); badge.textContent = np ? String(np) : '';
+  badge.classList.toggle('ahead', !isLocal() && np > 0 && S.googleAhead);   // the count, and a dot: Google changed too
   gb.classList.toggle('busy', googleBusy()); gb.classList.toggle('det', googleBusy() && S.prog != null);
   gb.title = syncTip(np);
   gb.setAttribute('aria-label', googleBusy() ? 'Syncing with Google' : np ? `Sync ${plural(np, 'change')} with Google` : need ? 'Sync needed' : 'Sync with Google');
@@ -3154,7 +3220,7 @@ function sampleData() {
   /* Times, repeats and a deadline, as Google's Tasks MCP server gives them (task.extra). */
   const withRule = (extra, due) => ({ ...extra, ...(extra.repeat && { repeat: E.R.complete(extra.repeat, due) }) });   // the rule completed from its first date
   const ex = (title, extra) => { const t = tasks.find(x => x.title === title); t.extra = withRule(extra, t.due.slice(0, 10)); };
-  const add = (title, due, listId, notes, extra, status = 'needsAction') => tasks.push({ id: 's' + tasks.length, title, notes, status, due: due + 'T00:00:00.000Z', listId, position: String(tasks.length).padStart(5, '0'),
+  const add = (title, due, listId, notes, extra, status = 'needsAction') => tasks.push({ id: 's' + tasks.length, title, notes, status, due: due + 'T00:00:00.000Z', listId, position: String(tasks.length).padStart(5, '0'), updated: new Date().toISOString(),
     ...(extra && { extra: withRule(extra, due) }) });
   ex('Call Dr. Patel\'s office to confirm Tuesday', { time: '09:30' });
   ex('One-on-one with Priya', { time: '10:00', repeat: 'FREQ=WEEKLY' });
@@ -3634,7 +3700,9 @@ document.addEventListener('mouseover', e => {
   tipTimer = setTimeout(() => tipShow(el), TIP.ms);
 });
 document.addEventListener('mouseout', e => { if (tipOn && !tipOn.contains(e.relatedTarget)) tipHide(); });
-for (const ev of ['mousedown', 'keydown', 'wheel']) document.addEventListener(ev, tipHide, true);
+for (const ev of ['mousedown', 'wheel']) document.addEventListener(ev, tipHide, true);
+const MODIFIERS = new Set(['Meta', 'Shift', 'Control', 'Alt', 'CapsLock', 'Fn']);   // alone (⌘⇧4, a screenshot), they leave the tooltip up
+document.addEventListener('keydown', e => { if (!MODIFIERS.has(e.key)) tipHide(); }, true);
 window.addEventListener('blur', tipHide);
 function openAgent() { $('#sAgMsg').textContent = ''; agentUi(); $('#agsheet').classList.add('open'); }
 $('#agClose').onclick = () => closeModal($('#agsheet'));
@@ -3643,7 +3711,7 @@ $('#agentMark').onclick = () => openAgent();
 function demoConflict() {
   const t = S.tasks.find(x => x.title.startsWith('Book flights'));
   setRecords(E.edit(S.records, t, { ...t, title: 'Book flights for the March conference (aisle seats)' }));
-  Object.assign(S.sampleStore.find(x => x.id === t.id), { notes: 'Sam booked the hotel. Use the **company card**.' });
+  gStamp(Object.assign(S.sampleStore.find(x => x.id === t.id), { notes: 'Sam booked the hotel. Use the **company card**.' }));
 }
 const SAMPLE_FILTERS = () => [
   { id: 'default', name: 'Current', lists: ['title:Current'], dates: 'any' },
@@ -3665,7 +3733,7 @@ async function sample() {
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
   const real = fn => () => { const sm = S.sample; S.sample = false; return fn().finally(() => { S.sample = sm; }); };   // run as outside the preview
-  window.__taskerSample = { S, E, TIP, matchWords, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, copies: agentCopies, open: openAgent, logged: agentLog } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, TIP, matchWords, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, google: { advance: sampleAdvance, edit: (t, body) => gStamp(E.applyPatch(t, body)), add: t => S.sampleStore.push(gStamp(t)) }, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, copies: agentCopies, open: openAgent, logged: agentLog } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

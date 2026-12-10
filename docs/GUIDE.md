@@ -316,8 +316,12 @@ Tasker has two buttons for Google, and the difference matters:
 Nothing goes to Google until you sync. While a sync sends changes, the ring around the Google
 button fills clockwise from the top, with a dot at its head, as the sync moves through its steps
 (reading Google, the backup, each change, the reading after). A number on the Google button counts your changes; a dot
-alone means a sync is needed because the
-background check found changes in Google. Hover over either button for a reminder. After a sync, a
+means a sync is needed because the
+background check found changes in Google (beside the number when there are both). Hover over either button for a reminder.
+One change in Google is taken in without a sync: when Google makes the next occurrence of a repeating
+task on its date, just as Tasker showed it in advance (the faded row), the real task takes that row's
+place. If it differs in anything (other notes, another time), or Google changed something else too,
+it waits for Sync like any other change. After a sync, a
 short note under the Google button says how many changes were sent ("Synced 3 changes", or "Nothing
 to sync") and goes by itself after two seconds. While a sync runs, tasks can't be changed (the
 checkboxes and quick moves are dimmed; the editor asks you to save again once it has finished), so nothing is sent

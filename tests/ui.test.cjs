@@ -73,7 +73,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   const key = ck.dataset.ck, id = key.split('|')[1];
   check(T.S.sampleStore.find(t => t.id === id).status === 'needsAction', 'Google copy untouched before sync');
   // conflict: change title in "Google"
-  T.S.sampleStore.find(t => t.id === id).title = 'Changed in Google';
+  T.google.edit(T.S.sampleStore.find(t => t.id === id), { title: 'Changed in Google' });
   $('#syncBtn').click(); await sleep(300);
   check($('#csheet').classList.contains('open'), 'consolidation dialog opens on sync');
   check(/Changed in Google/.test($('#cfList').textContent), 'dialog shows Google value');
@@ -91,7 +91,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // refresh with a conflicting remote edit opens dialog; choose Google
   const other = T.S.tasks.find(t => !t.pending && t.status !== 'completed');
   T.S.records = T.E.edit(T.S.records, other, { ...other, title: 'Mine edit' });
-  T.S.sampleStore.find(t => t.id === other.id).title = 'Theirs edit';
+  T.google.edit(T.S.sampleStore.find(t => t.id === other.id), { title: 'Theirs edit' });
   $('#refresh').click(); await sleep(300);
   check($('#csheet').classList.contains('open') && $('#cfApply').textContent === 'Apply', 'refresh opens dialog (no push)');
   $('#cfAllGoogle').click(); $('#cfApply').click(); await sleep(100);
@@ -101,7 +101,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const plainNotes = 'See https://example.com/a for info\n\n\n• one\n  * two\n[old](https://example.com/b) <u>u</u>  \nend';
     const g = T.S.sampleStore.find(t => t.listId === 'a' && t.status !== 'completed' && !T.S.records[t.id]);
-    g.notes = plainNotes; await T.refresh('auto');
+    T.google.edit(g, { notes: plainNotes }); await T.refresh('auto');
     const key = T.S.tasks.find(t => t.id === g.id).key;
     const openEdit = async () => { rowOf(key).click(); await sleep(20); $('#dEdit').click(); await sleep(20); };
     const save = async () => { $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(50); };
@@ -125,6 +125,11 @@ const { sleep, check, boot } = require('./helpers.cjs');
       check(!r.hasAttribute('title') && $('#tip').hidden, 'while the pointer is on it, the system\'s tooltip is kept away, and halfway there is none yet');
       await sleep(60);
       check(!$('#tip').hidden && $('#tip').textContent === text, 'then Tasker\'s tooltip shows the same text');
+      for (const key of ['Meta', 'Shift']) d.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true }));
+      check(!$('#tip').hidden, 'a modifier key alone (as for ⌘⇧4, a screenshot) leaves it up');
+      d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+      check($('#tip').hidden && r.title === text, 'another key closes it');
+      over(r); await sleep(100);
       out(r); await sleep(10);
       check($('#tip').hidden && r.title === text, 'the pointer leaves: the tooltip goes, and the title is back');
       for (const id of ['briefBtn', 'editF', 'loadBtn', 'syncBtn', 'addBtn', 'acct']) check(($(`#${id}`).title || '').length > 12, `#${id} has a tooltip: ${$(`#${id}`).title.split('\n')[0]}`);
@@ -174,7 +179,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // filter chips: due/overdue count, highlight, tooltip
   T.S.records = {};
   const y = new Date(Date.now() - 864e5), pad = n => String(n).padStart(2, '0');
-  T.S.sampleStore.push({ id: 'late1', title: 'Overdue test task', status: 'needsAction', listId: 'a', due: `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}T00:00:00.000Z` });
+  T.google.add({ id: 'late1', title: 'Overdue test task', status: 'needsAction', listId: 'a', due: `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}T00:00:00.000Z` });
   await T.refresh('auto');
   const chips = [...d.querySelectorAll('.chip')];
   check(chips[0].querySelector('.n')?.textContent === '3' && chips[0].classList.contains('late'), 'Default chip: 3 due/overdue, highlighted');
@@ -307,7 +312,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(T.SET.backend === was, 'restore keeps the Google sync setting'); }
   // complete export: Google lists and tasks, completed ones included
   const SS = T.S, openCount = () => SS.sampleStore.filter(t => t.status !== 'completed').length;
-  SS.sampleStore.push({ id: 'done1', title: 'Old finished task', status: 'completed', listId: 'a' });
+  T.google.add({ id: 'done1', title: 'Old finished task', status: 'completed', listId: 'a' });
   const gd = await T.fetchAll();
   check(gd.lists.length === 4 && gd.tasks.length === SS.sampleStore.length && gd.tasks.some(t => t.status === 'completed'), 'export includes every list and task, completed too');
   const full = JSON.stringify(T.exportData(gd));
@@ -344,7 +349,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const SS = T.S;
     await T.refresh('manual');
     check(!$('#syncBtn').hidden && $('#syncBtn .sbadge').hidden && /Up to date with Google Tasks/.test($('#syncBtn').title), 'Sync button is there and up to date');
-    SS.sampleStore.push({ id: 'g-new', title: 'Added in Google meanwhile', status: 'needsAction', listId: 'a', position: '00000' });
+    T.google.add({ id: 'g-new', title: 'Added in Google meanwhile', status: 'needsAction', listId: 'a', position: '00000' });
     await T.checkGoogle(); await sleep(20);
     check(!$('#syncBtn .sbadge').hidden && /Sync needed: Google Tasks has changes/.test($('#syncBtn').title) && !SS.tasks.some(t => t.id === 'g-new'), 'check marks Sync as needed without importing');
     await T.refresh('manual');
@@ -354,6 +359,24 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!$('#syncBtn .sbadge').hidden && /Sync needed: 1 change made here/.test($('#syncBtn').title), 'local change marks Sync as needed');
     await T.sync();
     check($('#syncBtn .sbadge').hidden && SS.sampleStore.some(t => t.title === 'Renamed here'), 'sync clears the mark');
+    // the check sees times, repeats and deadlines changed in Google too: Google moves the task's `updated` then (measured)
+    {
+      const g = SS.sampleStore.find(t => t.id === 'g-new');
+      T.google.edit(g, { extra: { deadline: T.addDays(T.todayKey(), 9) } });
+      await T.checkGoogle(); await sleep(20);
+      check(!$('#syncBtn .sbadge').hidden && SS.googleAhead, 'a deadline set in Google marks Sync as needed');
+      await T.refresh('manual');
+      const t1 = SS.tasks.find(t => t.id === 'g-new');
+      T.setRecords(T.E.edit(SS.records, t1, { ...t1, title: 'Renamed again here' })); await sleep(20);
+      const g2 = SS.sampleStore.find(t => t.status !== 'completed' && t.id !== 'g-new' && t.extra?.time);
+      const time0 = g2.extra.time; T.google.edit(g2, { extra: { time: time0 === '07:15' ? '07:45' : '07:15' } });
+      await T.checkGoogle(); await sleep(20);
+      const b = $('#syncBtn .sbadge');
+      check(b.textContent === '1' && b.classList.contains('ahead') && /1 change made here, Google Tasks has changes/.test($('#syncBtn').title), 'with changes here too, the badge counts them and still marks that Google changed');
+      await T.sync();
+      check(b.hidden && !b.classList.contains('ahead'), 'sync clears both');
+      T.google.edit(g2, { extra: { time: time0 } }); await T.refresh('auto');
+    }
     // a field Google Tasks didn't have when Tasker was written
     const fut = SS.sampleStore.find(t => t.status !== 'completed'); fut.futureField = { x: 1 }; fut.deadline = { date: { year: 2026, month: 12, day: 31 } };   // as the Tasks API sends a deadline since December 2026
     await T.checkGoogle(); await sleep(20);
@@ -1095,7 +1118,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const lists = SS.lists.filter(l => !l.pending), keepL = lists[0], dropL = lists[lists.length - 1];
     const g1 = SS.sampleStore.find(t => t.listId === keepL.id && t.status !== 'completed' && !SS.records[t.key]);
     const g2 = SS.sampleStore.find(t => t.listId === dropL.id);
-    g1.notes = 'see Dlinked.pdf (https://drive.google.com/file/d/Dlinked/view)'; g2.notes = 'Dlisted (https://drive.google.com/file/d/Dlisted/view)';
+    T.google.edit(g1, { notes: 'see Dlinked.pdf (https://drive.google.com/file/d/Dlinked/view)' }); T.google.edit(g2, { notes: 'Dlisted (https://drive.google.com/file/d/Dlisted/view)' });
     await T.refresh('auto');
     const n = await addTask('Waiting with a file'); T.setRecords(T.E.edit(SS.records, n, { ...n, notes: 'https://drive.google.com/file/d/Dpending/view' }));
     T.setRecords(T.E.deleteList(SS.records, dropL.id)); await sleep(20);
@@ -1131,7 +1154,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // Delete in the details: last in the button row, red, after a confirmation; hidden at once, deleted at Sync
   {
     const SS = T.S;
-    SS.sampleStore.push({ id: 'delme', listId: SS.lists[0].id, title: 'Delete me', notes: '', status: 'needsAction', due: T.todayKey() + 'T00:00:00.000Z', updated: new Date().toISOString(), extra: {} });
+    T.google.add({ id: 'delme', listId: SS.lists[0].id, title: 'Delete me', notes: '', status: 'needsAction', due: T.todayKey() + 'T00:00:00.000Z', updated: new Date().toISOString(), extra: {} });
     await T.refresh('auto');
     const t = SS.tasks.find(x => x.id === 'delme');
     T.select(t.key); await sleep(20);
@@ -1201,6 +1224,59 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!SS.tasks.some(t => t.title === 'Water the plants'), 'it is not a task to count (filters, the menu bar and Load count tasks)');
     T.select(water.key); await sleep(20);
     check(/next time this repeating task comes up/.test($('#detail').textContent) && !!$('#dLast'), 'its details say what it is');
+    // Google makes the occurrence Tasker showed in advance (on its date): the check takes it in silently
+    {
+      const badge = $('#syncBtn .sbadge'), G = T.google, ids0 = new Set(SS.sampleStore.map(t => t.id));
+      const made = () => SS.sampleStore.find(t => !ids0.has(t.id) && t.title === water.title);
+      const back = async () => { SS.sampleStore = SS.sampleStore.filter(t => ids0.has(t.id)); await T.refresh('auto'); };
+      await T.refresh('auto'); T.select(water.key); await sleep(20);
+      G.advance(T.addDays(tk, 1));
+      check(!made(), '(the fake Google, like Google, has no task for it before its date)');
+      G.advance(water.due);
+      check(made()?.due.slice(0, 10) === water.due && made().extra?.time === water.time, '(and makes it on its date, with its time)');
+      await T.checkGoogle(); await sleep(20);
+      const got = SS.tasks.find(t => t.id === made().id);
+      check(got && !SS.upcoming.some(u => u.key === water.key), 'the check takes in the occurrence Google made as expected');
+      check(badge.hidden && !SS.googleAhead, 'without marking Sync as needed');
+      check(SS.sel === got?.key && !!rowOf(got)?.querySelector('input.ck'), 'the selection moves to the real task, which can be ticked off');
+      // notes that differ from what was expected: not silent
+      await back();
+      check(SS.upcoming.some(u => u.key === water.key), '(the next time is shown again)');
+      G.advance(water.due); G.edit(made(), { notes: 'Changed in Google' });
+      await T.checkGoogle(); await sleep(20);
+      check(!SS.tasks.some(t => t.id === made().id) && !badge.hidden && SS.googleAhead, 'an occurrence that differs from the expected one waits for Sync');
+      // another time than expected (read with the MCP server, for that task only): not silent either
+      await back();
+      G.advance(water.due); G.edit(made(), { extra: { time: '06:00' } });
+      await T.checkGoogle(); await sleep(20);
+      check(!SS.tasks.some(t => t.id === made().id) && SS.googleAhead, 'an occurrence at another time waits for Sync');
+      // the expected occurrence and another change: everything waits for Sync
+      await back();
+      const other = SS.sampleStore.find(t => t.status !== 'completed' && !t.extra?.repeat), was = other.title;
+      G.advance(water.due); G.edit(other, { title: was + ' (renamed in Google)' });
+      await T.checkGoogle(); await sleep(20);
+      check(!SS.tasks.some(t => t.id === made().id) && SS.googleAhead, 'with other changes in Google, nothing is taken in by itself');
+      G.edit(other, { title: was }); await back();
+      // with an unsynced change here: still taken in, the change kept
+      const mine = SS.tasks.find(t => !t.virtual && t.status !== 'completed' && !t.repeat);
+      T.setRecords(T.E.edit(SS.records, mine, { ...mine, title: mine.title + ' (edited here)' })); await sleep(20);
+      G.advance(water.due);
+      await T.checkGoogle(); await sleep(20);
+      check(SS.tasks.some(t => t.id === made().id) && SS.records[mine.key] && !SS.googleAhead && badge.textContent === '1' && !badge.classList.contains('ahead'), 'an unsynced change here does not stop it, and stays');
+      T.setRecords(T.E.revert(SS.records, mine.key)); await back();
+    }
+    // as in Google: deleting one occurrence skips it (the next one is a task at once); "All" ends the series
+    {
+      const ids0 = new Set(SS.sampleStore.map(t => t.id)), occ = SS.tasks.find(t => t.title === 'One-on-one with Priya' && t.status !== 'completed');
+      T.setRecords(T.E.deleteTask(SS.records, occ)); await T.sync(); await sleep(20);
+      const next = SS.tasks.find(t => t.title === occ.title && !ids0.has(t.id));
+      check(next && next.due === T.E.R.next(occ.repeat, occ.due) && next.time === occ.time && !SS.tasks.some(t => t.id === occ.id), 'deleting one occurrence of a repeating task: Google makes the next one at once');
+      T.setRecords(T.E.deleteTask(SS.records, next, { series: true })); await T.sync(); await sleep(20);
+      check(!SS.tasks.some(t => t.title === occ.title && t.status !== 'completed') && !SS.upcoming.some(u => u.title === occ.title), '"All": the series ends, no next one');
+      SS.sampleStore = SS.sampleStore.filter(t => ids0.has(t.id) || t.title !== occ.title);
+      T.google.add({ ...occ, extra: { time: occ.time, repeat: occ.repeat }, due: occ.due + 'T00:00:00.000Z', key: undefined, base: undefined });
+      await T.refresh('auto');
+    }
     T.select(patel.key); await sleep(20);
     check(/9:30/.test($('#dDue').textContent), 'details: the time with the date');
     T.select(priya.key); await sleep(20);
@@ -1365,7 +1441,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const SS = T.S, fd = fakeDrive(); T.DRIVE = fd;
     const link = {}; for (const id of ['Ddeleted', 'Dunlinked', 'Dkept']) link[id] = await fd.attach(id);
-    const mk = (id, notes) => SS.sampleStore.push({ id, listId: 'a', title: 'File ' + id, status: 'needsAction', notes, extra: {} });
+    const mk = (id, notes) => T.google.add({ id, listId: 'a', title: 'File ' + id, status: 'needsAction', notes, extra: {} });
     mk('fa', link.Ddeleted); mk('fb', link.Dunlinked + '\n' + link.Dkept);
     await T.refresh('auto');
     const a = SS.tasks.find(t => t.id === 'fa'), b = SS.tasks.find(t => t.id === 'fb');
@@ -1377,7 +1453,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // turning sync off while times, repeats and deadlines can't be read: asked first, nothing copied without them unasked
   {
     const SS = T.S;
-    SS.sampleStore.push({ id: 'blind1', listId: 'a', title: 'Extras not known', status: 'completed', extra: null });
+    T.google.add({ id: 'blind1', listId: 'a', title: 'Extras not known', status: 'completed', extra: null });
     T.openSettings(); $('#sSync').checked = false; $('#sform').requestSubmit(); await sleep(50);
     pickAsk('Turn off sync'); await sleep(200);
     check(/Copy without times, repeats and deadlines\?/.test($('#askT').textContent) && /1 task would be copied/.test($('#askX').textContent), 'sync off with the MCP server out of reach: asks before copying without times, repeats and deadlines: ' + $('#askT').textContent);
