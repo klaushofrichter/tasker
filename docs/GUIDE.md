@@ -131,9 +131,11 @@ own tasks wait untouched, unsynced changes included.
   deleted from this Mac at once.
 
   ![Due date window](images/due-date.png)
-- The toolbar, left to right: **Briefing** (the sparkle), the filter editor, **Discard** (when there
-  are unsynced changes), **Load**, **Refresh**, the colored **Google** button that syncs (with Google
-  sync on: a number counts your changes, a dot alone means Google changed) and **New task**. A
+- The toolbar, left to right: **Briefing** (the sparkle), the filter editor, **Load**, **Refresh**,
+  the colored **Google** button that syncs (with Google sync on: a number counts your changes, a dot
+  means Google changed), **Discard** (when there are unsynced changes) and **New task**. Hovering over
+  Discard or the Google button lists the changed tasks, the latest first: up to five, then how many
+  more. A
   small robot in front of your account, at the top right, shows once the optional
   [agent access](AGENT-ACCESS.md) is set up: in color while it is on, gray while it is switched off,
   red if its service isn't running. A click on it opens the Agent Access window. Hover over any of

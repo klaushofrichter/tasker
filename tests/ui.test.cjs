@@ -70,6 +70,19 @@ const { sleep, check, boot } = require('./helpers.cjs');
   const ck = $('.row .ck'); ck.checked = true; ck.dispatchEvent(new w.Event('click', { bubbles: true }));
   await sleep(50);
   check(!$('#syncBtn').hidden && $('#syncBtn').getAttribute('aria-label') === 'Sync 1 change with Google' && $('#syncBtn .sbadge').textContent === '1', 'Google button counts 1 change');
+  {   // Discard and Sync name the changed tasks: up to five, then how many more
+    const edited = T.S.tasks.find(t => T.S.records[t.key]);
+    check(/^Throw away 1 unsynced change:\n• /.test($('#discard').title) && $('#discard').title.includes(edited.title + ' (changed)'), 'Discard names the changed task: ' + JSON.stringify($('#discard').title));
+    check($('#syncBtn').title.includes('• ' + edited.title + ' (changed)'), 'so does Sync');
+    const snap = T.S.records, more = T.S.tasks.filter(t => !t.virtual && !T.S.records[t.key] && t.status !== 'completed').slice(0, 6);
+    let recs = T.S.records; for (const t of more) recs = T.E.edit(recs, t, { ...t, title: t.title + ' +' });
+    recs = T.E.create(recs, { title: 'Brand new here', listId: T.S.lists[0].id }).records;
+    T.setRecords(recs); await sleep(20);
+    const lines = $('#discard').title.split('\n');
+    check(lines.filter(l => l.startsWith('• ')).length === 5 && lines[lines.length - 1] === '…and 3 more' && /^Throw away 8 unsynced changes:/.test(lines[0]), 'past five: five titles and how many more: ' + JSON.stringify(lines));
+    check(lines[1] === '• Brand new here (new)', 'the latest change first');
+    T.setRecords(snap); await sleep(20);
+  }
   const key = ck.dataset.ck, id = key.split('|')[1];
   check(T.S.sampleStore.find(t => t.id === id).status === 'needsAction', 'Google copy untouched before sync');
   // conflict: change title in "Google"
@@ -116,7 +129,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // toolbar order, Briefing, the year on dates
   {
     const ids = [...d.querySelectorAll('header > button, header > span')].map(e => e.id).filter(Boolean);
-    check(ids.join() === 'briefBtn,editF,sync,loadBtn,refresh,syncBtn,settingsBtn,addBtn', 'toolbar: Briefing, filters, Discard, Load, Refresh, Google, Settings, New task');
+    check(ids.join() === 'briefBtn,editF,loadBtn,refresh,syncBtn,sync,settingsBtn,addBtn', 'toolbar: Briefing, filters, Load, Refresh, Google, Discard (right of Sync), Settings, New task');
     {   // Tasker's own tooltips: after a second (the system's take about two), with what a button is and how things are
       const r = $('#refresh'), text = r.title, over = el => el.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true })), out = el => el.dispatchEvent(new w.MouseEvent('mouseout', { bubbles: true, relatedTarget: d.body }));
       check(/Refresh/.test(text) && /Last read|read at/i.test(text), 'Refresh says what it does and when tasks were last read: ' + text);

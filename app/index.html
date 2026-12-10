@@ -379,10 +379,10 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
   <nav class="filters" id="filters" aria-label="Filters"></nav>
   <button class="ib" id="briefBtn" title="Briefing: Claude sums up what is overdue, due today and coming up" aria-label="Briefing" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></button>
   <button class="ib" id="editF" title="Edit filters" aria-label="Edit filters"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
-  <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button></span>
   <button class="ib" id="loadBtn" title="Load: open tasks per day" aria-label="Load"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-4M11 16V7M15 16v-6M19 16v-9"/></svg></button>
   <button class="ib" id="refresh" title="Refresh: get the latest from Google Tasks (⌘R)" aria-label="Refresh"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
   <button class="ib gbtn" id="syncBtn" aria-label="Sync with Google"><span class="prog" aria-hidden="true"><i></i></span><svg class="g" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span class="sbadge" hidden></span></button>
+  <span class="sync" id="sync"><button class="btn" id="discard" title="Throw away unsynced changes">Discard</button></span>
   <button class="ib" id="settingsBtn" title="Tasker Settings" aria-label="Tasker Settings" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="ib add" id="addBtn" title="New task (⌘N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New task</span></button>
 </header>
@@ -748,6 +748,16 @@ function resolveFilters() {
   if (changed) saveFilters().catch(() => {});
 }
 const nPending = () => Object.keys(S.records).length;
+/* The unsynced changes by name, the latest first: up to five, then how many more (the tooltips of Discard and Sync). */
+const CHANGE_WORD = { create: 'new', update: 'changed', delete: 'deleted', list: 'new list', dellist: 'list deleted' };
+function changeLines(max = 5) {
+  const recs = Object.values(S.records).reverse().sort((a, b) => (b.at || 0) - (a.at || 0));
+  const name = r => r.kind === 'list' ? r.changes.title : r.kind === 'dellist' ? lname(S.remoteLists.find(l => l.id === r.listId) || { title: '' })
+    : S.tasks.find(t => t.key === r.key)?.title ?? r.changes?.title ?? r.base?.title ?? '';
+  const out = recs.slice(0, max).map(r => `• ${name(r) || '(untitled)'} (${CHANGE_WORD[r.kind] || r.kind})`);
+  if (recs.length > max) out.push(`…and ${recs.length - max} more`);
+  return out.join('\n');
+}
 /* The lists: Google's (or this Mac's), plus lists made here and not synced yet. */
 function setLists(remote = S.remoteLists) { S.remoteLists = remote; S.lists = E.lists(remote, S.records); }
 function recompute() {
@@ -1051,7 +1061,7 @@ function syncTip(np) {
   if (isLocal()) return `Google sync is off: ${plural(np, 'change')} saved on ${here()}.`;
   const why = [np && plural(np, 'change') + ' made here', S.googleAhead && 'Google Tasks has changes'].filter(Boolean);
   const what = np ? `Sync gets the latest from Google, then sends your ${plural(np, 'change')} to Google (${keyName('S')}).` : `Sync gets the latest from Google; you have no changes to send (${keyName('S')}).`;
-  if (why.length) return `Sync needed: ${why.join(', ')}.\n${what}`;
+  if (why.length) return `Sync needed: ${why.join(', ')}.\n${np ? changeLines() + '\n' : ''}${what}`;
   if (S.checkError) return `Could not check Google Tasks: ${S.checkError}\n${what}`;
   return 'Up to date with Google Tasks' + (S.checkedAt ? `, checked ${clock(S.checkedAt)}` : '') + `.\n${what}`;
 }
@@ -1362,6 +1372,7 @@ function render() {
   gb.hidden = isLocal() && !np && !S.syncing;
   $('#sync').classList.toggle('on', np > 0);
   $('#discard').hidden = !np;
+  $('#discard').title = np ? `Throw away ${plural(np, 'unsynced change')}:\n${changeLines()}` : 'Throw away unsynced changes';
   badge.hidden = !need || googleBusy(); badge.textContent = np ? String(np) : '';
   badge.classList.toggle('ahead', !isLocal() && np > 0 && S.googleAhead);   // the count, and a dot: Google changed too
   gb.classList.toggle('busy', googleBusy()); gb.classList.toggle('det', googleBusy() && S.prog != null);
