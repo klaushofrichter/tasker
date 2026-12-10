@@ -42,8 +42,10 @@ jobs:
           # "no releases today" and reusing a version.
           RELEASES=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
                        --json tagName -q '.[].tagName')
-          TODAY=$(printf '%s\n' "$RELEASES" | grep -c "^v${DATE}\." || true)
-          VERSION="${DATE}.$((TODAY + 1))"
+          # The highest number today among releases and tags (a deleted release can leave its tag, and a
+          # gap): not the count.
+          TODAY=$( { printf '%s\n' "$RELEASES"; git tag -l "v${DATE}.*"; } | sed -n "s/^v${DATE}\.\([0-9]*\)$/\1/p" | sort -n | tail -n1)
+          VERSION="${DATE}.$((${TODAY:-0} + 1))"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           # The latest release so far: the notes list the commits since then.
           echo "previous=$(printf '%s\n' "$RELEASES" | head -n1)" >> "$GITHUB_OUTPUT"

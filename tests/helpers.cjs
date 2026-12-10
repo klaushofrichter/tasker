@@ -6,6 +6,8 @@ const app = require('path').resolve(__dirname, '../app') + '/';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = { failed: 0 };
 const check = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) { results.failed++; process.exitCode = 1; } };
+/* Waits for f() to be true (up to ms): a condition, rather than a fixed pause. */
+const until = async (f, ms = 4000) => { for (let i = 0; i < ms / 20; i++) { if (await f()) return true; await sleep(20); } return false; };
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); check(ok, m + (ok ? '' : `: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`)); };
 
 /* The app in jsdom, booted and loaded. platform: '?platform=' for the Windows and Linux looks. */
@@ -29,4 +31,4 @@ async function boot(platform) {
   return { w, d: w.document, T: w.__taskerSample, errors };
 }
 
-module.exports = { sleep, check, eq, results, boot };
+module.exports = { sleep, until, check, eq, results, boot };

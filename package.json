@@ -13,7 +13,7 @@
   },
   "scripts": {
     "agent-docs": "node scripts/agent-docs.mjs",
-    "test": "node tests/repeat.test.cjs && node tests/engine.test.cjs && node tests/sync.test.cjs && node tests/google.test.cjs && node tests/ui.test.cjs && node tests/platform.test.cjs && node tests/agent-bridge.test.cjs && node tests/agent-tools.test.cjs && node tests/agent-app.test.cjs && node scripts/agent-docs.mjs --check",
+    "test": "node tests/repeat.test.cjs && node tests/engine.test.cjs && node tests/sync.test.cjs && node tests/google.test.cjs && node tests/drive.test.cjs && node tests/release.test.cjs && node tests/ui.test.cjs && node tests/platform.test.cjs && node tests/agent-bridge.test.cjs && node tests/agent-tools.test.cjs && node tests/agent-app.test.cjs && node scripts/agent-docs.mjs --check",
     "test:live": "TASKER_LIVE=1 node tests/sync.test.cjs && TASKER_LIVE=1 node tests/google.test.cjs",
     "release": "bash scripts/build-release.sh",
     "screenshots": "node scripts/screenshots.mjs",

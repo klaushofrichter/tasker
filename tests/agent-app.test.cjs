@@ -2,7 +2,7 @@
 // (Node), and an MCP client over HTTP; with the Agent Access window that turns it on and off. The desktop API
 // is a stand-in on a temporary folder: files are real files there, spawn starts real processes.
 const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
-const { sleep, check, eq, boot } = require('./helpers.cjs');
+const { sleep, until, check, eq, boot } = require('./helpers.cjs');
 const A = require('../app/agent.js');
 
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'tasker-agent-')), ROOT = HOME + '/.config/tasker';
@@ -46,7 +46,6 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   console.log('agent access in the app');
   const { T, d, w, errors } = await boot();
   const $ = s => d.querySelector(s), G = T.agent;
-  const until = async (f, ms = 4000) => { for (let i = 0; i < ms / 20; i++) { if (await f()) return true; await sleep(20); } return false; };
   const answer = async label => { await until(() => $('#asheet').classList.contains('open')); [...d.querySelectorAll('#askB [data-i]')].find(b => b.textContent === label).click(); await sleep(30); };
   const PORT = 48000 + Math.floor(Math.random() * 900); G.defaultPort = PORT;
 
@@ -163,6 +162,9 @@ const mcp = async (port, token, name, args = {}) => { const r = await post(port,
   const other = http.createServer(() => {}); await new Promise(r => other.listen(PORT + 2, '127.0.0.1', r));
   $('#sAgPort').value = String(PORT + 2); $('#sAgPort').dispatchEvent(new w.Event('change'));
   check(await until(() => G.bridge?.state === 'error') && /in use/.test($('#sAgState').textContent) && $('#agentMark').classList.contains('warn'), 'a port in use: the window and the mark say so');
+  $('#sAgSync').click(); await sleep(150);
+  check(G.bridge?.state === 'error' && /in use/.test($('#sAgState').textContent) && !$('#sAgRestart').hidden, 'another setting changed while the port is in use: it still says so, with Restart (not "Starting…" for ever)');
+  $('#sAgSync').click(); await sleep(40);
   other.close();
   $('#sAgPort').value = String(P2); $('#sAgPort').dispatchEvent(new w.Event('change'));
   check(await until(() => G.bridge?.state === 'ready'), 'and a free one brings it back');

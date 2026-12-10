@@ -410,7 +410,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
           <label><input type="radio" name="feDl" value="passed"> Passed</label></div>
           <small class="hint">“Within” counts from today and includes deadlines that have passed.</small></div>
         <label class="chk"><input type="checkbox" id="feRep"><span>Only repeating tasks<small>Tasks with a repeat rule, and the next time each one comes up.</small></span></label>
-        <label class="chk"><input type="checkbox" id="feUns"><span>Only tasks with unsynced changes<small id="feUnsNote">New and changed tasks that Google doesn't have yet.</small></span></label>
+        <label class="chk"><input type="checkbox" id="feUns"><span>Only tasks with unsynced changes<small id="feUnsNote"></small></span></label>
         <div class="fmove"><button type="button" class="btn" id="feUp">Move left</button><button type="button" class="btn" id="feDown">Move right</button><button type="button" class="btn" id="feDel">Delete filter</button></div>
       </div>
     </div>
@@ -989,7 +989,7 @@ function syncTip(np) {
   const what = np ? `Sync gets the latest from Google, then sends your ${plural(np, 'change')} to Google (${keyName('S')}).` : `Sync gets the latest from Google; you have no changes to send (${keyName('S')}).`;
   if (why.length) return `Sync needed: ${why.join(', ')}.\n${what}`;
   if (S.checkError) return `Could not check Google Tasks: ${S.checkError}\n${what}`;
-  return 'Up to date with Google Tasks' + (S.checkedAt ? `, checked ${new Date(S.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '') + `.\n${what}`;
+  return 'Up to date with Google Tasks' + (S.checkedAt ? `, checked ${clock(S.checkedAt)}` : '') + `.\n${what}`;
 }
 
 /* Refresh = import Google data, then compare with local changes.
@@ -1079,7 +1079,11 @@ async function pushRun() {
    edits go on during a save; what is left to save afterwards is worked out by E.settle. */
 function setRecords(recs) {
   if (googleBusy()) { toast('Wait for the sync to finish', $('#syncBtn')); render(); return false; }
-  S.records = recs; saveState(); recompute(); render(); updateTray(); if ($('#lsheet').classList.contains('open')) renderLoad();
+  S.records = recs; saveState(); recompute();
+  /* A selected task an edit removed (deleted, or a new one reverted) is no longer selected. */
+  if (S.sel && !findTask(S.sel)) S.sel = null;
+  for (const k of S.picked) if (!findTask(k)) S.picked.delete(k);
+  render(); updateTray(); if ($('#lsheet').classList.contains('open')) renderLoad();
   if (isLocal() && nPending()) queueMicrotask(saveLocal);
 }
 /* With tasks stored on this Mac there is nobody else to sync with: changes are written straight away. */
@@ -1102,10 +1106,9 @@ async function deleteTask(t) {
   const how = await ask(t.isNew ? 'Delete this draft?' : rep && google ? 'Delete this repeating task?' : 'Delete this task?', text, buttons);
   if (!how) return;
   const cur = findTask(t.key); if (!cur) return;
-  if (setRecords(E.deleteTask(S.records, cur, { series: how === 'all' })) === false) return;
-  if (S.sel === t.key) { S.sel = null; render(); }
+  setRecords(E.deleteTask(S.records, cur, { series: how === 'all' }));
 }
-function revert(t) { setRecords(E.revert(S.records, t.key)); if (!findTask(S.sel)) { S.sel = null; render(); } }
+function revert(t) { setRecords(E.revert(S.records, t.key)); }
 
 /* ---------- Markdown <-> rich text ---------- */
 function toMd(node) {
@@ -1215,8 +1218,9 @@ const conflictKeys = () => new Set(S.conflicts.map(c => c.key));
    can't set them either, so an agent links an email in the description instead ("Email: subject
    (https://mail.google.com/…)", see the agent guide); such a link counts as from Gmail too. */
 const SOURCE_NAME = { email: 'Gmail', DOCUMENT: 'Google Docs', SPACE: 'Google Chat' };
+const clock = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const MAIL_LINK = /^[ \t]*(?:[-*][ \t]+)?(?:(.*?)[ \t]*\()?(https:\/\/mail\.google\.com\/mail\/[^\s)]+)\)?[ \t]*$/gm;
-const mailLinks = notes => [...(notes || '').matchAll(MAIL_LINK)].map(m => ({ kind: 'email', name: 'Gmail', text: (m[1] || '').replace(/^(?:e-?mail|from)\s*:\s*/i, ''), href: m[2], inNotes: true }));
+const mailLinks = notes => !notes?.includes('mail.google.com/mail/') ? [] : [...notes.matchAll(MAIL_LINK)].map(m => ({ kind: 'email', name: 'Gmail', text: (m[1] || '').replace(/^(?:e-?mail|from)\s*:\s*/i, ''), href: m[2], inNotes: true }));
 function sources(t) {
   const out = (t.links || []).filter(l => l?.link?.startsWith('https://')).map(l => ({ kind: l.type === 'email' ? 'email' : 'link', name: SOURCE_NAME[l.type] || 'the source', text: l.description || '', href: l.link }));
   if (!out.some(x => x.kind === 'email')) out.push(...mailLinks(t.notes));
@@ -1262,7 +1266,6 @@ function rowHtml(t, c) {
 }
 
 /* The toolbar's tooltips: what each button is, and how things are now. */
-const clock = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 function toolbarTips() {
   const tk = todayKey(), open = openPlaced(), late = open.filter(t => placeOf(t) < tk).length, today = open.filter(t => placeOf(t) === tk).length, F = curF();
   const read = S.lastLoad ? `Last read at ${clock(S.lastLoad)}.` : 'Not read yet.';
@@ -2070,8 +2073,7 @@ $('#feLists').addEventListener('change', e => {
 });
 $('#feName').addEventListener('input', e => { feCur().name = e.target.value; const b = document.querySelector(`#feList [data-fid="${CSS.escape(FSel)}"]`); if (b) b.textContent = e.target.value || 'Untitled'; fePreview(true); });
 $('#feWords').addEventListener('input', e => { feCur().words = e.target.value; fePreview(true); });
-$('#feRep').addEventListener('change', e => { const f = feCur(); if (e.target.checked) f.repeating = true; else delete f.repeating; fePreview(); });
-$('#feUns').addEventListener('change', e => { const f = feCur(); if (e.target.checked) f.unsynced = true; else delete f.unsynced; fePreview(); });
+for (const [id, k] of [['#feRep', 'repeating'], ['#feUns', 'unsynced']]) $(id).addEventListener('change', e => { const f = feCur(); if (e.target.checked) f[k] = true; else delete f[k]; fePreview(); });
 $('#feDates').addEventListener('change', e => { feCur().dates = e.target.value; fePreview(); });
 $('#feDl').addEventListener('change', e => {
   const f = feCur();
@@ -3193,6 +3195,7 @@ const agentTouched = key => AGENT_KEYS.has(key) && !!S.records[key];
 const isDay = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && dayKey(keyDate(k)) === k;
 const agentSeen = t => !(SET.hideTesting && isTesting(t.listId));   // lists hidden in the window are hidden from agents
 const agentSeenRec = r => [r.listId, r.changes?.listId].every(l => !l || agentSeen({ listId: l }));   // and so are the changes waiting in them
+const agentConflicts = () => S.conflicts.filter(c => agentSeenRec(c.rec));   // and the conflicts among them
 
 /* A task as the tools return it: Google's field names, and what Tasker works out. */
 function agentTask(t) {
@@ -3250,8 +3253,6 @@ function agentFields(t, a) {
   if (has('taskListId')) next.listId = agentList(a.taskListId).id;
   const cur = { due: t ? dueOf(t) : null, time: t?.time || null, repeat: t?.repeat || null, deadline: t?.deadline || null };
   let due = has('scheduledDate') ? agentDay(a, 'scheduledDate') : cur.due, { time, repeat, deadline } = cur;
-  const extras = ['scheduledTime', 'recurrenceRule', 'deadlineDate'].filter(has);
-  if (extras.length && !extrasOk()) throw new Error(`${extras.join(', ')} can't be changed right now: Google's service for times, repeats and deadlines can't be reached. Other fields still work.`);
   if (has('scheduledTime')) {
     if (a.scheduledTime !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(a.scheduledTime)) throw new Error('"scheduledTime" must be a time as HH:MM, 24 hours (09:30, 14:00).');
     time = a.scheduledTime;
@@ -3266,6 +3267,10 @@ function agentFields(t, a) {
     if (repeat) throw new Error(has('recurrenceRule') ? 'A repeat needs a due date (scheduledDate): its first time.' : 'A repeating task keeps its due date. Stop the repeat first (recurrenceRule: null).');
     time = null;
   }
+  /* Times, repeats and deadlines go through Google's MCP service: without it, a call that would change
+     one (a removed due date takes its time with it) is refused, rather than half done. */
+  const lost = [['scheduledTime', time, cur.time], ['recurrenceRule', repeat, cur.repeat], ['deadlineDate', deadline, cur.deadline]].filter(([, v, c]) => v !== c).map(([k]) => k);
+  if (lost.length && !extrasOk()) throw new Error(`${lost.join(', ')} can't be changed right now: Google's service for times, repeats and deadlines can't be reached. Other fields still work.`);
   if (repeat && deadline) throw new Error('A repeating task can\'t have a deadline (Google Tasks doesn\'t allow one). Remove one of the two.');
   const how = a.ifAfterDeadline ?? 'refuse';
   if (!['refuse', 'align', 'allow'].includes(how)) throw new Error('"ifAfterDeadline" is "refuse", "align" or "allow".');
@@ -3280,13 +3285,11 @@ function agentFields(t, a) {
     }
   }
   if (due !== cur.due) next.due = due;
-  if (extrasOk()) {
-    /* As Google will store it (Weekly gets its weekday); an unchanged rule stays as it was. */
-    if (has('recurrenceRule') && repeat) repeat = cur.repeat && E.R.complete(cur.repeat, due) === E.R.complete(repeat, due) ? cur.repeat : E.R.complete(repeat, due);
-    if (time !== cur.time) next.time = time;
-    if (repeat !== cur.repeat) next.repeat = repeat;
-    if (deadline !== cur.deadline) next.deadline = deadline;
-  }
+  /* As Google will store it (Weekly gets its weekday); an unchanged rule stays as it was. */
+  if (has('recurrenceRule') && repeat) repeat = cur.repeat && E.R.complete(cur.repeat, due) === E.R.complete(repeat, due) ? cur.repeat : E.R.complete(repeat, due);
+  if (time !== cur.time) next.time = time;
+  if (repeat !== cur.repeat) next.repeat = repeat;
+  if (deadline !== cur.deadline) next.deadline = deadline;
   return next;
 }
 function agentStatus() {
@@ -3295,7 +3298,7 @@ function agentStatus() {
     today: todayKey(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, syncWithGoogle: !isLocal(),
     syncing: !!(S.syncRun || S.syncing || S.loading),
     unsynced: Object.values(S.records).filter(agentSeenRec).map(r => ({ id: r.key, title: S.tasks.find(t => t.key === r.key)?.title ?? r.changes?.title ?? r.base?.title ?? '', change: change[r.kind] || r.kind, ...(agentTouched(r.key) && { byAgent: true }) })),
-    conflicts: S.conflicts.length, lastRead: S.lastLoad ? new Date(S.lastLoad).toISOString() : undefined,
+    conflicts: agentConflicts().length, lastRead: S.lastLoad ? new Date(S.lastLoad).toISOString() : undefined,
     timesAndDeadlines: extrasOk(),
   }));
 }
@@ -3354,7 +3357,6 @@ const AGENT_TOOLS = {
     agentWritable();
     const t = agentFind(a.id), google = !isLocal() && !t.isNew, rep = !!t.repeat && !t.isNew;
     agentApply(E.deleteTask(S.records, t, { series: !(google && rep) || a.series === true }), t.key);
-    if (S.sel === t.key) { S.sel = null; render(); }
     return { deleted: true, id: t.key, title: t.title || '', note: t.isNew ? 'It was never synced, so it is gone.'
       : !google ? 'It is deleted.'
       : `It is hidden in Tasker now and is deleted from Google at the next sync${rep ? (a.series === true ? ', with the rest of its series' : '; Google then makes the next occurrence') : ''}. Until then, undo_changes brings it back.` };
@@ -3383,15 +3385,19 @@ const AGENT_TOOLS = {
     let ok; try { ok = await refresh('auto'); } finally { S.syncRun = false; }
     if (!ok || S.conflicts.length) {
       setProg(null); render();
-      throw new Error(!ok ? 'Google could not be read, so nothing was sent: ' + (S.error || 'try again.')
-        : `${plural(S.conflicts.length, 'task')} changed in Google and here: ${S.conflicts.map(c => `“${S.tasks.find(t => t.key === c.key)?.title || '(untitled)'}”`).join(', ')}. Nothing was sent. The person chooses which version to keep in Tasker (Review), then syncs.`);
+      if (!ok) throw new Error('Google could not be read, so nothing was sent: ' + (S.error || 'try again.'));
+      const seen = agentConflicts();
+      const what = seen.length ? `${plural(seen.length, 'task')} changed in Google and here: ${seen.map(c => `“${findTask(c.key)?.title || '(untitled)'}”`).join(', ')}` : 'Some tasks changed in Google and here';
+      throw new Error(`${what}. Nothing was sent. The person chooses which version to keep in Tasker (Review), then syncs.`);
     }
+    /* What is sent from lists hidden from agents is sent too, but not named in the answer. */
+    const hidden = new Set(Object.values(S.records).filter(r => !agentSeenRec(r)).map(r => r.key));
     setProg(.15); LAST_PUSH = null;
     await push();
-    const res = LAST_PUSH?.results || [];
+    const res = (LAST_PUSH?.results || []).filter(x => !hidden.has(x.key));
     for (const x of res) if (x.ok) AGENT_KEYS.delete(x.key);
     return { sent: res.filter(x => x.ok).length, failed: res.filter(x => !x.ok).map(x => ({ id: x.key, error: x.error })),
-      ids: res.filter(x => x.ok && x.to && x.to !== x.key).map(x => ({ from: x.key, to: x.to })), stillUnsynced: nPending() };
+      ids: res.filter(x => x.ok && x.to && x.to !== x.key).map(x => ({ from: x.key, to: x.to })), stillUnsynced: Object.values(S.records).filter(agentSeenRec).length };
   },
 };
 async function agentCall(tool, args = {}) {
@@ -3600,17 +3606,18 @@ $('#sAgHost').onchange = e => { const h = fitHost(e.target.value); if (h === nul
 /* The add-on's own window (File → Agent Access…), apart from Tasker Settings. */
 /* Tasker's own tooltips: they come after a second, where the system's take about two. While the pointer
    is on an element, its title is kept aside (so the system shows none) and put back when it leaves. */
-const TIP_MS = 1000;
+const TIP = { ms: 1000 };   // (tests make it shorter)
 let tipOn = null, tipTimer = 0;
+const stash = el => { el.dataset.tipT = el.title; el.removeAttribute('title'); };
 function tipHide() {
   clearTimeout(tipTimer); $('#tip').hidden = true;
-  const el = tipOn; tipOn = null;
-  if (el && !el.hasAttribute('title') && el.dataset.tipT != null) el.title = el.dataset.tipT;
-  if (el) delete el.dataset.tipT;
+  const el = tipOn; tipOn = null; if (!el) return;
+  if (!el.hasAttribute('title') && el.dataset.tipT != null) el.title = el.dataset.tipT;
+  delete el.dataset.tipT;
 }
 function tipShow(el) {
   if (tipOn !== el || !el.isConnected) return;
-  if (el.hasAttribute('title')) { el.dataset.tipT = el.title; el.removeAttribute('title'); }   // changed meanwhile: the new text
+  if (el.hasAttribute('title')) stash(el);   // changed meanwhile: the new text
   const tip = $('#tip'), text = el.dataset.tipT; if (!text) return;
   tip.textContent = text; tip.hidden = false;
   const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
@@ -3623,12 +3630,12 @@ document.addEventListener('mouseover', e => {
   if (el === tipOn) return;
   tipHide();
   if (!el || !el.title) return;
-  tipOn = el; el.dataset.tipT = el.title; el.removeAttribute('title');
-  tipTimer = setTimeout(() => tipShow(el), TIP_MS);
+  tipOn = el; stash(el);
+  tipTimer = setTimeout(() => tipShow(el), TIP.ms);
 });
 document.addEventListener('mouseout', e => { if (tipOn && !tipOn.contains(e.relatedTarget)) tipHide(); });
-for (const ev of ['mousedown', 'keydown', 'wheel']) document.addEventListener(ev, () => { if (tipOn) tipHide(); }, true);
-window.addEventListener('blur', () => { if (tipOn) tipHide(); });
+for (const ev of ['mousedown', 'keydown', 'wheel']) document.addEventListener(ev, tipHide, true);
+window.addEventListener('blur', tipHide);
 function openAgent() { $('#sAgMsg').textContent = ''; agentUi(); $('#agsheet').classList.add('open'); }
 $('#agClose').onclick = () => closeModal($('#agsheet'));
 $('#agentMark').onclick = () => openAgent();
@@ -3658,7 +3665,7 @@ async function sample() {
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
   const real = fn => () => { const sm = S.sample; S.sample = false; return fn().finally(() => { S.sample = sm; }); };   // run as outside the preview
-  window.__taskerSample = { S, E, matchWords, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, copies: agentCopies, open: openAgent, logged: agentLog } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, TIP, matchWords, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, copies: agentCopies, open: openAgent, logged: agentLog } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();

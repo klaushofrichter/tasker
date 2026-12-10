@@ -255,8 +255,11 @@ The answer says why, and what to do. The common ones:
     (async () => {
       const http = await import('node:http'), crypto = await import('node:crypto');
       const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
-      const MAX = 1 << 20, LOCK_AFTER = 10, LOCK_MS = 60e3;
+      const MAX = 1 << 20, LOCK_MS = 60e3;
+      /* Wrong tokens allowed per minute: for one caller, and for all public callers together. */
+      const LOCK_AFTER = 10, PUBLIC = 'pub:*', LOCK_PUBLIC = LOCK_AFTER * 10, limit = k => k === PUBLIC ? LOCK_PUBLIC : LOCK_AFTER;
       let cfg = null, server = null, port = null, seq = 0;
+      let local = [], pub = [], tokenDigest = null;   // from the config, for every request
       const pending = new Map(), fails = new Map();
       const out = m => process.stdout.write(JSON.stringify(m) + '\n');
       const digest = s => crypto.createHash('sha256').update(String(s)).digest();
@@ -279,12 +282,16 @@ The answer says why, and what to do. The common ones:
 
       function configure(m) {
         cfg = m;
-        if (server && port === m.port) return;
+        local = [`127.0.0.1:${m.port}`, `localhost:${m.port}`, `[::1]:${m.port}`];
+        pub = (m.hosts || []).map(h => String(h).toLowerCase());
+        tokenDigest = m.token ? digest(m.token) : null;
+        if (server && port === m.port) return;   // listening there, or about to
         try { server?.close(); } catch {}
         port = m.port;
-        server = http.createServer(handle);
-        server.on('error', e => out({ type: 'error', code: e.code || '', message: e.code === 'EADDRINUSE' ? `Port ${m.port} is in use by another program.` : e.message }));
-        server.listen(m.port, '127.0.0.1', () => out({ type: 'ready', port: m.port }));
+        const s = server = http.createServer(handle);
+        /* After an error (a port in use) there is no server: the next config tries again. */
+        s.on('error', e => { if (server === s) server = null; out({ type: 'error', code: e.code || '', message: e.code === 'EADDRINUSE' ? `Port ${m.port} is in use by another program.` : e.message }); });
+        s.listen(m.port, '127.0.0.1', () => out({ type: 'ready', port: m.port }));
       }
       const toApp = (tool, args) => new Promise(done => {
         const id = ++seq;
@@ -299,27 +306,36 @@ The answer says why, and what to do. The common ones:
         res.writeHead(status, { ...(text && { 'Content-Type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json' }), 'Cache-Control': 'no-store', ...headers });
         res.end(text);
       };
-      /* Who is calling: through the public address (a tunnel), the address the tunnel names; on a local call
-         the socket's own, since a caller could write anything in those headers. */
-      const who = (req, viaPublic) => String((viaPublic && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim())) || req.socket.remoteAddress || '?');
-      function locked(addr) {
-        const now = Date.now(), list = (fails.get(addr) || []).filter(t => now - t < LOCK_MS);
-        if (list.length) fails.set(addr, list); else fails.delete(addr);
-        return list.length >= LOCK_AFTER;
+      /* Who is calling, for the count of wrong tokens. Through the public address (a tunnel): the address
+         Cloudflare names, else one count for every public caller (X-Forwarded-For is the caller's to write);
+         never the same count as this computer's own agents. */
+      const who = (req, viaPublic) => viaPublic ? 'pub:' + (req.headers['cf-connecting-ip'] || '') : req.socket.remoteAddress || '?';
+      function locked(k) {
+        const now = Date.now(), list = (fails.get(k) || []).filter(t => now - t < LOCK_MS);
+        if (list.length) fails.set(k, list); else fails.delete(k);
+        return list.length >= limit(k);
+      }
+      function noteFail(k) {
+        if (fails.size > 2000) for (const x of fails.keys()) { locked(x); if (fails.size <= 1000) break; }   // drop those that have run out
+        if (fails.size > 2000) fails.clear();
+        const list = fails.get(k) || []; list.push(Date.now()); fails.set(k, list.slice(-limit(k)));
       }
       async function handle(req, res) {
         try {
           if (!cfg) return send(res, 503, 'Not ready.');
-          const host = String(req.headers.host || '').toLowerCase(), bare = host.replace(/:\d+$/, ''), pub = (cfg.hosts || []).map(h => String(h).toLowerCase());
+          const host = String(req.headers.host || '').toLowerCase(), bare = host.replace(/:\d+$/, '');
           const viaPublic = pub.includes(bare) || pub.includes(host), addr = who(req, viaPublic);
-          if (![`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`].includes(host) && !viaPublic) { out({ type: 'log', refused: 'host' }); return send(res, 403, 'This address is not allowed.'); }
+          if (!local.includes(host) && !viaPublic) { out({ type: 'log', refused: 'host' }); return send(res, 403, 'This address is not allowed.'); }
           if (req.headers.origin) { out({ type: 'log', refused: 'origin' }); return send(res, 403, 'Calls from web pages are not allowed.'); }
-          if (locked(addr)) return send(res, 429, 'Too many wrong tokens. Try again in a minute.', { 'Retry-After': '60' });
           const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
-          if (!m || !cfg.token || !crypto.timingSafeEqual(digest(m[1]), digest(cfg.token))) {
-            if (fails.size > 2000) for (const k of fails.keys()) { locked(k); if (fails.size <= 1000) break; }   // drop those that have run out
-            if (fails.size > 2000) fails.clear();
-            fails.set(addr, [...(fails.get(addr) || []), Date.now()].slice(-LOCK_AFTER));
+          const good = !!(m && tokenDigest && crypto.timingSafeEqual(digest(m[1]), tokenDigest));
+          /* A public caller that is locked out is refused, the right token too. On this computer only wrong
+             tokens are: an agent there could read the token anyway, and one with an old token mustn't lock
+             out the others. */
+          const refused = viaPublic ? locked(addr) || locked(PUBLIC) : !good && locked(addr);
+          if (refused) return send(res, 429, 'Too many wrong tokens. Try again in a minute.', { 'Retry-After': '60' });
+          if (!good) {
+            noteFail(addr); if (viaPublic) noteFail(PUBLIC);
             out({ type: 'log', refused: 'token' });
             return send(res, 401, 'A valid token is needed: Authorization: Bearer <token>.', { 'WWW-Authenticate': 'Bearer' });
           }
@@ -328,7 +344,7 @@ The answer says why, and what to do. The common ones:
           if (path !== '/mcp') return send(res, 404, 'Not found. The MCP endpoint is /mcp.');
           if (req.method !== 'POST') return send(res, 405, 'Use POST.', { Allow: 'POST' });
           let size = 0; const chunks = [];
-          for await (const c of req) { size += c.length; if (size > MAX) { send(res, 413, 'The request is too large.', { Connection: 'close' }); req.destroy(); return; } chunks.push(c); }
+          for await (const c of req) { size += c.length; if (size > MAX) { res.on('finish', () => req.destroy()); send(res, 413, 'The request is too large.', { Connection: 'close' }); return; } chunks.push(c); }
           let msg; try { msg = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
           const batch = Array.isArray(msg), answers = (await Promise.all((batch ? msg : [msg]).map(rpc))).filter(Boolean);
           if (!answers.length) return send(res, 202, null);

@@ -39,7 +39,7 @@ export async function startRecording({ name, stage, vo, count, thumbAt = 2.5 }) 
   /* The app and the stage from one local server, so a stage can reach into the app's iframe. */
   const types = { '.html': 'text/html', '.css': 'text/css', '.flac': 'audio/flac', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
   const server = createServer((req, res) => {
-    const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    let p; try { p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname)); } catch { res.writeHead(400); return res.end(); }   // a malformed %-escape
     /* Only files inside the repository (not a folder, not a sibling folder named like it). */
     if (!p.startsWith(root + path.sep) || !existsSync(p) || !statSync(p).isFile()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(readFileSync(p));

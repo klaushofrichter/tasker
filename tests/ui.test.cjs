@@ -101,7 +101,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const plainNotes = 'See https://example.com/a for info\n\n\n• one\n  * two\n[old](https://example.com/b) <u>u</u>  \nend';
     const g = T.S.sampleStore.find(t => t.listId === 'a' && t.status !== 'completed' && !T.S.records[t.id]);
-    g.notes = plainNotes; await T.refresh('auto'); await sleep(100);
+    g.notes = plainNotes; await T.refresh('auto');
     const key = T.S.tasks.find(t => t.id === g.id).key;
     const openEdit = async () => { rowOf(key).click(); await sleep(20); $('#dEdit').click(); await sleep(20); };
     const save = async () => { $('#form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await sleep(50); };
@@ -120,10 +120,11 @@ const { sleep, check, boot } = require('./helpers.cjs');
     {   // Tasker's own tooltips: after a second (the system's take about two), with what a button is and how things are
       const r = $('#refresh'), text = r.title, over = el => el.dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true })), out = el => el.dispatchEvent(new w.MouseEvent('mouseout', { bubbles: true, relatedTarget: d.body }));
       check(/Refresh/.test(text) && /Last read|read at/i.test(text), 'Refresh says what it does and when tasks were last read: ' + text);
-      over(r); await sleep(500);
-      check(!r.hasAttribute('title') && $('#tip').hidden, 'while the pointer is on it, the system\'s tooltip is kept away, and after half a second there is none yet');
-      await sleep(600);
-      check(!$('#tip').hidden && $('#tip').textContent === text, 'after a second, Tasker\'s tooltip shows the same text');
+      check(T.TIP.ms === 1000, 'the tooltip waits a second'); T.TIP.ms = 80;   // (shorter here)
+      over(r); await sleep(40);
+      check(!r.hasAttribute('title') && $('#tip').hidden, 'while the pointer is on it, the system\'s tooltip is kept away, and halfway there is none yet');
+      await sleep(60);
+      check(!$('#tip').hidden && $('#tip').textContent === text, 'then Tasker\'s tooltip shows the same text');
       out(r); await sleep(10);
       check($('#tip').hidden && r.title === text, 'the pointer leaves: the tooltip goes, and the title is back');
       for (const id of ['briefBtn', 'editF', 'loadBtn', 'syncBtn', 'addBtn', 'acct']) check(($(`#${id}`).title || '').length > 12, `#${id} has a tooltip: ${$(`#${id}`).title.split('\n')[0]}`);
@@ -174,7 +175,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   T.S.records = {};
   const y = new Date(Date.now() - 864e5), pad = n => String(n).padStart(2, '0');
   T.S.sampleStore.push({ id: 'late1', title: 'Overdue test task', status: 'needsAction', listId: 'a', due: `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}T00:00:00.000Z` });
-  await T.refresh('auto'); await sleep(100);
+  await T.refresh('auto');
   const chips = [...d.querySelectorAll('.chip')];
   check(chips[0].querySelector('.n')?.textContent === '3' && chips[0].classList.contains('late'), 'Default chip: 3 due/overdue, highlighted');
   check(!chips[1].querySelector('.n') && !chips[1].classList.contains('late'), 'No date chip: no number, not highlighted');
@@ -325,7 +326,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   { const c = created.find(r => r.changes.title === gone.title); check(c.changes.due === gone.due.slice(0, 10) && /^\d{4}-\d\d-\d\dT00:00:00\.000Z$/.test(T.E.bodyOf(c.changes, true).due), 'restored task keeps its due date: ' + c.changes.due); }
   await T.previewRestore(full, 'Tasker full.json');
   check(!$('#rsTasks') || $('#rsTasks').disabled, 'restoring again adds nothing while they wait for Sync');
-  await T.sync(); await sleep(150);
+  await T.sync();
   const afterSync = openCount();
   await T.previewRestore(full, 'Tasker full.json');
   check((!$('#rsTasks') || $('#rsTasks').disabled) && openCount() === afterSync && !Object.values(SS.records).some(r => r.kind === 'create'), 'after Sync, restoring again adds nothing');
@@ -341,17 +342,17 @@ const { sleep, check, boot } = require('./helpers.cjs');
   // background check: the Sync button shows when a sync is needed
   {
     const SS = T.S;
-    await T.refresh('manual'); await sleep(50);
+    await T.refresh('manual');
     check(!$('#syncBtn').hidden && $('#syncBtn .sbadge').hidden && /Up to date with Google Tasks/.test($('#syncBtn').title), 'Sync button is there and up to date');
     SS.sampleStore.push({ id: 'g-new', title: 'Added in Google meanwhile', status: 'needsAction', listId: 'a', position: '00000' });
     await T.checkGoogle(); await sleep(20);
     check(!$('#syncBtn .sbadge').hidden && /Sync needed: Google Tasks has changes/.test($('#syncBtn').title) && !SS.tasks.some(t => t.id === 'g-new'), 'check marks Sync as needed without importing');
-    await T.refresh('manual'); await sleep(20);
+    await T.refresh('manual');
     check($('#syncBtn .sbadge').hidden && SS.tasks.some(t => t.id === 'g-new'), 'refresh imports and clears the mark');
     const t0 = SS.tasks.find(t => t.id === 'g-new');
     T.setRecords(T.E.edit(SS.records, t0, { ...t0, title: 'Renamed here' })); await sleep(20);
     check(!$('#syncBtn .sbadge').hidden && /Sync needed: 1 change made here/.test($('#syncBtn').title), 'local change marks Sync as needed');
-    await T.sync(); await sleep(100);
+    await T.sync();
     check($('#syncBtn .sbadge').hidden && SS.sampleStore.some(t => t.title === 'Renamed here'), 'sync clears the mark');
     // a field Google Tasks didn't have when Tasker was written
     const fut = SS.sampleStore.find(t => t.status !== 'completed'); fut.futureField = { x: 1 }; fut.deadline = { date: { year: 2026, month: 12, day: 31 } };   // as the Tasks API sends a deadline since December 2026
@@ -403,7 +404,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
       const got = (await store.list(L.id, true)).map(t => t.title).filter(x => x.startsWith('Typed fast'));
       check(got.join() === 'Typed fast, then more' && !Object.keys(SS.records).length, 'a task edited while it is being saved is one task, with the edit: ' + got.join(' | '));
       for (const t of await store.list(L.id, true)) if (t.title.startsWith('Typed fast')) await store.del(L.id, t.id);
-      await T.refresh('auto'); await sleep(30);
+      await T.refresh('auto');
     }
     // turning on while Google can't be reached: stays on this Mac
     const keep = SS.sampleLists; SS.sampleLists = null;
@@ -438,7 +439,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const SS = T.S, st = SS.sampleStore.find(t => t.status !== 'completed' && SS.lists.some(l => l.id === t.listId));
     st.links = [{ type: 'email', description: 'Northwind: Q4 invoice and timesheet', link: 'https://mail.google.com/mail/u/0/#inbox/sample' }];
-    await T.refresh('auto'); await sleep(50);
+    await T.refresh('auto');
     const src = SS.tasks.find(t => t.id === st.id);
     const row = rowOf(src);
     check(!!row?.querySelector('.src svg') && /From Gmail: Northwind/.test(row.querySelector('.src').title), 'a task from Gmail is marked in the list');
@@ -446,10 +447,10 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const a = $('#detail a.srcl');
     check(a?.href.startsWith('https://mail.google.com/') && a.target === '_blank' && /Open in Gmail/.test(a.textContent) && /Q4 invoice/.test(a.textContent), 'details: Open in Gmail with the subject');
     const other = SS.lists.find(l => l.id !== src.listId);
-    T.setRecords(T.E.edit(SS.records, src, { ...src, listId: other.id })); await T.sync(); await sleep(150);
+    T.setRecords(T.E.edit(SS.records, src, { ...src, listId: other.id })); await T.sync();
     const moved = SS.sampleStore.find(t => t.id === src.id);
     check(moved?.listId === other.id && moved.links?.[0]?.link === src.links[0].link, 'moving it to another list keeps the same task and its link');
-    T.setRecords(T.E.edit(SS.records, SS.tasks.find(t => t.id === src.id), { ...SS.tasks.find(t => t.id === src.id), listId: src.listId })); await T.sync(); await sleep(150);
+    T.setRecords(T.E.edit(SS.records, SS.tasks.find(t => t.id === src.id), { ...SS.tasks.find(t => t.id === src.id), listId: src.listId })); await T.sync();
     const bad = SS.tasks.find(t => !t.links?.length); bad.links = [{ type: 'email', link: 'javascript:alert(1)' }]; w.eval('render()');
     check(!d.querySelector(`.row[data-key="${bad.key}"] .src`), 'only https links are shown'); delete bad.links;
   }
@@ -475,7 +476,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     }
     SS.info = null;
     T.setRecords(T.E.create(SS.records, { title: 'Sync note check', notes: '', due: null, status: 'needsAction', listId: SS.lists[0].id }).records);
-    await T.sync(); await sleep(150);
+    await T.sync();
     check(!$('#toast').hidden && $('#toast').textContent === 'Synced 1 change' && !/Synced/.test(SS.info || ''), '"Synced 1 change" shows as a short note under the Google button, not as a bar to acknowledge');
     const r = T.refresh('manual');
     check($('#refresh').classList.contains('spin') && !$('#syncBtn').classList.contains('busy'), 'refresh: Refresh spins, the Google button stays still');
@@ -808,7 +809,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(det && seen.length > 0 && !!$('#syncBtn .prog'), 'while syncing, the Google button shows progress (a dot on the ring)');
     check(seen.every((v, i) => i === 0 || v >= seen[i - 1]) && seen[0] < seen.at(-1) && seen.at(-1) === 1 && new Set(seen).size >= 5, 'it only moves forward: ' + [...new Set(seen)].join(' → '));
     check(!$('#syncBtn').classList.contains('det') && !$('#syncBtn').classList.contains('busy'), 'and is gone when the sync is done');
-    T.setRecords(T.E.deleteTask(T.E.deleteTask(SS.records, SS.tasks.find(x => x.title === 'Progress check')), SS.tasks.find(x => x.title === 'Progress check 2'))); await T.sync(); await sleep(50);
+    T.setRecords(T.E.deleteTask(T.E.deleteTask(SS.records, SS.tasks.find(x => x.title === 'Progress check')), SS.tasks.find(x => x.title === 'Progress check 2'))); await T.sync();
   }
   // drag a task onto another day
   {
@@ -848,7 +849,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(nl?.pending && moved.listId === nl.id && !$('#sheet').classList.contains('open'), 'saved: the task is in the new list, shown until it is synced');
     $('#dEdit').click(); await sleep(20);
     check([...$('#fList').options].some(o => o.textContent === 'Errands (new) (new)'), 'the edit window offers the new list, marked as not synced yet'); $('#cancel').click();
-    await T.sync(); await sleep(150);
+    await T.sync();
     const gl = SS.sampleLists.find(l => l.title === 'Errands (new)');
     check(gl && SS.sampleStore.some(x => x.title === 'New list check' && x.listId === gl.id) && !SS.lists.some(l => l.pending), 'Sync makes the list in Google first, then puts the task in it');
     const t2 = await addTask('Same name check', T.todayKey());
@@ -871,16 +872,16 @@ const { sleep, check, boot } = require('./helpers.cjs');
     T.openLists('delete'); await sleep(20);
     const opts = [...$('#lmPick').options].map(o => o.value);
     check(!opts.includes(SS.remoteLists[0].id) && opts.includes(g.id), 'Delete List… offers every list but Google\'s default (the first)');
-    $('#lmCancel').click(); await T.sync(); await sleep(150);
+    $('#lmCancel').click(); await T.sync();
     const victim = SS.lists.find(l => l.title === 'Garden' && !l.pending);
-    const inG = T.E.create(SS.records, { title: 'Plant bulbs', notes: '', due: null, status: 'needsAction', listId: victim.id }); T.setRecords(inG.records); await T.sync(); await sleep(150);
+    const inG = T.E.create(SS.records, { title: 'Plant bulbs', notes: '', due: null, status: 'needsAction', listId: victim.id }); T.setRecords(inG.records); await T.sync();
     const open = SS.tasks.filter(t => t.listId === victim.id && t.status !== 'completed').length;
     T.openLists('delete'); await sleep(20);
     $('#lmPick').value = victim.id; $('#lmPick').dispatchEvent(new w.Event('change', { bubbles: true }));
     check($('#lmText').textContent.includes(`"${victim.title}" and its ${open} open task`) && /can't be brought back/.test($('#lmText').textContent), 'it says what goes with the list: ' + $('#lmText').textContent);
     $('#lmform').requestSubmit(); await sleep(20);
     check(!SS.lists.some(l => l.id === victim.id) && !SS.tasks.some(t => t.listId === victim.id) && SS.records['dellist:' + victim.id], 'deleting it hides the list and its tasks until the sync');
-    await T.sync(); await sleep(150);
+    await T.sync();
     check(open === 1 && !SS.sampleLists.some(l => l.id === victim.id) && !SS.sampleStore.some(t => t.listId === victim.id), 'Sync deletes it in Google, with its tasks');
     T.openLists('new'); await sleep(20);
     const many = Array.from({ length: 100 }, (_, i) => ({ id: 'cap' + i, title: 'Cap ' + i }));
@@ -1095,7 +1096,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const g1 = SS.sampleStore.find(t => t.listId === keepL.id && t.status !== 'completed' && !SS.records[t.key]);
     const g2 = SS.sampleStore.find(t => t.listId === dropL.id);
     g1.notes = 'see Dlinked.pdf (https://drive.google.com/file/d/Dlinked/view)'; g2.notes = 'Dlisted (https://drive.google.com/file/d/Dlisted/view)';
-    await T.refresh('auto'); await sleep(50);
+    await T.refresh('auto');
     const n = await addTask('Waiting with a file'); T.setRecords(T.E.edit(SS.records, n, { ...n, notes: 'https://drive.google.com/file/d/Dpending/view' }));
     T.setRecords(T.E.deleteList(SS.records, dropL.id)); await sleep(20);
     const local = SS.records[n.key]; delete SS.records[n.key];   // stays unsent: only the list goes now
@@ -1131,7 +1132,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
   {
     const SS = T.S;
     SS.sampleStore.push({ id: 'delme', listId: SS.lists[0].id, title: 'Delete me', notes: '', status: 'needsAction', due: T.todayKey() + 'T00:00:00.000Z', updated: new Date().toISOString(), extra: {} });
-    await T.refresh('auto'); await sleep(20);
+    await T.refresh('auto');
     const t = SS.tasks.find(x => x.id === 'delme');
     T.select(t.key); await sleep(20);
     const del = $('#detail .dbar #dDel');
@@ -1218,7 +1219,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     await save();
     const ed = SS.records[slides.key];
     check(ed?.changes.time === '14:00' && /^FREQ=WEEKLY;BYDAY=[A-Z]{2}$/.test(ed.changes.repeat), 'saved locally: ' + JSON.stringify(ed?.changes));
-    await T.sync(); await sleep(200);
+    await T.sync();
     const gs = SS.sampleStore.filter(t => t.title === 'Prepare slides for the team offsite');
     check(gs.length === 1 && gs[0].id !== slides.id && gs[0].extra?.repeat === ed.changes.repeat && gs[0].extra?.time === '14:00', 'synced: replaced by a new repeating task with its time');
 
@@ -1268,7 +1269,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     SS.sample = true; SS.mcp = null;
     if (added) T.FILTERS.splice(T.FILTERS.findIndex(f => f.id === 'allx'), 1);
     SS.filter = 'default'; w.eval('render()');
-    await T.sync(); await sleep(150);
+    await T.sync();
   }
   // filter editor: lists side by side, and words in the title or description
   {
@@ -1326,7 +1327,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const store = SS.sampleStore;
     SS.sampleStore = Object.assign([...store], { push() { throw new Error('503 Google is busy'); } });
     T.setRecords(T.E.create(SS.records, { title: 'Written while Google is busy', notes: '', due: null, status: 'needsAction', listId: 'a' }).records);
-    await T.sync(); await sleep(100);
+    await T.sync();
     check(/could not be synced and is kept.*503/.test(SS.error || '') && Object.keys(SS.records).length === 1, 'failed sync reports an error: ' + SS.error);
     SS.sampleStore = store; T.setRecords({}); SS.error = null;
   }
@@ -1348,17 +1349,17 @@ const { sleep, check, boot } = require('./helpers.cjs');
     T.select(hotel.key);
     let fail = true;
     SS.sampleStore = Object.assign([...store], { push(t) { if (t.title === 'Rent car' && fail) throw new Error('503 Google is busy'); return Array.prototype.push.call(this, t); } });
-    await T.sync(); await sleep(100);
+    await T.sync();
     const real = SS.sampleLists.find(x => x.title === 'Trips')?.id, left = Object.values(SS.records);
     check(real && /1 change could not be synced/.test(SS.error || '') && left.length === 1 && left[0].listId === real, 'new list: its failed task is kept for the list as Google has it: ' + JSON.stringify(left.map(r => r.listId)));
     check(T.FILTERS[0].lists.join() === real, 'new list: a filter on it follows');
     check(SS.tasks.some(t => t.key === SS.sel && t.title === 'Book hotel' && !t.isNew), 'a new task stays selected once it is synced');
     fail = false;
-    await T.sync(); await sleep(100);
+    await T.sync();
     check(!SS.error && !Object.keys(SS.records).length && SS.sampleStore.filter(t => t.listId === real).map(t => t.title).sort().join() === 'Book hotel,Rent car', 'new list: the next sync sends the task: ' + SS.error);
     T.FILTERS[0].lists = lists;
     SS.sampleStore = SS.sampleStore.filter(t => t.listId !== real); SS.sampleLists = SS.sampleLists.filter(x => x.id !== real);
-    SS.sel = null; await T.refresh('auto'); await sleep(50);
+    SS.sel = null; await T.refresh('auto');
   }
   // a deleted task's attachment, and one whose link was taken out, go to the trash at that same sync
   {
@@ -1366,12 +1367,12 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const link = {}; for (const id of ['Ddeleted', 'Dunlinked', 'Dkept']) link[id] = await fd.attach(id);
     const mk = (id, notes) => SS.sampleStore.push({ id, listId: 'a', title: 'File ' + id, status: 'needsAction', notes, extra: {} });
     mk('fa', link.Ddeleted); mk('fb', link.Dunlinked + '\n' + link.Dkept);
-    await T.refresh('auto'); await sleep(50);
+    await T.refresh('auto');
     const a = SS.tasks.find(t => t.id === 'fa'), b = SS.tasks.find(t => t.id === 'fb');
     T.setRecords(T.E.edit(T.E.deleteTask(SS.records, a), b, { ...b, notes: link.Dkept }));
     await T.pushRun(); await sleep(50);
     check(fd.trashed('Ddeleted') && fd.trashed('Dunlinked') && !fd.trashed('Dkept'), 'attachments of a task deleted, or unlinked, by this sync go to the trash after it; a linked one stays');
-    T.DRIVE = null; SS.sampleStore = SS.sampleStore.filter(t => t.id !== 'fb'); await T.refresh('auto'); await sleep(30);
+    T.DRIVE = null; SS.sampleStore = SS.sampleStore.filter(t => t.id !== 'fb'); await T.refresh('auto');
   }
   // turning sync off while times, repeats and deadlines can't be read: asked first, nothing copied without them unasked
   {

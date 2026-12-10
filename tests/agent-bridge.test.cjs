@@ -2,7 +2,7 @@
 // Node, this test at both ends. One end is the app (config in, calls out, over stdin/stdout); the
 // other is an agent (MCP over HTTP).
 const { spawn } = require('child_process');
-const fs = require('fs'), os = require('os'), path = require('path');
+const fs = require('fs'), os = require('os'), path = require('path'), { once } = require('events');
 const { check, eq, sleep } = require('./helpers.cjs');
 const A = require('../app/agent.js');
 
@@ -88,8 +88,8 @@ const config = (more = {}) => ({ port: PORT, token: TOKEN, scopes: ['read', 'wri
   check((await fetch(URL_, { headers: { Authorization: 'Bearer ' + TOKEN } })).status === 405, 'GET /mcp: not allowed (no streaming)');
   check((await post(rpc('ping'), {}, `http://127.0.0.1:${PORT}/other`)).status === 404, 'another path: not found');
   check((await post('{not json')).json.error.code === -32700, 'malformed JSON is answered as a parse error');
-  const big = await post(JSON.stringify(rpc('tools/call', { name: 'create_task', arguments: { title: 'x'.repeat(1.2e6) } }))).catch(e => ({ status: 413 }));
-  check(big.status === 413, 'a request over 1 MB is refused');
+  const big = await post(JSON.stringify(rpc('tools/call', { name: 'create_task', arguments: { title: 'x'.repeat(1.2e6) } }))).catch(e => ({ status: 'reset: ' + e.code }));
+  check(big.status === 413 && /too large/.test(big.text), 'a request over 1 MB is refused, and the caller is told why: ' + big.status);
   check(JSON.stringify(app.got).indexOf(TOKEN) < 0, 'the helper never writes the token to its output');
   const logs = app.got.filter(m => m.type === 'log');
   check(logs.some(l => l.tool === 'create_task' && l.ok === true) && logs.some(l => l.refused === 'scope' && l.tool === 'sync') && logs.some(l => l.refused === 'token') && logs.every(l => !JSON.stringify(l).includes('Buy milk')), 'it reports each call and refusal to the app, without task text');
@@ -102,22 +102,33 @@ const config = (more = {}) => ({ port: PORT, token: TOKEN, scopes: ['read', 'wri
   check(ro.json.result.isError === true && /write/.test(ro.json.result.content[0].text), 'with only the read scope, a write is refused');
   check((await post(rpc('ping'), { Authorization: 'Bearer ' + T2, Host: 'tasks.example.org' })).status === 200, 'the public address set in Tasker is a Host it accepts');
 
-  // too many wrong tokens: a made-up X-Forwarded-For on a local call doesn't get around the count
-  { let st = 0; for (let i = 0; i < 12; i++) st = (await post(rpc('ping'), { Authorization: 'Bearer nope', 'X-Forwarded-For': '10.0.0.' + i })).status;
-    check(st === 429, 'a local caller can\'t dodge the lockout by naming another address each time'); }
-  // and it holds
-  let last = 0; for (let i = 0; i < 25; i++) last = (await post(rpc('ping'), { Authorization: 'Bearer nope' + i })).status;
-  check(last === 429 && (await post(rpc('ping'), { Authorization: 'Bearer ' + T2 })).status === 429, 'many wrong tokens in a row: that address is locked out for a while, the right token too');
+  // too many wrong tokens through the public address: a made-up X-Forwarded-For doesn't get around the count,
+  // and naming this computer's own address doesn't lock out the agents on it
+  const PUB = 'tasks.example.org', lastOf = async (n, headers) => { let st = 0; for (let i = 0; i < n; i++) st = (await post(rpc('ping'), headers(i))).status; return st; };
+  { const st = await lastOf(12, i => ({ Authorization: 'Bearer nope', Host: PUB, 'X-Forwarded-For': '10.0.0.' + i }));
+    check(st === 429, 'through the public address, a caller can\'t dodge the lockout by naming another address each time'); }
+  { const st = await lastOf(12, () => ({ Authorization: 'Bearer nope', Host: PUB, 'X-Forwarded-For': '127.0.0.1', 'CF-Connecting-IP': '127.0.0.1' }));
+    check(st === 429 && (await post(rpc('ping'), { Authorization: 'Bearer ' + T2 })).status === 200, 'a public caller naming 127.0.0.1 is locked out, but the agents on this computer are not'); }
+  check((await post(rpc('ping'), { Authorization: 'Bearer ' + T2, Host: PUB, 'CF-Connecting-IP': '127.0.0.1' })).status === 429, 'a locked-out public caller is refused, the right token too');
+  // on this computer: a stale token doesn't lock out an agent that has the new one
+  check(await lastOf(25, i => ({ Authorization: 'Bearer nope' + i, 'X-Forwarded-For': '10.0.0.' + i })) === 429, 'many wrong tokens in a row from this computer: refused for a while');
+  check((await post(rpc('ping'), { Authorization: 'Bearer ' + T2 })).status === 200, 'but an agent on this computer with the right token still gets in (an old token elsewhere doesn\'t lock it out)');
 
   // the app goes away
-  app.p.stdin.end(); await sleep(300);
+  app.p.stdin.end(); await once(app.p, 'exit');
   check(app.p.exitCode !== null && await fetch(URL_, { method: 'POST' }).then(() => false, () => true), 'when the app closes its end, the helper stops and the port is free');
 
   // the port is taken
   const first = start(config(), () => ({})); await first.wait('ready');
   const second = start(config(), () => ({})); const err = await second.wait('error');
   check(/in use/i.test(err.message) && err.code === 'EADDRINUSE', 'a port that is taken is reported to the app: ' + err.message);
-  first.p.kill(); second.p.kill();
+  // the app changes a setting (same port): the helper tries again and says so, rather than saying nothing
+  second.got.length = 0; second.send({ type: 'config', ...config({ scopes: ['read'] }) });
+  check((await second.wait('error')).code === 'EADDRINUSE', 'a new config while the port is still taken: the error again, not silence');
+  first.p.kill(); await once(first.p, 'exit');
+  second.got.length = 0; second.send({ type: 'config', ...config() });
+  eq((await second.wait('ready')).port, PORT, 'and once the port is free, a new config makes it listen');
+  second.p.kill();
   // an app that doesn't answer
   const mute = start(config({ timeoutMs: 200 }), () => new Promise(() => {})); await mute.wait('ready');
   const late = await post(rpc('tools/call', { name: 'list_tasks', arguments: {} }));

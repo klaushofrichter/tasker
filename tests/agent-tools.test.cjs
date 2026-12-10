@@ -8,7 +8,7 @@ const A = require('../app/agent.js');
   console.log('agent tools');
   const { T, d, errors } = await boot();
   const call = (tool, args = {}) => T.agent.call(tool, args);
-  const fails = async (tool, args, re, m) => { let e = null; try { await call(tool, args); } catch (x) { e = x; } check(!!e && re.test(e.message), m + (e ? '' : ': it passed') + (e && !re.test(e.message) ? ': ' + e.message : '')); };
+  const fails = async (tool, args, re, m) => { let e = null; try { await call(tool, args); } catch (x) { e = x; } check(!!e && re.test(e.message), m + (e ? '' : ': it passed') + (e && !re.test(e.message) ? ': ' + e.message : '')); return e; };
   const tk = T.todayKey(), day = n => T.addDays(tk, n);
 
   // ---------- reading
@@ -119,6 +119,14 @@ const A = require('../app/agent.js');
   check((await call('update_task', { id: a.id, scheduledTime: null })).scheduledTime === undefined, 'null removes the time');
   const nodate = await call('update_task', { id: a.id, scheduledTime: '08:00' }).then(() => call('update_task', { id: a.id, scheduledDate: null }));
   check(!nodate.scheduledDate && !nodate.scheduledTime, 'null removes the due date, and its time with it');
+  { const tm = await call('create_task', { title: 'Agent: timed', scheduledDate: day(3), scheduledTime: '09:30' });
+    const was = { sample: T.S.sample, mcp: T.S.mcp }; T.S.sample = false; T.S.mcp = { ok: false, error: 'no network' };
+    await fails('update_task', { id: tm.id, scheduledDate: null }, /scheduledTime.*can't be changed right now/, 'without Google\'s service for times, removing the due date of a task with a time is refused (it would keep its time)');
+    const kept = T.S.tasks.find(t => t.key === tm.id);
+    check(kept.due && kept.time === '09:30', 'and the task is as it was');
+    check((await call('update_task', { id: tm.id, title: 'Agent: timed!' })).title === 'Agent: timed!', 'other changes still work');
+    Object.assign(T.S, was);
+    await call('delete_task', { id: tm.id }); }
   const moved = await call('update_task', { id: a.id, taskListId: lists[1].id });
   check(moved.taskListId === lists[1].id && (await call('list_tasks', { taskListId: lists[1].id, limit: 500 })).tasks.some(t => t.id === a.id), 'taskListId moves the task to that list');
   check((await call('update_task', { id: c4.id, deadlineDate: null })).deadlineDate === undefined, 'null removes the deadline');
@@ -147,7 +155,9 @@ const A = require('../app/agent.js');
   const st = await call('sync_status');
   check(st.today === tk && st.unsynced.some(x => x.id === ex.key && x.change === 'deleted' && x.title === ex.title) && st.unsynced.some(x => x.id === b.id && x.change === 'new') && typeof st.timeZone === 'string' && st.conflicts === 0, 'sync_status: today, and each unsynced change with what it is');
   check((await call('undo_changes', { id: ex.key })).title === ex.title && T.S.tasks.some(t => t.key === ex.key), 'undo_changes brings a deleted task back');
+  T.select(past.id); await sleep(20);
   check((await call('undo_changes', { id: past.id })).removed === true && !T.S.tasks.some(t => t.key === past.id), 'undo_changes on a task only made here removes it');
+  check(T.S.sel !== past.id, 'and if the person had it selected, the selection goes with it');
   check(T.agent.touched(b.id) && !T.agent.touched(ex.key), 'Tasker remembers which unsynced changes an agent made');
 
   // ---------- during a sync
@@ -178,6 +188,14 @@ const A = require('../app/agent.js');
   const pend = Object.keys(T.S.records).length;
   await fails('sync', {}, /changed in Google.*Tasker/s, 'sync with a conflict: stopped, and left to the person');
   check(Object.keys(T.S.records).length === pend && (await call('sync_status')).conflicts > 0, 'nothing was sent; sync_status counts the conflict');
+
+  // a conflict in a list hidden from agents: not named, not counted
+  { const ct = T.S.tasks.find(t => t.key === T.S.conflicts[0].key), ls = () => [T.S.lists, T.S.sampleLists].map(a => a.find(l => l.id === ct.listId)), was = ls()[0].title;
+    ls().forEach(l => l.title = 'Tasker Testing (conflict check)'); T.SET.hideTesting = true;   // here and in "Google", which the sync reads
+    const e = await fails('sync', {}, /person/, 'sync stopped by a conflict in a hidden list: left to the person');
+    check(!!e && !e.message.includes(ct.title.slice(0, 12)), 'and the agent is not told the task\'s title: ' + e?.message);
+    eq((await call('sync_status')).conflicts, 0, 'sync_status doesn\'t count a conflict in a hidden list');
+    ls().forEach(l => l.title = was); T.SET.hideTesting = false; }
 
   // ---------- hidden test lists stay hidden
   T.SET.hideTesting = true;
