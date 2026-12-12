@@ -120,9 +120,13 @@ own tasks wait untouched, unsynced changes included.
   **No deadline** to remove it. A deadline that is today or has passed has the
   same quick moves under it, which set the deadline to that many days from today.
   A link in the description that is not secure (`http://`, not `https://`) is shown in red.
-  Click the **description** (or "No description") to edit it in place; clicking anywhere else
-  keeps it, as a change like one made in the edit window (**Undo changes** takes it back), and Esc
-  leaves it as it was.
+  Click the **title** or the **description** (or "No description") to edit it in place; clicking
+  anywhere else keeps it, as a change like one made in the edit window (**Undo changes** takes it
+  back), and Esc leaves it as it was. The title is one line: Enter keeps it too, and an empty title
+  is not taken.
+  The small **G** button next to **Edit** syncs this task, and only this task, with Google (see
+  [Syncing one task](#syncing-one-task)). The edit window has one too, next to **Save**: it saves,
+  then syncs the task.
   **Delete**, on the right of the row with **Mark done**, deletes the task after you confirm. With
   Google sync on it disappears at once and is deleted from Google at the next sync (until then,
   **Discard** brings it back), and its attachments go to Drive's trash after that sync. For a
@@ -329,6 +333,15 @@ to sync") and goes by itself after two seconds. While a sync runs, tasks can't b
 checkboxes and quick moves are dimmed; the editor asks you to save again once it has finished), so nothing is sent
 twice or comes back as a conflict with itself. With Google
 sync off, there is no Google button, and Refresh reloads your tasks from your Mac.
+
+### Syncing one task
+
+The **G** button in a task's details, and in the edit window (where it saves first), syncs that task
+alone. Like Sync, it reads Google first; then it sends this task's change and no other (with its
+list, if it goes into a list made here and not synced yet). Your other changes wait for Sync. If
+Google changed this task too, the dialog below opens, and **Apply and sync** sends just this task.
+With nothing to send for the task, the G button only reads Google. With Google sync off there is no
+G button.
 
 Both check first whether Google changed any task you changed here. If so, Tasker asks:
 

@@ -345,6 +345,10 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
 .chg::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
 .notes:not(.inl){cursor:text;border-radius:6px;margin:-4px -6px;padding:4px 6px}.notes:not(.inl):hover{background:var(--hover)}
 .notes.inl{min-height:90px;max-height:none;border-radius:8px}
+#detail h3{display:flow-root}#detail h3:not(.inl){cursor:text;border-radius:6px;margin-left:-6px;margin-right:-6px;padding:0 6px}#detail h3:not(.inl):hover{background:var(--hover)}
+#detail h3.inl{border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-left:-7px;margin-right:-7px;padding:2px 6px;outline:none}#detail h3.inl:focus{border-color:var(--acc)}
+/* G: syncs the one task (in the details and the edit window). */
+.btn.gone{display:inline-flex;align-items:center;justify-content:center;padding-left:9px;padding-right:9px}.btn.gone svg{width:16px;height:16px}
 .notes.chg{border-left:2px solid var(--acc);padding-left:10px}.notes.chg::after{display:none}
 .unsync{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:13px}
 .unsync b{display:block;font-size:12px;letter-spacing:.02em;text-transform:uppercase;color:var(--acc-ink);margin-bottom:6px}
@@ -574,7 +578,7 @@ body.gsync #list .ck,body.gsync #list .qa,body.gsync #detail .dbar,body.gsync #d
       <div class="ed" id="fNotes" contenteditable="true" data-ph="Notes, links, details…" role="textbox" aria-multiline="true"></div>
     </div>
     <div class="foot"><small id="fMsg">Saved on this Mac. Sync writes it to Google.</small>
-      <span style="display:flex;gap:8px"><button type="button" class="btn" id="cancel">Cancel</button><button class="btn pri" id="save">Add task</button></span></div>
+      <span style="display:flex;gap:8px"><button type="button" class="btn" id="cancel">Cancel</button><button type="button" class="btn gone" id="fSync" title="Save, then sync this task with Google now (only this task)" aria-label="Save and sync this task with Google"></button><button class="btn pri" id="save">Add task</button></span></div>
   </form>
 </div>
 <script src="engine.js"></script>
@@ -1116,13 +1120,31 @@ async function sync() {
   setProg(.15);
   await push();
 }
-async function push() {
-  S.syncRun = true;
-  try { await pushRun(); } finally { S.syncRun = false; setProg(null); render(); }
+/* G in the details and in the edit window: Sync for one task. Google is read first, as Sync does;
+   then only this task's change is sent (with its list, when it goes into one made here and not
+   synced yet). Changed in Google too: the conflict dialog, whose Apply and sync sends this task only. */
+async function syncTask(key) {
+  if (S.firstRun || isLocal() || S.syncing || S.loading || S.syncRun || S.needsAccess) return;
+  S.syncRun = true; setProg(.03); render();
+  let ok;
+  try { ok = await refresh('auto'); } finally { S.syncRun = false; }
+  if (ok && S.conflicts.some(c => c.key === key)) { setProg(null); render(); return openConflicts(key); }
+  if (!ok || !S.records[key]) { setProg(null); render(); if (ok) toast('This task has nothing to sync', $('#syncBtn')); return; }
+  setProg(.15);
+  await push(taskRecs(key));
 }
-async function pushRun() {
+/* One task's record, with the record of the new list it goes into. */
+function taskRecs(key) {
+  const r = S.records[key], to = r.changes?.listId || r.listId, list = Object.values(S.records).find(x => x.kind === 'list' && x.listId === to);
+  return { [key]: r, ...(list && { [list.key]: list }) };
+}
+async function push(only) {
+  S.syncRun = true;
+  try { await pushRun(only); } finally { S.syncRun = false; setProg(null); render(); }
+}
+async function pushRun(only) {   // only: some of the records (one task's); all of them by default
   S.syncing = true; S.error = null; render();
-  const snap = S.records;
+  const snap = only || S.records;
   if (S.prog == null) setProg(.15);                     // continued from the conflict dialog
   const before = await driveBackup();                   // Google sync only: everything, as it was before
   setProg(.25);
@@ -1717,8 +1739,9 @@ function previewSample(prompt) {
 
 const dayLabel = k => dayName(k) + (dayName(k) === fmtShort(k) ? '' : ' · ' + fmtShort(k));   // "Tomorrow · Dec 6"
 const CLOSE_BTN = `<button class="ib x" id="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+const G_ICON = $('#syncBtn svg.g').outerHTML;   // Google's G, as on the Google button
 function renderDetail() {
-  if (notesEd && document.activeElement?.matches?.('#detail .notes')) return;   // being typed in: left as it is
+  if ((notesEd || titleEd) && document.activeElement?.matches?.('#detail .inl')) return;   // being typed in: left as it is
   if (S.picked.size > 1) {
     $('#main').classList.remove('nodetail');
     const n = [...S.picked].filter(k => findTask(k)).length;
@@ -1764,11 +1787,11 @@ function renderDetail() {
   const dwarn = !conflict(t) ? '' : `<div class="dwarn"><span><b>Deadline before due date</b>Due ${esc(fmtShort(k))}, deadline ${esc(fmtShort(t.deadline))}${t.deadline < tk ? ', which has passed' : ''}.</span>${t.deadline < tk ? '' : `<button type="button" class="btn" id="dAlign" title="Set the due date to the deadline, ${esc(fmtShort(t.deadline))}">Align</button>`}</div>`;
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
   $('#detail').innerHTML = `${CLOSE_BTN}${fromBtn(t)}
-    <h3 class="${dot('title').trim()}">${esc(t.title || '(untitled)')}</h3>
+    <h3 class="${dot('title').trim()}" title="Click to edit the title">${esc(t.title || '(untitled)')}</h3>
     <div class="meta"><button type="button" class="pill duebtn${k && k <= tk ? ' hot' : ''}${dot('due', 'time')}" id="dDue" title="Change the due date" aria-haspopup="dialog">${dueText}</button>${extraPills}${t.status === 'completed' ? `<span class="pill${dot('status')}">Done</span>` : ''}${deadline}</div>${moves && `<div class="mv">${moves}</div>`}${dwarn}
     ${unsync}<div class="notes${dot('notes')}" title="Click to edit the description">${t.notes ? mdToHtml(t.notes) : '<p style="color:var(--mute)">No description.</p>'}</div>
     ${files}${sources(t).map(x => `<a class="srcl" href="${esc(x.href)}" target="_blank" rel="noopener" title="Open in ${esc(x.name)}">${x.kind === 'email' ? MAIL_ICON : LINK_ICON}<span><b>Open in ${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></a>`).join('')}
-    <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}<button class="btn danger" id="dDel">Delete</button></div>`;
+    <div class="dbar"><button class="btn pri" id="dDone">${t.status === 'completed' ? 'Mark not done' : 'Mark done'}</button><button class="btn" id="dEdit">Edit</button>${isLocal() ? '' : `<button class="btn gone" id="dSync" aria-label="Sync this task with Google" title="${t.pending ? 'Sync this task with Google now: sends its change and no other' : 'Sync this task with Google: it has no change to send, so this gets the latest from Google'}">${G_ICON}</button>`}${t.webViewLink?.startsWith('https://') ? `<a class="btn" href="${esc(t.webViewLink)}" target="_blank" rel="noopener" style="text-decoration:none">Open in Google</a>` : ''}<button class="btn danger" id="dDel">Delete</button></div>`;
 }
 
 const spin = on => $('#refresh').classList.toggle('spin', on);
@@ -1864,7 +1887,8 @@ $('#cfApply').onclick = async () => {
   $('#csheet').classList.remove('open');
   const recs = E.resolve(S.records, S.conflicts, CF.keep);
   S.conflicts = []; setRecords(recs);
-  if (CF.andSync && nPending()) await push();
+  if (typeof CF.andSync === 'string') { if (S.records[CF.andSync]) await push(taskRecs(CF.andSync)); }   // G: this task only
+  else if (CF.andSync && nPending()) await push();
 };
 
 /* ---------- task editor sheet ---------- */
@@ -1874,6 +1898,7 @@ function openSheet(t) {
   S.editing = t || null;
   $('#shTitle').textContent = t ? 'Edit task' : 'New task';
   $('#save').textContent = t ? 'Save' : 'Add task';
+  $('#fSync').hidden = isLocal();
   $('#fTitle').value = t?.title || '';
   $('#fDue').value = t ? (dueOf(t) || '') : todayKey();
   const lists = shownLists();
@@ -2017,8 +2042,8 @@ function applyLink() {
   else document.execCommand('createLink', false, url);
   $('#lk').classList.remove('open');
 }
-$('#form').addEventListener('submit', e => {
-  e.preventDefault();
+/* Save in the edit window: the task's key, or nothing when it could not be saved (the window says why). */
+function saveSheet() {
   const next = { title: $('#fTitle').value.trim(), due: $('#fDue').value || null, listId: $('#fList').value, notes: S.editing && $('#fNotes').innerHTML === S.notesShown ? (S.editing.notes || '') : cleanMd(toMd($('#fNotes'))) };
   if (!next.title) return;
   if (!next.listId) { $('#fMsg').textContent = 'No task list is loaded yet.'; return; }
@@ -2048,7 +2073,12 @@ $('#form').addEventListener('submit', e => {
   else { const r = E.create(recs, { ...next, status: 'needsAction' }); setRecords(r.records); key = r.key; }
   closeSheet();
   reveal(key);
-});
+  return key;
+}
+$('#form').addEventListener('submit', e => { e.preventDefault(); saveSheet(); });
+/* G: save, then sync this task. An empty title asks for one, as Save does. */
+$('#fSync').innerHTML = G_ICON;
+$('#fSync').onclick = () => { if (!$('#form').reportValidity()) return; const key = saveSheet(); if (key) syncTask(key); };
 $('#cancel').onclick = closeSheet;
 /* File → New List… and Delete List…. Both are changes like any other: with Google sync on they
    happen at the next sync. Deleting a list deletes its tasks, as in Google; Google's default list
@@ -2831,6 +2861,8 @@ $('#detail').addEventListener('click', e => {
   else if (t && e.target.closest('#dAlign')) { if (conflict(t)) setRecords(dueEdit(S.records, t, t.deadline)); }
   else if (t && e.target.closest('#detail .qa [data-mv]')) setDue(t, e.target.closest('[data-mv]').dataset.mv);
   else if (t && e.target.closest('#detail .qa [data-dmv]')) setRecords(E.edit(S.records, t, { ...t, deadline: e.target.closest('[data-dmv]').dataset.dmv }));
+  else if (t && e.target.closest('#dSync')) syncTask(t.key);
+  else if (t && !titleEd && S.picked.size < 2 && e.target.closest('#detail h3')) startTitle(e);
   else if (t && !notesEd && e.target.closest('#detail .notes') && !e.target.closest('a')) startNotes(e);
 });
 /* ---------- Tasker's folder in Google Drive ----------
@@ -3008,8 +3040,31 @@ function endNotes(keep) {
   }
   renderDetail();
 }
-$('#detail').addEventListener('focusout', e => { if (notesEd && e.target.matches('.notes')) endNotes(true); });
-$('#detail').addEventListener('keydown', e => { if (notesEd && e.key === 'Escape') { e.stopPropagation(); endNotes(false); } });
+$('#detail').addEventListener('focusout', e => { if (notesEd && e.target.matches('.notes')) endNotes(true); if (titleEd && e.target.matches('h3')) endTitle(true); });
+$('#detail').addEventListener('keydown', e => {
+  if (notesEd && e.key === 'Escape') { e.stopPropagation(); endNotes(false); }
+  if (titleEd && e.target.matches('h3') && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); e.stopPropagation(); endTitle(e.key === 'Enter'); }
+});
+/* The title, edited in place too: one line of plain text. Enter or leaving it keeps it, Esc leaves
+   it as it was; an empty title is not taken (as in the edit window). */
+let titleEd = null;   // { key } while the title is edited in place
+function startTitle(e) {
+  const el = $('#detail h3'), t = findTask(S.sel);
+  if (!el || !t || t.virtual || googleBusy()) return;
+  titleEd = { key: t.key };
+  el.textContent = t.title || '';
+  el.setAttribute('contenteditable', 'plaintext-only'); el.tabIndex = -1; el.classList.add('inl'); el.removeAttribute('title');
+  el.focus();
+  const r = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+  if (r && el.contains(r.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+}
+function endTitle(keep) {
+  const ed = titleEd, el = $('#detail h3'); if (!ed) return;
+  titleEd = null;
+  const t = S.tasks.find(x => x.key === ed.key), title = (el?.textContent || '').replace(/\s+/g, ' ').trim();
+  if (keep && t && title && title !== t.title && setRecords(E.edit(S.records, t, { ...t, title })) !== false) return;
+  renderDetail();
+}
 // clicking the backdrop closes a dialog (not the ask and conflict dialogs: they need an answer)
 for (const m of document.querySelectorAll('.modal')) if (m.id !== 'asheet' && m.id !== 'csheet') m.addEventListener('mousedown', e => { if (e.target === m) closeModal(m); });
 document.addEventListener('keydown', e => {

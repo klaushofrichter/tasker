@@ -372,6 +372,41 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(!$('#syncBtn .sbadge').hidden && /Sync needed: 1 change made here/.test($('#syncBtn').title), 'local change marks Sync as needed');
     await T.sync();
     check($('#syncBtn .sbadge').hidden && SS.sampleStore.some(t => t.title === 'Renamed here'), 'sync clears the mark');
+    // G in the details and in the edit window: syncs this one task, and only it
+    {
+      const pick = (...not) => SS.tasks.find(t => !t.pending && t.status !== 'completed' && !t.repeat && !t.virtual && t.id !== 'g-new' && !not.includes(t.id));
+      const store = id => SS.sampleStore.find(t => t.id === id);
+      const a = pick(), b = pick(a.id), c = pick(a.id, b.id);
+      const cTitle = store(c.id).title, was = [a, b, c].map(t => ({ ...store(t.id) }));
+      T.setRecords([[a, 'One A'], [b, 'One B'], [c, 'One C']].reduce((r, [t, title]) => T.E.edit(r, t, { ...t, title }), SS.records)); await sleep(20);
+      T.select(a.key); await sleep(20);
+      check(!!$('#dSync .g') && /this task/i.test($('#dSync').title), 'the details have a G button that syncs this task');
+      $('#dSync').click(); await sleep(300);
+      check(store(a.id).title === 'One A' && !SS.records[a.key] && store(b.id).title !== 'One B' && !!SS.records[b.key] && !!SS.records[c.key], 'G sends this task only; the other changes wait');
+      check(SS.sel === a.key && $('#syncBtn .sbadge').textContent === '2', 'it stays selected; the count shows what is left');
+      T.google.edit(store(b.id), { notes: 'Notes from Google' });
+      T.select(b.key); await sleep(20);
+      $('#dSync').click(); await sleep(300);
+      check($('#csheet').classList.contains('open') && $('#cfApply').textContent === 'Apply and sync' && /One B/.test($('#cfList').textContent), 'changed in Google too: the conflict dialog opens');
+      $('#cfApply').click(); await sleep(300);
+      check(store(b.id).title === 'One B' && store(b.id).notes === 'Notes from Google' && !SS.records[b.key] && store(c.id).title === cTitle && !!SS.records[c.key], 'Apply and sync sends this task only');
+      // the edit window: G saves, then syncs this task
+      T.select(c.key); await sleep(20); $('#dEdit').click(); await sleep(20);
+      check(!$('#fSync').hidden && !!$('#fSync .g') && /this task/i.test($('#fSync').title), 'the edit window has the G button too');
+      $('#fTitle').value = 'Saved and synced';
+      $('#fSync').click(); await sleep(300);
+      check(!$('#sheet').classList.contains('open') && store(c.id).title === 'Saved and synced' && !SS.records[c.key], 'G there saves and syncs');
+      $('#addBtn').click(); await sleep(20);
+      $('#fTitle').value = 'New and synced at once'; $('#fSync').click(); await sleep(300);
+      check(SS.sampleStore.some(t => t.title === 'New and synced at once') && !Object.keys(SS.records).length && SS.tasks.find(t => t.key === SS.sel)?.title === 'New and synced at once', 'a new task too: it goes to Google and stays selected');
+      const n = SS.tasks.find(t => t.key === SS.sel); T.select(n.key); await sleep(20);
+      $('#dSync').click(); await sleep(300);
+      check(!Object.keys(SS.records).length, 'with nothing to send, G just reads Google');
+      T.select(SS.upcoming[0]?.key); await sleep(20);
+      check(!SS.upcoming.length || !$('#dSync'), 'not on the next time of a repeating task');
+      for (const x of was) T.google.edit(store(x.id), { title: x.title, notes: x.notes });   // as they were, for the tests below
+      SS.sampleStore = SS.sampleStore.filter(t => t.title !== 'New and synced at once'); await T.refresh('auto');
+    }
     // the check sees times, repeats and deadlines changed in Google too: Google moves the task's `updated` then (measured)
     {
       const g = SS.sampleStore.find(t => t.id === 'g-new');
@@ -1062,6 +1097,32 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(SS.tasks.find(x => x.key === t2.key).pending && /Added in place/.test(SS.tasks.find(x => x.key === t2.key).notes) && $('#dRevert')?.textContent === 'Undo changes', 'an edit in place is a change like any other, with Undo changes');
     $('#dRevert').click(); await sleep(20);
     check(SS.tasks.find(x => x.key === t2.key).notes === t2.notes && !SS.tasks.find(x => x.key === t2.key).pending, 'Undo changes brings the description back');
+  }
+  // the title edited in place, as the description is
+  {
+    const SS = T.S, t = await addTask('Title in place');
+    T.select(t.key); await sleep(20);
+    const h = () => $('#detail h3');
+    check(/edit/i.test(h().title), 'the title says it can be clicked to edit');
+    h().dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await sleep(10);
+    check(h().getAttribute('contenteditable') === 'plaintext-only' && d.activeElement === h(), 'a click makes the title an editor in place');
+    h().textContent = 'Renamed in place';
+    w.eval('render()'); check(h()?.getAttribute('contenteditable') === 'plaintext-only' && h().textContent === 'Renamed in place', 'a redraw while typing leaves it alone');
+    h().dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await sleep(20);
+    check(SS.tasks.find(x => x.key === t.key).title === 'Renamed in place' && h().getAttribute('contenteditable') !== 'plaintext-only' && SS.sel === t.key, 'Enter keeps the new title');
+    h().dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await sleep(10);
+    h().textContent = 'Thrown away';
+    h().dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(20);
+    check(SS.tasks.find(x => x.key === t.key).title === 'Renamed in place' && SS.sel === t.key, 'Esc leaves it as it was');
+    h().dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await sleep(10);
+    h().textContent = '  Two\nlines  ';
+    h().dispatchEvent(new w.FocusEvent('focusout', { bubbles: true })); await sleep(20);
+    check(SS.tasks.find(x => x.key === t.key).title === 'Two lines', 'leaving it keeps the title, on one line and trimmed');
+    h().dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await sleep(10);
+    h().textContent = '   ';
+    h().dispatchEvent(new w.FocusEvent('focusout', { bubbles: true })); await sleep(20);
+    check(SS.tasks.find(x => x.key === t.key).title === 'Two lines' && h().textContent === 'Two lines', 'an empty title is not taken');
+    await dropTasks(t.key);
   }
   /* A stand-in for Google Drive: folders, files (D1, D2, … as uploaded) and the trash. */
   const fakeDrive = () => {

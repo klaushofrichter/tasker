@@ -141,7 +141,7 @@ compatible with Google Tasks: what it saves is what Google Tasks, Gmail and the 
 - **Simple formatting:** bold, italic, bullets and links. Google Tasks stores plain text, so
   Tasker saves them as plain-text conventions that read naturally in Gmail and the Google Tasks
   apps too (`**bold**`, `*italic*`, `- item`, `the cabin list (https://…)`), and shows them
-  formatted. Click a description in the details to edit it in place. A description written
+  formatted. Click a title or description in the details to edit it in place. A description written
   elsewhere is kept exactly as it is unless you change it.
 - **Files and backups in Google Drive:** drop files on a task's details; after you confirm, Tasker
   uploads them to the attachments folder of its Drive folder ("Tasker" by default) and adds a link to
@@ -250,6 +250,7 @@ Refresh from the menu bar shows a banner with **Review** instead.
 | Background check | At launch (when Tasker has a copy from before), Tasker reads Google Tasks and compares it with its copy. Unless **Settings → Check Google Tasks for changes** is Never, it checks again as often as set there (every 5, 15 or 30 minutes, every hour, every 12 hours or once a day), and when the window comes back more than a minute after the last check (with an hour or more, once that interval has passed). It only marks the **Sync** button; it changes nothing, except that the next occurrence of a repeating task, once Google makes it just as Tasker showed it in advance, replaces the faded row by itself. |
 | **Refresh** (⌘R) | Reads Google's tasks and lists; new and changed tasks appear. Your unsynced changes are kept, on top. If a task you changed locally also changed in Google, the conflict dialog opens (its button is **Apply**). Never writes to Google. |
 | **Sync** (⌘S) | Refreshes first. If there are conflicts, you resolve them (the button is **Apply and sync**); then all your unsynced changes are written to Google. With no changes of your own, Sync is the same as Refresh. |
+| **G** in a task's details or edit window | Sync for that task alone: refreshes first, then writes only this task's change (the edit window saves it first). Your other changes wait. |
 
 A change that fails to sync stays queued for the next sync. A task deleted in Google while you
 edited it can be re-created by keeping your version. At the very first start, before Tasker has a
