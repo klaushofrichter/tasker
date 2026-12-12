@@ -228,7 +228,52 @@ tunnel's host name, under **Public address**: the service refuses requests sent 
   within its scopes. Keep Sync with Google off unless you need it, and regenerate the token if it
   may have leaked.
 - **Your computer must be awake, with Tasker and the tunnel running.** Otherwise the address
-  answers with an error.
+  answers with an error. This matters most for scheduled jobs: see the next section.
+
+### Scheduled jobs and a sleeping Mac
+
+The service lives in Tasker on your Mac. Nothing in the cloud holds your tasks or answers for
+Tasker, so an agent can reach it only while:
+
+- the Mac is **awake** (not asleep, not shut down),
+- **Tasker is open** (its window may be closed; quitting it stops the service), and
+- the **tunnel is connected** (it reconnects by itself a few seconds after the Mac wakes).
+
+If any of these is missing, a call fails. A claude.ai connector then reports that the MCP server
+failed to connect, typically with **502** (Bad Gateway); Cloudflare may show 530 instead. Nothing is
+lost, and the next call after the Mac wakes works again. But a job scheduled for a time when the Mac
+sleeps fails every time. This happened with a daily summary scheduled for 5 AM: it failed at 5 and
+again around 6, and worked at 7:31, after the Mac had woken up.
+
+To have scheduled jobs find Tasker:
+
+- **Keep the Mac awake on power.** Leave it plugged in, and turn automatic sleep off for the power
+  adapter. On a MacBook that is **System Settings → Battery → Options → Prevent automatic sleeping
+  on power adapter when the display is off**; on a desktop Mac, **System Settings → Energy**. The
+  same from Terminal: `sudo pmset -c sleep 0` (`-c`: on the charger only; the battery keeps its
+  settings). The display can still turn off. A MacBook with its lid closed sleeps anyway, unless it
+  has an external display, keyboard and power.
+- **Or wake it before the job.** `pmset` can wake the Mac at a set time each day, a few minutes
+  before the job, for example 4:50 for a 5:00 job:
+
+  ```sh
+  sudo pmset repeat wakeorpoweron MTWRFSU 04:50:00
+  pmset -g sched                  # shows what is scheduled
+  sudo pmset repeat cancel        # removes it
+  ```
+
+  The time is the Mac's own time zone. Only one repeating wake can be set; a new one replaces it.
+  After a scheduled wake with nobody using it, the Mac may go back to sleep after a few minutes, so
+  keep the gap short. To hold it awake while on power, run `caffeinate -s` (it lasts until you
+  stop it), or `caffeinate -s -t 1800` for half an hour. Keep the Mac plugged in: a scheduled wake on
+  battery with the lid closed may not happen.
+- **Keep Tasker and the tunnel running.** Leave Tasker open rather than quitting it, and have the
+  tunnel start at login (see [Cloudflare Tunnel](#cloudflare-tunnel)).
+- **Schedule for when the Mac is on**, if that is simpler: a summary at 8 instead of 5.
+- **Let the job retry.** If the scheduled job can try again later, or says in its result that
+  Tasker could not be reached, a missed run is noticed rather than silently lost.
+
+To see when the Mac slept and woke: `pmset -g log | grep -E "Sleep|Wake"`.
 
 ### Cloudflare Tunnel
 
@@ -339,6 +384,7 @@ yourself if you like.
 | "The helper stopped" | **Start again**. |
 | The agent gets 401 | The token is wrong or was regenerated. Copy it again. |
 | The agent gets 403 through a tunnel | Set **Public address** to the tunnel's exact name. |
+| A scheduled job gets 502 ("MCP failed to connect"), and later calls work | The Mac was asleep or off, Tasker was not open, or the tunnel was down at that time: see [Scheduled jobs and a sleeping Mac](#scheduled-jobs-and-a-sleeping-mac). |
 | The tunnel's name doesn't resolve | The domain is paused in Cloudflare, or your computer cached an earlier "not found": see [Cloudflare Tunnel](#cloudflare-tunnel). |
 | "This token does not have the "sync" scope" | Tick **Sync with Google**, if you want that. |
 | "A sync is running" | The agent should wait a few seconds and call again. |
