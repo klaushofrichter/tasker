@@ -1124,6 +1124,21 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(SS.tasks.find(x => x.key === t.key).title === 'Two lines' && h().textContent === 'Two lines', 'an empty title is not taken');
     await dropTasks(t.key);
   }
+  // a sign-in Google no longer accepts: a button to sign in again, not Google's raw error
+  {
+    const a = T.api, lists = a.lists, msg = 'Authentication failed: Failed to get token: Server error: invalid_grant: Token has been expired or revoked.';
+    a.lists = async () => { throw new Error(msg); };
+    await T.refresh('manual'); await sleep(20);
+    const note = () => d.querySelector('.note.err'), text = () => note()?.querySelector('span')?.textContent || '';
+    check(/sign-in has ended/i.test(text()) && !/invalid_grant/.test(text()) && note().querySelector('#signIn.pri') && !note().querySelector('#retry'), 'an expired sign-in says so, with Sign in to Google… (no raw error, no Try again)');
+    check(/Testing/.test(text()) && !!note().querySelector('a[href*="SETUP"]'), 'it says why it can happen every week, with the setup guide');
+    check(d.querySelectorAll('#signIn').length === 1, 'one Sign in button (not also the "Can\'t reach Google" one)');
+    T.S.error = null; w.eval('render()');
+    await T.checkGoogle(); await sleep(20);
+    check(/sign-in has ended/i.test(text()), 'the background check shows it too');
+    a.lists = lists; await T.refresh('manual'); await sleep(20);
+    check(!note(), 'signed in again: the note goes');
+  }
   /* A stand-in for Google Drive: folders, files (D1, D2, … as uploaded) and the trash. */
   const fakeDrive = () => {
     const fd = { all: [], nf: 0, nd: 0, asked: 0 };   // asked: how often a folder was looked up

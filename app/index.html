@@ -917,6 +917,9 @@ async function readTaskFile() {
 }
 const localStore = () => LSTORE ||= E.localStore({ read: readTaskFile, write: d => writeJSON('tasks.json', d) });
 const googleApi = () => S.sample ? sapi : gapi;
+/* Google no longer takes the sign-in (expired or revoked; in a project still in Testing, after 7 days):
+   only signing in again helps, so the window offers that rather than the raw error. */
+const signInEnded = m => /invalid_grant|expired or revoked|invalid_rapt/i.test(m || '');
 const isLocal = () => SET.backend === 'local';
 const googleBusy = () => !isLocal() && (S.syncRun || S.syncing);   // a sync with Google is running
 const api = () => isLocal() ? localStore() : googleApi();
@@ -1056,7 +1059,7 @@ async function checkGoogle() {
       if (moved.has(S.sel)) select(moved.get(S.sel));
       return;
     }
-  } catch (e) { S.checkError = e.message; }
+  } catch (e) { S.checkError = e.message; if (signInEnded(e.message)) S.error = e.message; }   // a check can't help that: said at once
   S.checkedAt = Date.now();
   if (S.googleAhead !== was.ahead || S.checkError !== was.error) render(); else $('#syncBtn').title = syncTip(nPending());
 }
@@ -1406,10 +1409,11 @@ function render() {
   let html = '';
   if (S.sample && !S.appLook) html += `<div class="note"><span><b>Sample tasks.</b> Install Tasker as an app from the Claude desktop app to see and edit your Google Tasks.</span><span id="inst"></span></div>`;
   if (S.trying) html += `<div class="note"><span><b>You're trying Tasker with sample tasks.</b> Change anything you like: your own tasks and settings are not touched, and nothing is sent to Google.</span><button class="btn pri" id="startUsing">Start using Tasker</button></div>`;
-  if (S.error) html += `<div class="note err"><span><b>Something went wrong.</b> ${esc(S.error)}</span><button class="btn" id="retry">Try again</button></div>`;
+  if (signInEnded(S.error)) html += `<div class="note err" title="${esc(S.error)}"><span><b>Your Google sign-in has ended.</b> Google no longer accepts Tasker's sign-in: it expired or was revoked. Your tasks and unsynced changes are safe on ${here()}; sign in again to go on. If this happens every week, your Google Cloud project is still in Testing: publish it (see the <a href="${SETUP_URL}" target="_blank" rel="noopener">setup guide</a>).</span><button class="btn pri" id="signIn">Sign in to Google…</button></div>`;
+  else if (S.error) html += `<div class="note err"><span><b>Something went wrong.</b> ${esc(S.error)}</span><button class="btn" id="retry">Try again</button></div>`;
   else if (S.info) html += `<div class="note ok"><span>${esc(S.info)}</span><button class="btn" id="okInfo">OK</button></div>`;
   if (S.newFields?.length) html += `<div class="note warn"><span><b>Google Tasks sent data Tasker doesn't know yet:</b> ${esc(S.newFields.join(', '))}. Tasker leaves it as it is in Google, and exports keep it, but Tasker doesn't show or edit it. Updating Tasker may add support.</span><button class="btn" id="ackFields">OK</button></div>`;
-  if (S.offerLocal && !isLocal()) html += `<div class="note"><span><b>Can't reach Google Tasks.</b> You can keep working with tasks on ${here()} only and turn Google sync on later in Settings.</span><button class="btn" id="signIn">Sign in to Google…</button><button class="btn" id="goLocal">Continue on ${here()}</button></div>`;
+  if (S.offerLocal && !isLocal() && !signInEnded(S.error)) html += `<div class="note"><span><b>Can't reach Google Tasks.</b> You can keep working with tasks on ${here()} only and turn Google sync on later in Settings.</span><button class="btn" id="signIn">Sign in to Google…</button><button class="btn" id="goLocal">Continue on ${here()}</button></div>`;
   if (S.conflicts.length) html += `<div class="note warn"><span><b>${plural(S.conflicts.length, 'task')} changed in Google</b> while you had unsynced changes.</span><button class="btn pri" id="review">Review</button></div>`;
   if (S.needsAccess) html += `<div class="note"><span><b>Allow access.</b> Tasker keeps your tasks and settings in files on ${here()} and, with Google sync on, talks to Google Tasks through the gws command. Both need full access.</span><button class="btn pri" id="grant">Allow access</button></div>`;
   if (S.firstRun && !S.needsAccess) html += `<div class="welcome"><h2>Welcome to Tasker</h2><p>Where should your tasks live? You can change this later in Settings.</p>
