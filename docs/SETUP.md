@@ -42,10 +42,17 @@ that holds your tasks**, then:
    else in your Drive.
 3. **Set up the consent screen:** Google Auth Platform (APIs & Services → OAuth consent screen).
    - App name: Tasker. Support and developer contact: your own email address.
+   - Branding: **Application home page** and **Application privacy policy link** are required to
+     publish (step 4). You can use `https://github.com/klaushofrichter/tasker` and
+     `https://github.com/klaushofrichter/tasker/blob/main/PRIVACY.md`, or pages of your own. The terms of service link is optional
+     (`https://github.com/klaushofrichter/tasker/blob/main/TERMS.md`). Leave
+     the logo empty: a logo makes Google require verification.
    - **Audience: External.**
    - Data access: add the scopes `https://www.googleapis.com/auth/tasks` and
      `https://www.googleapis.com/auth/drive.file`.
 4. **Publish the app:** Audience → **Publish app**, so its status is *In production*.
+   - If **Publish app** is greyed out, hover over it: Google names what is missing on the Branding
+     page, usually the home page or privacy policy link.
    - Leaving it in *Testing* works only for accounts listed as test users, and Google ends those
      sign-ins after **7 days**, so Tasker would stop working every week.
    - You do not need Google's verification for your own use. The sign-in page warns that the app

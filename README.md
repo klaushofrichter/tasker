@@ -386,9 +386,9 @@ tasks are kept in the file for reference but not restored.
 Tests, the safety rules for the live test lists, publishing and releases:
 [docs/DEVELOPMENT.md](https://github.com/klaushofrichter/tasker/blob/main/docs/DEVELOPMENT.md).
 
-## License
+## License and privacy
 
-[MIT](LICENSE)
+[MIT](LICENSE). Tasker sends nothing to its author: see the [privacy policy](PRIVACY.md) and the [terms of use](TERMS.md).
 
 ## Acknowledgements
 
