@@ -36,6 +36,21 @@ const titles = ts => ts.map(t => t.title).sort();
     eq((await rows(s2, recs2)).map(x => x.listId === C), [true], 'a task on its way into a deleted list stays where it was');
   }
 
+  // ---------- the deadline of a task from Google, in the store for this computer
+  {
+    const held = { app: 'tasker-local', format: 1, lists: [{ id: 'L', title: 'L' }], tasks: [
+      { id: 'a', listId: 'L', title: 'Kept', status: 'needsAction', deadline: { date: { year: 2027, month: 1, day: 5 } }, extra: { deadline: '2027-01-09' } },
+      { id: 'b', listId: 'L', title: 'Removed', status: 'needsAction', deadline: { date: { year: 2027, month: 1, day: 5 } } }] };
+    const old = E.localStore({ read: async () => held, write: async () => {} });
+    eq((await rows(old)).map(t => [t.title, t.deadline]).sort(), [['Kept', '2027-01-09'], ['Removed', null]], "a file of an earlier Tasker: its own deadline counts, not Google's of the day it was copied");
+    const s = store();
+    await s.replace([{ id: 'L', title: 'L' }], [{ id: 'g', listId: 'L', title: 'From Google', status: 'needsAction', deadline: '2027-02-01', extra: null }]);
+    eq((await rows(s)).map(t => t.deadline), ['2027-02-01'], 'copied from Google: the deadline comes along');
+    const t = (await rows(s))[0];
+    await E.push(E.edit({}, t, { ...t, deadline: null }), s);
+    eq((await rows(s)).map(t => t.deadline), [null], 'and can be removed here');
+  }
+
   // ---------- a file that could not be written: the change is not kept in memory, to be made twice
   {
     let json = null, full = false;

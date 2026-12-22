@@ -189,6 +189,48 @@ async function scenario(name, fn) {
       eq([F(t).due, F(t).deadline], [D(2), null], 'deadline removed');
     });
 
+    await scenario('a deadline goes through the Tasks API: no write to the MCP server, date and time kept', async () => {
+      let t = await make({ title: 'Deadline, timed', due: D(1), time: '09:30' });
+      const wrote = []; fault = n => { if (/^(create|update|delete)_/.test(n)) wrote.push(n); };
+      t = await change(t, { deadline: D(4), title: 'Deadline, timed 2' });
+      eq([F(t).title, F(t).due, F(t).time, F(t).deadline], ['Deadline, timed 2', D(1), '09:30', D(4)], 'set, with the title');
+      t = await change(t, { deadline: null });
+      eq([F(t).due, F(t).time, F(t).deadline], [D(1), '09:30', null], 'removed');
+      eq(wrote, [], 'writes to the MCP server');
+      fault = null;
+    });
+
+    await scenario('a deadline removed from a task dated through the MCP server: its date and time stay', async () => {
+      await mcp('create_task', { taskListId: listToMcp(LIST), title: 'Assistant deadline', scheduledDate: D(3), scheduledTime: '15:00:00', deadlineDate: D(6), timeZone: TZ });
+      let t = await byTitle('Assistant deadline');
+      ok(!t.due, 'REST has no due date'); eq(F(t).deadline, D(6), 'the deadline an assistant set is read');
+      t = await change(t, { deadline: null });
+      eq([F(t).due, F(t).time, F(t).deadline], [D(3), '15:00', null], 'only the deadline is gone');
+    });
+
+    await scenario('the MCP server out of reach: deadlines are read, made, changed and removed all the same', async () => {
+      fault = down;
+      let t = await make({ title: 'Deadline, no server', due: D(1), deadline: D(5) });
+      eq([t.extra, F(t).deadline], [null, D(5)], 'time and repeat unknown, the deadline known');
+      const v = E.view([t], {})[0], mine = E.edit({}, v, { ...v, deadline: D(6) });
+      await rawGws(['tasks', 'tasks', 'patch', '--params', JSON.stringify({ tasklist: LIST, task: t.id }), '--json', JSON.stringify({ deadline: { date: { year: 2027, month: 2, day: 1 } } })]);
+      const d = await E.detect(await remote(), mine, G);
+      eq(d.conflicts.map(c => c.remote.deadline), ['2027-02-01'], 'changed on both sides: a conflict, also without the server');
+      t = await change(await byTitle('Deadline, no server'), { deadline: D(7) });
+      eq(F(t).deadline, D(7), 'changed');
+      t = await change(t, { deadline: null });
+      eq([F(t).due, F(t).deadline], [D(1), null], 'removed');
+      fault = null; G.retryMcp();
+    });
+
+    await scenario('a deadline on a series that has ended: refused with the reason, nothing changed', async () => {
+      let t = await make({ title: 'Ended series', due: D(2), repeat: 'FREQ=DAILY' });
+      t = await change(t, { repeat: null });
+      const v = E.view([t], {})[0], r = await E.push(E.edit({}, v, { ...v, title: 'Ended series 2', deadline: D(5) }), G);
+      ok(!r.results[0].ok && /deadline.*repeats/.test(r.results[0].error), 'the reason: ' + r.results[0].error);
+      ok(await byTitle('Ended series'), 'the title is as it was');
+    });
+
     await scenario('a new repeating task (made by the MCP server, dated in REST too)', async () => {
       const t = await make({ title: 'Weekly report', due: D(0), time: '09:00', repeat: 'FREQ=WEEKLY;BYDAY=MO,FR', notes: 'send it' });
       eq(F(t), { title: 'Weekly report', due: D(0), time: '09:00', repeat: 'FREQ=WEEKLY;BYDAY=MO,FR', deadline: null, status: 'needsAction' }, 'read back');

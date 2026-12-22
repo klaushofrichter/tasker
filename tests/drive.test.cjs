@@ -66,9 +66,9 @@ const params = args => JSON.parse(opt(args, '--params') || '{}');
   const mid = 'task-1', rid = toRest(mid);
   const mcpTask = { id: mid, scheduledTime: '09:30:00', deadlineDate: '2027-01-20', timeZone: 'UTC',
     attachments: [{ driveAttachment: { fileUrl: 'https://drive.google.com/file/d/AA/view', mimeType: 'application/pdf' } }, { driveAttachment: { fileUrl: 'http://insecure.example/x' } }, {}] };
-  { const { G } = stub(() => JSON.stringify({ id: rid, title: 'Read', due: '2027-01-10T00:00:00.000Z' }), async name => name === 'get_task' ? mcpTask : {});
+  { const { G } = stub(() => JSON.stringify({ id: rid, title: 'Read', due: '2027-01-10T00:00:00.000Z', deadline: { date: { year: 2027, month: 1, day: 20 } } }), async name => name === 'get_task' ? mcpTask : {});
     const t = await G.get('L1', rid);
-    check(t.title === 'Read' && t.extra.time === '09:30' && t.extra.deadline === '2027-01-20' && t.extra.tz === 'UTC', 'get: REST\'s task with the time and deadline from the MCP server');
+    check(t.title === 'Read' && t.extra.time === '09:30' && t.deadline === '2027-01-20' && !('deadline' in t.extra) && t.extra.tz === 'UTC', 'get: REST\'s task and deadline, with the time from the MCP server');
     eq(t.extra.attachments, [{ url: 'https://drive.google.com/file/d/AA/view', type: 'application/pdf' }], 'attached files: their https links only');
     check(!('date' in t.extra), 'the MCP server\'s date is left out when REST has the due date'); }
   { const { G } = stub(() => JSON.stringify({ id: rid, title: 'Read' }), async () => { const e = new Error('offline'); e.unavailable = true; throw e; });

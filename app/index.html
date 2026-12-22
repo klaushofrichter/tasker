@@ -317,7 +317,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 #sAgNotes{resize:vertical;font:inherit;font-size:13px;line-height:1.4}.agent .fld>span>small{font-weight:400}
 .agsw{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}.agsw input{accent-color:var(--acc)}.unsync .byag{display:block;color:var(--mute);font-size:12px;margin-top:2px}
 .xnote{margin:-4px 0 12px;font-size:12px;color:var(--mute)}.xnote:empty{display:none}.xnote.warn{color:var(--acc-ink)}
-#xRow.off{opacity:.5;pointer-events:none}
+#xRow .off{opacity:.5;pointer-events:none}
 .row .tm{font-variant-numeric:tabular-nums;color:var(--acc-ink);font-weight:600;font-size:12px;margin-right:7px}
 .row .rpi{color:var(--mute);margin-right:6px;display:inline-flex;vertical-align:-1px;position:relative;cursor:help}
 /* The repeat rule on hover, at once (a native title tooltip takes a second, and the desktop app may not show one). */
@@ -826,7 +826,7 @@ const gwsText = s => s.replace(/Using keyring backend:.*\n?/g, '').trim();   // 
 const { one } = TaskerGoogle;   // gws output: its JSON, after any notice lines
 
 /* ---------- Google's Tasks MCP server ----------
-   Times, repeats and deadlines aren't in Google's REST API; Google's Tasks MCP server has them
+   Times and repeats aren't in Google's REST API; Google's Tasks MCP server has them
    (see google.js and docs/ARCHITECTURE.md). Tasker calls it with curl, signed in as gws is: the
    client and refresh token come from `gws auth export`, are swapped for an access token that is
    kept in memory only, and every secret goes to curl on its standard input, never on a command
@@ -1010,10 +1010,10 @@ async function fetchFrom(b, completed, { extras = true, repeats = false } = {}) 
   }
   return { lists, tasks, done, cut: all.length > MAX_LISTS, blind: extras ? lastExtras(tasks) : 0 };
 }
-/* Times, repeats and deadlines the MCP server couldn't give this time (extra: null, "not known"):
-   the last known ones are filled in. Returns how many tasks are still without. */
+/* Times and repeats the MCP server couldn't give this time (extra: null, "not known"): the last
+   known ones are filled in (not a deadline an earlier Tasker kept with them: REST has it). Returns how many tasks are still without. */
 function lastExtras(tasks) {
-  const prev = new Map([...S.doneRepeats, ...S.remote].map(t => [t.id, t.extra]));
+  const prev = new Map([...S.doneRepeats, ...S.remote].map(t => { if (!t.extra) return [t.id, t.extra]; const { deadline, ...x } = t.extra; return [t.id, x]; }));
   let blind = 0;
   for (const t of tasks) if (t.extra === null) { if (prev.get(t.id)) t.extra = prev.get(t.id); else blind++; }
   return blind;
@@ -1395,7 +1395,7 @@ function rowCtx() {
 /* A task's quick-move buttons (in its row and its details), if it has any. */
 const quickMoves = (t, due, c) => !movable(t) || !due ? '' : due < c.tk ? c.late : due === c.tk ? c.today : c.ar.get(due) ?? (c.ar.set(due, arrowBtns(due, c.tk)), c.ar.get(due));
 /* The same for its deadline, in the details: one that has passed, or is today. */
-const deadlineMoves = (t, tk) => !movable(t) || !t.deadline || t.deadline > tk || !extrasOk() ? ''
+const deadlineMoves = (t, tk) => !movable(t) || !t.deadline || t.deadline > tk ? ''
   : moveBtns(tk, t.deadline < tk ? [0, 1, 2, 7] : [1, 2, 7], 'dmv', ' dq', 'the deadline ');
 function rowHtml(t, c) {
   const sub = plain(t.notes), tk = c.tk, rt = t.repeat && repeats(t) ? repeatText(t.repeat) : '';
@@ -1833,7 +1833,7 @@ function renderDetail() {
   const extraPills = (t.repeat ? `<span class="pill${dot('repeat')}" title="${repeats(t) ? 'Repeats' : 'The repeat ended with this one'}">${REPEAT_ICON} ${esc(repeats(t) ? repeatText(t.repeat) : 'Repeat ended')}</span>` : '');
   /* The deadline: a flag and its date, on the right of the due date's row. Under the two dates,
      each one's quick moves. */
-  const dlTag = movable(t) && extrasOk() ? ['button type="button"', 'button', ' duebtn', '. Click to change it'] : ['span', 'span', '', ''];   // a click opens the date window
+  const dlTag = movable(t) ? ['button type="button"', 'button', ' duebtn', '. Click to change it'] : ['span', 'span', '', ''];   // a click opens the date window
   const deadline = t.deadline ? `<${dlTag[0]} class="pill dlp${dlTag[2]}${dlClass(t, tk)}${dot('deadline')}" id="dDl" title="Deadline: ${esc(fmtLong(t.deadline))}${dlNote(t, tk) ? ' · ' + esc(dlNote(t, tk)) : ''}${dlTag[3]}"${dlTag[2] && ' aria-haspopup="dialog"'}>${FLAG_ICON} ${esc(fmtShort(t.deadline))}</${dlTag[1]}>` : '';
   const moves = quickMoves(t, k, rowCtx()) + deadlineMoves(t, tk);
   /* In conflict: said here, with Align (the due date to the deadline, unless that day has passed). */
@@ -1979,7 +1979,7 @@ function openSheet(t) {
 }
 const closeSheet = () => $('#sheet').classList.remove('open');
 
-/* Time, repeat and deadline in the editor. With Google they need the Tasks MCP server. */
+/* Time, repeat and deadline in the editor. With Google, time and repeat need the Tasks MCP server. */
 /* The real Google Tasks (not the local store, not sample tasks pretending to be Google). */
 const onGoogle = () => !isLocal() && !S.sample;
 const extrasOk = () => !onGoogle() || S.mcp?.ok !== false;
@@ -2054,11 +2054,11 @@ $('#fDueQuick').addEventListener('click', e => {
 function extrasUi() {
   const t = S.editing, due = $('#fDue').value, rule = chosenRepeat(), ok = extrasOk();
   quickUi();
-  $('#xRow').classList.toggle('off', !ok);
-  for (const id of ['#fTime', '#noTime', '#fRepeat', '#fDeadline', '#noDeadline']) $(id).disabled = !ok;
-  if (ok) { $('#fTime').disabled = $('#noTime').disabled = !due; $('#fDeadline').disabled = $('#noDeadline').disabled = !!rule; }
+  for (const id of ['#fTime', '#fRepeat']) $(id).closest('.fld').classList.toggle('off', !ok);
+  $('#fRepeat').disabled = !ok; $('#fTime').disabled = $('#noTime').disabled = !ok || !due;
+  $('#fDeadline').disabled = $('#noDeadline').disabled = !!rule;
   let note = '', warn = false;
-  if (!ok) { note = `Times, repeats and deadlines need Google's Tasks MCP server, which can't be reached right now${S.mcp?.error ? ': ' + S.mcp.error : '.'}`; warn = true; }
+  if (!ok) { note = `Times and repeats need Google's Tasks MCP server, which can't be reached right now${S.mcp?.error ? ': ' + S.mcp.error : '.'}`; warn = true; }
   else if (!rule && due && $('#fDeadline').value && $('#fDeadline').value < due) { note = 'The due date is after the deadline. Tasker lists the task under its deadline.'; warn = true; }
   else if (rule && !due) { note = 'A repeating task needs a due date: its first time.'; warn = true; }
   else if (rule && t && !t.isNew && !t.repeat && api().canAddRepeat === false) { note = "Google can't make an existing task repeat, so Sync replaces this task with a new repeating one." + (sources(t).some(x => !x.inNotes) ? ' The new task loses the link to where this one came from.' : ''); warn = true; }
@@ -2113,8 +2113,8 @@ function saveSheet() {
     const was = S.editing?.repeat;
     next.repeat = rule && !(was && E.R.complete(was, next.due) === E.R.complete(rule, next.due)) ? E.R.complete(rule, next.due) : rule ? was : null;
     next.time = next.due && $('#fTime').value ? $('#fTime').value : null;
-    next.deadline = next.repeat ? null : $('#fDeadline').value || null;
   }
+  next.deadline = chosenRepeat() ? null : $('#fDeadline').value || null;
   /* A new list: made with the task, as one change (synced first, so the task can go into it). A
      name that is already a list's uses that list. */
   let recs = S.records, key;
@@ -2292,13 +2292,13 @@ function openSettings() {
 }
 function settingsAccount() {
   $('#sAcct').textContent = S.trying ? 'Not while you try sample tasks.' : S.account ? `Signed in as ${S.account}` : 'Not signed in to Google.';
-  /* Times, repeats and deadlines come from Google's Tasks MCP server (google.js). */
+  /* Times and repeats come from Google's Tasks MCP server (google.js). */
   const m = S.mcp;
-  $('#sMcp').textContent = !onGoogle() ? '' : m?.ok ? "Times, repeats and deadlines: through Google's Tasks MCP server, with the same sign-in."
-    : m?.ok === false ? `Times, repeats and deadlines can't be shown or changed: Google's Tasks MCP server can't be reached (${m.error}). Everything else works. See the setup guide.`
-    : "Times, repeats and deadlines come from Google's Tasks MCP server; Tasker checks it at the next refresh.";
+  $('#sMcp').textContent = !onGoogle() ? '' : m?.ok ? "Times and repeats: through Google's Tasks MCP server, with the same sign-in."
+    : m?.ok === false ? `Times and repeats can't be shown or changed: Google's Tasks MCP server can't be reached (${m.error}). Everything else works. See the setup guide.`
+    : "Times and repeats come from Google's Tasks MCP server; Tasker checks it at the next refresh.";
   const mm = onGoogle() && m?.ok ? m.mismatch || [] : [];
-  if (mm.length) $('#sMcp').textContent = `Google's Tasks MCP server didn't list ${mm.map(x => `${x.missing} of ${x.total} tasks in "${listName(x.listId)}"`).join(', ')}, so their times, repeats and deadlines may be missing. Refresh to try again; if it stays, please report it.`;
+  if (mm.length) $('#sMcp').textContent = `Google's Tasks MCP server didn't list ${mm.map(x => `${x.missing} of ${x.total} tasks in "${listName(x.listId)}"`).join(', ')}, so their times and repeats may be missing. Refresh to try again; if it stays, please report it.`;
   $('#sMcp').classList.toggle('warn', m?.ok === false || mm.length > 0);
   $('#sSignIn').hidden = S.trying || S.sample;
   $('#sSignIn').textContent = S.account ? 'Sign in again…' : 'Sign in to Google…';
@@ -2372,12 +2372,12 @@ async function switchBackend(to) {
       let lists, tasks, note = '';
       google.retryMcp?.();
       try {
-        /* Where the MCP server gave no times, repeats and deadlines and none are known from
+        /* Where the MCP server gave no times and repeats and none are known from
            before (blind), the copy would be without them, so that is asked first. */
         let blind; ({ lists, tasks, blind } = await fetchFrom(google, true));
         if (blind) {
           busy();
-          const go = await ask('Copy without times, repeats and deadlines?', `Google's Tasks MCP server can't be read right now, so ${plural(blind, 'task')} would be copied to ${here()} without ${blind === 1 ? 'its' : 'their'} time, repeat and deadline. Google sync is still on; try again in a minute, or turn it off without them.`,
+          const go = await ask('Copy without times and repeats?', `Google's Tasks MCP server can't be read right now, so ${plural(blind, 'task')} would be copied to ${here()} without ${blind === 1 ? 'its' : 'their'} time and repeat. Google sync is still on; try again in a minute, or turn it off without them.`,
             [{ label: 'Keep sync on', value: false, pri: true }, { label: 'Turn off without them', value: true, danger: true }]);
           if (!go) return false;
           busy(`Copying your Google tasks to ${here()}…`);
@@ -2621,7 +2621,7 @@ async function uniquePath(dir, base) {
 async function writeExport(dir) {
   let google = null, note = '';
   try { google = await fetchAll(); } catch (e) { note = ` ${backendName()} could not be read, so only Tasker's settings and changes were exported: ` + e.message; }
-  if (google?.blind) note = ` Google's Tasks MCP server could not be read, so ${plural(google.blind, 'task')} ${google.blind === 1 ? 'is' : 'are'} in it without time, repeat and deadline.`;
+  if (google?.blind) note = ` Google's Tasks MCP server could not be read, so ${plural(google.blind, 'task')} ${google.blind === 1 ? 'is' : 'are'} in it without time and repeat.`;
   const path = await uniquePath(dir, `Tasker ${stamp()}`);
   await desktop.fs.writeFile(path, JSON.stringify(exportData(google), null, 2), 'utf8');
   return { path, google, note };
@@ -3360,7 +3360,7 @@ function sampleData() {
   ].map(([title, d, l, notes], i) => ({ id: 's' + i, title, notes, status: 'needsAction', due: d === null ? undefined : addDays(tk, d) + 'T00:00:00.000Z', listId: l, position: String(i).padStart(5, '0') }));
   /* Like a task added from Gmail: Google sets the link, Tasker only shows and keeps it. */
   tasks[0].links = [{ type: 'email', description: 'Northwind: Q4 invoice and timesheet', link: 'https://mail.google.com/mail/u/0/#inbox/sample' }];
-  /* Times, repeats and a deadline, as Google's Tasks MCP server gives them (task.extra). */
+  /* Times, repeats and a deadline, as the sample tasks keep them (task.extra). */
   const withRule = (extra, due) => ({ ...extra, ...(extra.repeat && { repeat: E.R.complete(extra.repeat, due) }) });   // the rule completed from its first date
   const ex = (title, extra) => { const t = tasks.find(x => x.title === title); t.extra = withRule(extra, t.due.slice(0, 10)); };
   const add = (title, due, listId, notes, extra, status = 'needsAction') => tasks.push({ id: 's' + tasks.length, title, notes, status, due: due + 'T00:00:00.000Z', listId, position: String(tasks.length).padStart(5, '0'), updated: new Date().toISOString(),
@@ -3484,10 +3484,10 @@ function agentFields(t, a) {
     if (repeat) throw new Error(has('recurrenceRule') ? 'A repeat needs a due date (scheduledDate): its first time.' : 'A repeating task keeps its due date. Stop the repeat first (recurrenceRule: null).');
     time = null;
   }
-  /* Times, repeats and deadlines go through Google's MCP service: without it, a call that would change
+  /* Times and repeats go through Google's MCP service: without it, a call that would change
      one (a removed due date takes its time with it) is refused, rather than half done. */
-  const lost = [['scheduledTime', time, cur.time], ['recurrenceRule', repeat, cur.repeat], ['deadlineDate', deadline, cur.deadline]].filter(([, v, c]) => v !== c).map(([k]) => k);
-  if (lost.length && !extrasOk()) throw new Error(`${lost.join(', ')} can't be changed right now: Google's service for times, repeats and deadlines can't be reached. Other fields still work.`);
+  const lost = [['scheduledTime', time, cur.time], ['recurrenceRule', repeat, cur.repeat]].filter(([, v, c]) => v !== c).map(([k]) => k);
+  if (lost.length && !extrasOk()) throw new Error(`${lost.join(', ')} can't be changed right now: Google's service for times and repeats can't be reached. Other fields still work.`);
   if (repeat && deadline) throw new Error('A repeating task can\'t have a deadline (Google Tasks doesn\'t allow one). Remove one of the two.');
   const how = a.ifAfterDeadline ?? 'refuse';
   if (!['refuse', 'align', 'allow'].includes(how)) throw new Error('"ifAfterDeadline" is "refuse", "align" or "allow".');
@@ -3515,7 +3515,7 @@ function agentStatus() {
     syncing: working(),
     unsynced: Object.values(S.records).filter(agentSeenRec).map(r => ({ id: r.key, title: recTitle(r), change: CHANGE_WORD[r.kind] || r.kind, ...(agentTouched(r.key) && { byAgent: true }) })),
     conflicts: agentConflicts().length, lastRead: S.lastLoad ? new Date(S.lastLoad).toISOString() : undefined,
-    timesAndDeadlines: extrasOk(),
+    timesAndRepeats: extrasOk(),
   }));
 }
 const AGENT_TOOLS = {

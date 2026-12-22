@@ -30,7 +30,8 @@
    repeating task's repeat ends first, so no next occurrence comes; without it Google makes the next);
    tasks put in it carry that listId until push creates the list and swaps in Google's id. */
 (function (root) {
-  const XF = ['time', 'repeat', 'deadline'];          // the fields kept in task.extra
+  const XF = ['time', 'repeat', 'deadline'];          // the fields kept in task.extra (the deadline: only in the local store, see fieldsOf)
+  const MF = ['time', 'repeat'];                      // of these, the ones only Google's MCP server has
   const F = ['title', 'notes', 'due', 'status', ...XF];
   const keyOf = (listId, id) => listId + '|' + id;
   const fieldsOf = t => ({
@@ -40,7 +41,9 @@
     status: t.status === 'completed' ? 'completed' : 'needsAction',
     time: t.extra?.time || null,
     repeat: t.extra?.repeat || null,
-    deadline: t.extra?.deadline || null,
+    /* From Google: the task's own `deadline`, as google.js gives it ('YYYY-MM-DD'). In the local store
+       (and in what an earlier Tasker saved, beside Google's { date: … } object): task.extra. */
+    deadline: (typeof t.deadline === 'string' && t.deadline) || t.extra?.deadline || null,
   });
   const pickF = o => { const r = {}; for (const f of F) if (f in o) r[f] = o[f]; return r; };
   const byPosition = (a, b) => String(a.position ?? '').localeCompare(String(b.position ?? ''));
@@ -314,7 +317,7 @@
       const r = byKey.get(rec.key);
       if (!r) { conflicts.push({ key: rec.key, kind: 'deleted', rec, remote: null }); continue; }
       const now = fieldsOf(r);
-      if (r.extra === null) for (const k of XF) now[k] = rec.base?.[k] ?? null;   // not known now (the MCP server was out of reach): unchanged
+      if (r.extra === null) for (const k of MF) now[k] = rec.base?.[k] ?? null;   // not known now (the MCP server was out of reach): unchanged
       if (!Object.keys(diff(rec.base, now)).length) continue;            // Google unchanged since our edit
       const mine = pickF(rec.changes);
       if (!Object.keys(diff(now, mine)).length && !rec.changes.listId) { delete recs[rec.key]; continue; } // same change on both sides
@@ -515,6 +518,10 @@
        (Google has such an id too, and doesn't tell). Tasks from elsewhere (a copy from Google, a
        file of an earlier Tasker) get theirs by list, title and rule: all there is to go by. */
     const adopt = () => {
+      for (const t of data.tasks) if ('deadline' in t) {              // Google's own field: kept as the store keeps it
+        if (typeof t.deadline === 'string' && t.deadline) t.extra = { ...t.extra, deadline: t.deadline };
+        delete t.deadline;
+      }
       const ids = new Map(), key = t => t.listId + '\u0000' + seriesKey({ title: t.title, repeat: t.extra.repeat });
       for (const t of data.tasks) if (t.extra?.repeat && t.series) ids.set(key(t), t.series);
       for (const t of data.tasks) if (t.extra?.repeat && !t.series) { if (!ids.has(key(t))) ids.set(key(t), nid('S')); t.series = ids.get(key(t)); }
@@ -668,10 +675,9 @@
   /* Every field the Google Tasks API (v1, discovery revision 20261201) returns for a task or a list.
      Tasker edits title, notes, due and status (completed follows status) and moves tasks between
      lists; the rest is read-only in the API or bookkeeping, and Tasker leaves it as it is in Google.
-     (Time, repeat and deadline come from the MCP server, into task.extra; see google.js.)
-     `deadline` ({ date: { year, month, day } }) has been in the API's answers since December 2026
-     without being in its description (revision 20261206). Tasker keeps reading and writing the
-     deadline through the MCP server, and leaves this field as it is. */
+     (Time and repeat come from the MCP server, into task.extra; see google.js.)
+     `deadline` ({ date: { year, month, day } }) came in December 2026 (revision 20261220); google.js
+     turns it into 'YYYY-MM-DD' and back. */
   const KNOWN = {
     task: ['kind', 'id', 'etag', 'title', 'updated', 'selfLink', 'parent', 'position', 'notes', 'status', 'due', 'completed', 'deleted', 'hidden', 'links', 'webViewLink', 'assignmentInfo', 'deadline'],
     list: ['kind', 'id', 'etag', 'title', 'updated', 'selfLink'],

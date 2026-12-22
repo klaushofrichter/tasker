@@ -260,7 +260,7 @@ copy, it reads Google Tasks right away; if that fails, it offers **Sign in to Go
 ### What Tasker does with Google's data
 
 Tasker edits a task's **title, notes, due date, time, repeat, deadline and done status**, and moves
-tasks between lists. Google's Tasks API has no time, repeat or deadline, so Tasker reads and writes
+tasks between lists. Google's Tasks API has no time or repeat, so Tasker reads and writes
 those through Google's Tasks MCP server, with the same sign-in. How the two fit together is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). How a due date and a deadline work together:
 [docs/DEADLINES.md](docs/DEADLINES.md).
@@ -358,7 +358,7 @@ tasks are kept in the file for reference but not restored.
 
 ## Limitations
 
-- Times, repeats and deadlines need Google's Tasks MCP server (enabled in your Cloud project, see
+- Times and repeats need Google's Tasks MCP server (enabled in your Cloud project, see
   [docs/SETUP.md](docs/SETUP.md)). Without it they can't be shown or changed; everything else works.
 - Google Tasks can't make an existing task repeat, so Tasker replaces it with a new repeating task
   (an email link on the old task is lost). A repeating task can't have a deadline.

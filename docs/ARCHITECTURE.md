@@ -15,8 +15,8 @@ how times, repeats and deadlines work, and how the tests stand in for Google. To
  app/google.js  ── the Google backend: one object that joins two Google interfaces
       │                                   │
   gws (REST, Tasks API v1)          Google's Tasks MCP server
-  lists, tasks, moves, etags,       time of day, repeat rule, deadline,
-  positions, Gmail links            the date of MCP-dated tasks
+  lists, tasks, deadlines, moves,   time of day, repeat rule,
+  etags, positions, Gmail links     the date of MCP-dated tasks
 ```
 
 The engine knows nothing about Google. It works with a **backend**, an object with `lists`, `list`,
@@ -38,18 +38,18 @@ Google Tasks has two public interfaces, and neither does everything Tasker needs
 | | REST API (Tasks API v1) | Tasks MCP server |
 | --- | --- | --- |
 | How Tasker reaches it | the `gws` command | HTTPS from `curl` (see "Transport") |
-| Title, notes, status, list moves | yes | partly (no moves) |
+| Title, notes, status, list moves | yes | yes (moves since December 2026; Tasker uses REST) |
 | Due date | `due`, date only | `scheduledDate` |
 | Time of day | no | `scheduledTime` (`HH:MM:SS`) and `timeZone` |
 | Repeat rule | no | `recurrenceRule` |
-| Deadline | no | `deadlineDate` |
+| Deadline | `deadline` (since December 2026) | `deadlineDate` (Tasker uses REST) |
 | Sync bookkeeping (`etag`, `updated`, `position`) | yes | `lastModified`, `position` |
 | Gmail/Docs/Chat links | yes (`links`, `assignmentInfo`) | `link`, `assignmentInfo` |
 | Drive attachments | no | `attachments` |
 
 So Tasker uses both. **REST is the base.** Every list, every task and every sync decision comes
-from REST, as it did before Tasker had repeats. **The MCP server adds the extras**: the time,
-repeat and deadline of each task, read alongside every REST listing and written when they change.
+from REST, as it did before Tasker had repeats. **The MCP server adds the extras**: the time
+and repeat of each task, read alongside every REST listing and written when they change.
 If the MCP server can't be reached, Tasker still works and only the extras are missing (see
 "Failure modes").
 
@@ -72,7 +72,7 @@ The MCP fields go into `task.extra` on the REST task:
 task.extra = {
   time: '14:00',                 // scheduledTime, minutes only
   repeat: 'FREQ=WEEKLY;BYDAY=MO', // recurrenceRule, in Tasker's encoding (below)
-  deadline: '2026-12-20',        // deadlineDate
+  deadline: '2026-12-20',        // only in the local store; from Google it is task.deadline (below)
   date: '2026-12-08',            // scheduledDate, only when REST has no `due` (see quirks)
   tz: 'America/Los_Angeles',     // timeZone
   attachments: [{ url, type }],  // Drive attachments, https links only
@@ -80,6 +80,13 @@ task.extra = {
 task.extra = {}    // the MCP server knows the task and it has no extras
 task.extra = null  // not known: the MCP server couldn't be reached this time
 ```
+
+**The deadline** comes from REST, as `{ date: { year, month, day } }`. `google.js` gives the engine
+`task.deadline = '2026-12-20'`, or no such field, so it is known also when `extra` is `null`. The
+local store keeps it in `extra.deadline`, as it always has. It turns the `deadline` of a copied
+task into that, and drops Google's object, which files of an earlier Tasker have beside it: that is
+the deadline of the day the task was copied, not the one kept since. A patch carries the deadline in
+`extra.deadline` for both backends.
 
 The engine treats `time`, `repeat` and `deadline` (`E.XF`) as task fields like title or due date.
 They take part in local edits, conflict detection and push. `fieldsOf(t)` reads them from
@@ -133,11 +140,12 @@ All of it was probed against the real service, and the live tests check it (see 
 
 | Change in Tasker | What `google.js` sends |
 | --- | --- |
-| New task, no repeat | REST `insert` (title, notes, due, status). If it has a time or deadline, then MCP `update_task` |
+| New task, no repeat | REST `insert` (title, notes, due, status, deadline). If it has a time, then MCP `update_task` |
 | New repeating task | MCP `create_task` with the rule and date (and time). Google gives it a REST `due` too. If created done, then `complete_task`. The task is returned as written; the next refresh reads Google's own view |
 | Title, notes, status | REST `patch` |
 | Due date | MCP `update_task` (`scheduledDate`) for the occurrence, if the server is reachable; otherwise REST `due` |
-| Time, deadline (one-off task) | MCP `update_task` |
+| Time (one-off task) | MCP `update_task` |
+| Deadline | REST `patch`, with the title, notes and status. Removing it: a REST full update with an empty `deadline` (`restPatch`), which keeps the date and time |
 | Repeat or time of a repeating task | MCP `update_task` with `updateSeries: true`. A new time applies to the series |
 | Stop repeating | MCP `update_task` with `updateSeries: true` and the rule ending on this occurrence's date (`R.endAt`). This occurrence stays; no new ones come |
 | Add a repeat to a one-off task | Google refuses this, so the engine **replaces** the task: a new repeating task (MCP `create_task`), then REST `delete` of the old one. The new task has a new id and loses any Gmail link, and the editor says so. The backend declares this with `canAddRepeat: false`, and `push` in the engine does the replacement |
@@ -173,7 +181,12 @@ the offline tests hold the code to them.
 
   The editor prevents each of these up front, and `google.js` throws a clear error if one gets
   through.
-- `scheduledTime: ''` and `deadlineDate: ''` clear those fields.
+- `scheduledTime: ''` clears the time.
+- REST's `deadline`: `patch` with `{}` leaves it, `update` with `{}` clears it, and leaving it out
+  leaves it in both. A full update without `due` keeps the date and time of a task dated through the
+  MCP server. A repeating task, one whose series has ended too, refuses a deadline ("Request contains
+  an invalid argument"), and the whole request with it. `google.js` says what that means. (Tried on
+  December 22, 2026; `npm run google-api:live` checks most of it.)
 - **Tasker can't link a task to an email.** REST `links` (and `assignmentInfo`) are output-only:
   a REST insert or patch with `links` succeeds and drops them (tried on December 9, 2026), and the
   MCP server had no such field then (only Drive `attachments`). Since December 15, 2026 it takes
@@ -194,9 +207,8 @@ the offline tests hold the code to them.
   took it until December 2026). Tasker's Delete → All (`delSeries`) therefore moves the occurrence
   to the day before, ends the rule there (`R.endBefore`), so the completed occurrences have no next
   one, then deletes it. (Measured on a test list, December 22, 2026.)
-- **Stars** are in neither API: a starred task has no extra field in REST or MCP, and no MCP tool
-  mentions them. Google's apps reach them through internal, cookie-authenticated interfaces, which
-  Tasker deliberately doesn't use. (Google's issue tracker has an open request for API support.)
+- **Stars** are in the MCP server since December 15, 2026 (`starred`), not in REST. Tasker doesn't
+  show or change them yet.
 - **Deleting a list deletes its tasks.** `tasklists.delete` removes the list and every task in
   it; nothing is moved to another list, and the tasks can't be read afterwards ("Task list not
   found"). Measured on a test list. Tasker does the same: File → Delete List… records a
@@ -215,13 +227,13 @@ the offline tests hold the code to them.
   - The automatic check (every few minutes) reads REST only. That is enough: a change to a time,
     repeat or deadline made through the MCP server moves the task's REST `updated` too (measured),
     and the check compares it. The MCP server is used by a refresh
-    (about one or two requests per list) and by a sync (a few for each change to a date, time,
-    repeat or deadline). Normal use stays far below the limits.
+    (about one or two requests per list) and by a sync (a few for each change to a date, time
+    or repeat). Normal use stays far below the limits.
   - A quota error ("Quota exceeded…", HTTP 429, `RESOURCE_EXHAUSTED`) is waited out: `google.js`
     tries again up to four times, waiting longer each time (15 s up to 60 s).
   - If it persists (a daily limit used up), the sync reports Google's message and keeps the change
-    queued for the next sync; nothing is lost. Without the MCP server's reads, times, repeats and
-    deadlines can't be shown until it answers again.
+    queued for the next sync; nothing is lost. Without the MCP server's reads, times and repeats
+    can't be shown until it answers again.
   - Sync writes go one at a time, not in parallel: a per-minute limit would only be reached sooner.
     (`copyAll`, when Google sync is turned on, writes each list's tasks in order, but several lists at once.)
 
@@ -276,7 +288,7 @@ time" rows, the store gives only the completed occurrences of a series without a
 Some changes take two calls, and the second can fail (the write quota, the MCP server out of
 reach). The change then stays queued, so the first call must not happen again at the next sync:
 
-- **A new task with a time or deadline** (REST insert, then MCP `update_task`), or a repeating one
+- **A new task with a time** (REST insert, then MCP `update_task`), or a repeating one
   made completed: when the second call fails, `google.js` deletes the task again (`undo`). While
   the MCP server is known to be out of reach, such a task is not made in the first place.
 - **A repeat added to an existing task**, which replaces it (insert, then delete): when the old
@@ -344,7 +356,7 @@ the live tests, a function for the fake.
 
 | What happens | What Tasker does |
 | --- | --- |
-| MCP server unreachable (network, not enabled in the Cloud project, token refused) | Lists load from REST with `extra: null`. Last known extras are kept. Reads skip the server for a minute; a manual Refresh tries again at once. The editor greys out Time, Repeat and Deadline and says why. Settings shows the state. A due-date change falls back to REST. A change to a time, repeat or deadline fails to sync with a clear message and stays queued |
+| MCP server unreachable (network, not enabled in the Cloud project, token refused) | Lists load from REST with `extra: null`. Last known extras are kept. Reads skip the server for a minute; a manual Refresh tries again at once. The editor greys out Time and Repeat and says why; deadlines work as always. Settings shows the state. A due-date change falls back to REST. A change to a time or repeat fails to sync with a clear message and stays queued |
 | The MCP server doesn't list tasks that REST lists (2 or more in a list, or all of them) | Those tasks get `extra: null` (unknown, last known extras kept), and `mcpState().mismatch` names the list; Settings shows a warning. This is how the default-list id mismatch would have shown. A single missing task is usually one made between the two reads and isn't reported |
 | MCP write quota hit | Waits and retries up to four times, then the sync reports the error and keeps the change queued |
 | A rule Google can't store (outside the subset) | `R.norm` gives `null`; the editor only builds rules inside the subset |
@@ -357,7 +369,7 @@ the live tests, a function for the fake.
 | `tests/repeat.test.cjs` | none | the encoding, Google's form both ways, next dates, plain words, `E.upcoming` |
 | `tests/engine.test.cjs` | the local store, in memory | deleting a list, changes that fail halfway (`push`, `settle`), repeats with sync off, when a next occurrence is left out |
 | `tests/sync.test.cjs` | in-memory REST fake, or live (through `google.js`'s `restPatch`) | the sync engine, conflicts, local store, `copyAll` |
-| `tests/google.test.cjs` | **`tests/fake-google.cjs`**, or live with `TASKER_LIVE=1` | `google.js` and the engine together: 34 scenarios for times, repeats, deadlines, series edits, stopping, replacing, completed series and next occurrences, moves, conflicts on the new fields, the MCP server out of reach, and copying Google ⇄ this computer |
+| `tests/google.test.cjs` | **`tests/fake-google.cjs`**, or live with `TASKER_LIVE=1` | `google.js` and the engine together: 38 scenarios for times, repeats, deadlines, series edits, stopping, replacing, completed series and next occurrences, moves, conflicts on the new fields, the MCP server out of reach, and copying Google ⇄ this computer |
 | `tests/ui.test.cjs` | the preview's mock | rows, details, the editor (presets, custom rule, notes, refusals), virtual rows, the MCP-unavailable state |
 
 ### The fake Google (CI)
@@ -377,7 +389,7 @@ offline run fails the same way, and the code is fixed against both.
 
 ### Live tests
 
-`TASKER_LIVE=1 node tests/google.test.cjs` (part of `npm run test:live`) runs the same 34 scenarios
+`TASKER_LIVE=1 node tests/google.test.cjs` (part of `npm run test:live`) runs the same 38 scenarios
 against the real Google Tasks, through `gws` and through the MCP server with Node's `fetch`. It
 uses the `~/.config/gws-tasker` profile and touches only the "Tasker Testing" lists:
 

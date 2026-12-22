@@ -55,9 +55,11 @@ After a change: log it below, decide what Tasker does, then `node scripts/google
     `update` without the field leaves it.
   - Changing it keeps the task's date and time.
   - On a repeating task it is refused ("Request contains an invalid argument").
-- **What Tasker did:** nothing yet; deadlines still go through the MCP server, which works.
-- **Open:** deadlines could go through the Tasks API: fewer calls to the MCP server, and they
-  would work while it can't be reached. Times and repeats still need the MCP server.
+  - `update` with `{}` also keeps the date and time of a task dated through the MCP server.
+  - A series that has ended refuses it too, and the whole request with it.
+- **What Tasker did:** reads and writes deadlines through the Tasks API, no longer through the MCP
+  server: fewer calls there, and deadlines work while it can't be reached. Times and repeats still
+  need it.
 
 ### 2026-12-22: the MCP server has new tools and fields
 
@@ -67,7 +69,7 @@ After a change: log it below, decide what Tasker does, then `node scripts/google
   the `source` a task was made from. Its descriptions say that its ids "are not interchangeable"
   with the Tasks API's.
 - **What Tasker relies on:** converting ids between the two (base64). It still works for all lists
-  and for tasks, but Google doesn't promise it. If it ends, times, repeats and deadlines can't be
+  and for tasks, but Google doesn't promise it. If it ends, times and repeats can't be
   joined to their tasks. `npm run google-api:live` checks it.
 - **What Tasker did:** nothing yet.
 - **Open:** stars, linking a task to an email, and another way to join the two interfaces.

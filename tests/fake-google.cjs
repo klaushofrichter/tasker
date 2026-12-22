@@ -16,6 +16,10 @@
 //   - the MCP server: a repeat needs a date and can't have a deadline; an existing one-off task
 //     can't be made to repeat; a series can't be changed through a completed occurrence; a time
 //     needs a date
+//   - the deadline is in both: REST has it as { date: { year, month, day } }. REST's patch and
+//     update leave it when it is left out; an empty one ({}) clears it in an update, not in a patch;
+//     a repeating task (ended or not) refuses one, and the whole request with it
+//   - a REST update without a due date keeps a date REST doesn't show (one set by the MCP server)
 //   - completing a repeating task doesn't list its next occurrence until that date (advance)
 //   - deleting one occurrence skips it: the series goes on; the MCP server refuses to delete a
 //     whole series (deleteSeries)
@@ -49,6 +53,7 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
     if (t.scheduledDate && (t.restDue || t.rule)) o.due = t.scheduledDate + 'T00:00:00.000Z';
     if (t.completed) o.completed = t.completedAt;
     if (t.deleted) o.deleted = true;
+    if (t.deadlineDate) { const [year, month, day] = t.deadlineDate.split('-').map(Number); o.deadline = { date: { year, month, day } }; }
     o.links = t.links || [];
     o.webViewLink = `https://tasks.google.com/task/${t.id}?sa=6`;
     return o;
@@ -73,6 +78,12 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
     if (d !== t.scheduledDate) delete t.scheduledTime;             // a REST date change drops the time
     if (d) { t.scheduledDate = d; t.restDue = true; }
     else if (!t.rule) { delete t.scheduledDate; delete t.scheduledTime; }   // a repeating task keeps its date
+  };
+  const deadlineIn = (t, body) => {                                // checked before anything is changed
+    const d = body.deadline?.date;
+    if (body.deadline !== undefined && (typeof body.deadline !== 'object' || (d && !(d.year && d.month && d.day)))) throw err(400, 'Request body failed schema validation: deadline: Expected object');
+    if (d && t.rule) throw err(400, 'Request contains an invalid argument.');
+    return d ? [d.year, d.month, d.day].map(n => String(n).padStart(2, '0')).join('-') : null;
   };
   function rest(args) {
     const [svc, res, method] = args;
@@ -104,18 +115,21 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
         noNulls(body); const listId = unlb64(params.tasklist); if (!list(listId)) throw err(404, 'Task list not found.');
         const t = { id: rid(), listId, title: body.title || '', notes: body.notes || '', updated: now(), position: topPos(listId), links: [] };
         if (body.due) { t.scheduledDate = body.due.slice(0, 10); t.restDue = true; }
+        { const d = deadlineIn(t, body); if (d) t.deadlineDate = d; }
         setStatus(t, body.status); T.push(t); return JSON.stringify(restTask(t));
       }
       if (method === 'patch') {
         noNulls(body); const t = restFind(params.tasklist, params.task);
+        { const d = deadlineIn(t, body); if (d) t.deadlineDate = d; }
         if ('title' in body) t.title = body.title; if ('notes' in body) t.notes = body.notes;
         if ('due' in body) setDue(t, body.due);
         setStatus(t, body.status); t.updated = now(); return JSON.stringify(restTask(t));
       }
       if (method === 'update') {
         noNulls(body); const t = restFind(params.tasklist, params.task);
+        { const d = deadlineIn(t, body); if (d) t.deadlineDate = d; else if (body.deadline) delete t.deadlineDate; }
         t.title = body.title || ''; t.notes = body.notes || '';
-        setDue(t, body.due); setStatus(t, body.status || 'needsAction'); t.updated = now(); return JSON.stringify(restTask(t));
+        if (body.due || t.restDue) setDue(t, body.due); setStatus(t, body.status || 'needsAction'); t.updated = now(); return JSON.stringify(restTask(t));
       }
       if (method === 'delete') { const t = restFind(params.tasklist, params.task); t.deleted = true; t.updated = now(); skip(t); return ''; }
       if (method === 'move') {

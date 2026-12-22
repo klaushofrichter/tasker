@@ -167,7 +167,7 @@ Tasker stores and sends the two dates exactly as you set them.
 
 | | Due date | Deadline |
 |---|---|---|
-| Google's field | `due` (Tasks API) | `deadlineDate` (Google's Tasks MCP server) |
+| Google's field | `due` (Tasks API) | `deadline` (Tasks API) |
 | A deadline before the due date | Sent as it is | Sent as it is |
 | A deadline without a due date | Nothing is sent for the due date | Sent as it is |
 
@@ -181,6 +181,5 @@ Tasker stores and sends the two dates exactly as you set them.
   the dates alone.
 - **A repeating task can't have a deadline** in Google Tasks, so none of this applies to one.
 - **With sync off**, the same rules apply to the tasks kept on this computer.
-- Deadlines need Google's Tasks MCP server. While it can't be reached, deadlines are shown as last
-  known, the editor's Deadline field and the deadline's quick moves are unavailable, and a deadline
-  change already made stays queued.
+- Deadlines don't need Google's Tasks MCP server (times and repeats do): while it can't be reached,
+  they are shown, changed and synced as always.
