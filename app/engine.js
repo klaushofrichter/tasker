@@ -88,7 +88,8 @@
       }
       if (r.freq === 'MONTHLY' && kv.BYMONTHDAY && !r.monthWeekday) { const d = parseInt(kv.BYMONTHDAY, 10); if (d === -1 || (d >= 1 && d <= 31)) r.monthDay = d; }
       if (kv.COUNT && parseInt(kv.COUNT, 10) > 0) r.count = parseInt(kv.COUNT, 10);
-      else if (/^\d{8}$/.test(kv.UNTIL || '')) r.until = `${kv.UNTIL.slice(0, 4)}-${kv.UNTIL.slice(4, 6)}-${kv.UNTIL.slice(6, 8)}`;
+      else if (/^\d{8}(T\d{6}Z?)?$/.test(kv.UNTIL || ''))   // iCalendar's date-time form too: its day counts
+        r.until = `${kv.UNTIL.slice(0, 4)}-${kv.UNTIL.slice(4, 6)}-${kv.UNTIL.slice(6, 8)}`;
       return r;
     },
     /* The canonical string of a parsed rule. */
@@ -323,7 +324,7 @@
   }
 
   /* keep[key] === true keeps the local change; otherwise Google wins. */
-  function resolve(records, conflicts, keep) {
+  function resolve(records, conflicts, keep, to = {}) {   // to: filled with old key -> new key, for tasks made again
     const recs = { ...records };
     for (const c of conflicts) {
       if (!(c.key in recs)) continue;
@@ -331,7 +332,8 @@
       delete recs[c.key];
       if (!keep[c.key]) continue;
       if (c.kind === 'deleted') {
-        Object.assign(recs, create(recs, { ...current(rec), listId: rec.changes.listId || rec.listId }).records);
+        const made = create(recs, { ...current(rec), listId: rec.changes.listId || rec.listId });
+        Object.assign(recs, made.records); to[c.key] = made.key;
       } else {
         const ch = diff(c.remote, pickF(rec.changes));
         if (rec.changes.listId) ch.listId = rec.changes.listId;
@@ -358,8 +360,10 @@
   const delIfThere = async (api, listId, id) => { try { await api.del(listId, id); } catch (e) { if (!isGone(e)) throw e; } };   // gone already
   /* Delete a task with its series (`f`: its fields). The repeat ends first, the day before this
      occurrence: deleting an occurrence alone would only skip it, and the occurrences done before
-     (they share the rule) would still have a next one. */
+     (they share the rule) would still have a next one. Google takes no end before the occurrence's
+     own date, so the occurrence is moved to that day before. */
   const delSeries = async (api, listId, id, f) => {
+    if (f.repeat && f.due) await api.patch(listId, id, bodyOf({ due: plusDays(f.due, -1) }, false));
     if (f.repeat) await api.patch(listId, id, bodyOf({ repeat: f.due ? R.endBefore(f.repeat, f.due) : null }, false));
     await delIfThere(api, listId, id);
   };
@@ -494,7 +498,9 @@
       n = data.tasks.length; adopt();
       return data;
     };
-    const save = () => io.write(data);
+    /* A write that failed takes its change back: the next call reads the document again. Kept in
+       memory, a task whose insert failed would be there twice once it is sent again. */
+    const save = async () => { try { await io.write(data); } catch (e) { data = null; throw e; } };
     const now = () => new Date().toISOString();
     const nid = p => p + Date.now().toString(36) + (++n).toString(36) + Math.random().toString(36).slice(2, 6);
     const find = (listId, id) => data.tasks.find(t => t.listId === listId && t.id === id);
@@ -673,7 +679,7 @@
   /* Field names in `items` that are not in `known` (Tasker's own listId excepted). */
   const unknownFields = (items, known) => [...new Set(items.flatMap(o => Object.keys(o || {})))].filter(k => k !== 'listId' && k !== 'extra' && !known.includes(k)).sort();
 
-  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, deleteTask, create, createList, deleteList, lists, revert, view, detect, resolve, push, settle, isGone, bodyOf, applyPatch, localStore, copyAll, R, upcoming };
+  const api = { KNOWN, unknownFields, F, XF, keyOf, fieldsOf, edit, deleteTask, create, createList, deleteList, lists, revert, view, detect, resolve, push, settle, isGone, delSeries, bodyOf, applyPatch, localStore, copyAll, R, upcoming };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TaskerEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

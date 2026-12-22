@@ -37,6 +37,11 @@ const params = args => JSON.parse(opt(args, '--params') || '{}');
     const q = params(runs[0]).q;
     check(runs[0].includes('--page-all') && /'F1' in parents/.test(q) && /trashed = false/.test(q) && /mimeType != /.test(q), 'only the files in that folder, not trashed, no subfolders'); }
 
+  { const { runs, G } = stub(() => '{}');
+    await G.lists(); await G.list('L1', true); await G.files('F1');
+    check(runs.length === 3 && runs.every(r => +opt(r, '--page-limit') > 1000), 'lists, tasks and files: past the 10 pages gws stops at by itself');
+    check(params(runs[1]).showAssigned === true, 'tasks assigned in Docs or Chat are asked for (Google leaves them out by itself)'); }
+
   // ---------- upload, download, trash
   { const { runs, G } = stub(() => JSON.stringify({ id: 'U1', name: 'scan.pdf' }));
     eq(await G.upload('/tmp/scan.pdf', 'scan.pdf', 'F1'), { id: 'U1', name: 'scan.pdf', url: 'https://drive.google.com/file/d/U1/view' }, 'upload: the file, its name and a link to open it');

@@ -1550,6 +1550,77 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(T.SET.backend === 'google' && !$('#syncBtn').hidden, 'and sync stays on');
     SS.sampleStore = SS.sampleStore.filter(t => t.id !== 'blind1');
   }
+  // ---------- typing in the details when a sync starts from the keyboard: the text is kept, and sent
+  {
+    const t = await addTask('Typed in place');
+    T.select(t.key); $('#detail .notes').click(); $('#detail .notes').innerHTML = 'Typed, then synced';
+    await T.sync(); await sleep(50);
+    check(T.S.sampleStore.find(x => x.title === 'Typed in place')?.notes === 'Typed, then synced', 'a sync first takes the description being typed');
+    const n = T.S.tasks.find(x => x.title === 'Typed in place'); T.select(n.key); $('#detail .notes').click();
+    let e = null; await T.agent.call('sync').catch(x => { e = x; });
+    check(/typing/.test(e?.message), 'an agent\'s sync waits while the person types');
+    $('#detail .notes').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  }
+  // ---------- the conflict dialog: a conflict found while it is open is asked about, not dropped
+  {
+    const [a, b] = T.S.tasks.filter(t => !t.pending && t.status !== 'completed').slice(0, 2), g = t => T.S.sampleStore.find(x => x.id === t.id);
+    const edit = (t, title) => T.setRecords(T.E.edit(T.S.records, t, { ...t, title }));
+    edit(a, 'Mine A'); T.google.edit(g(a), { title: 'Google A' }); await T.refresh('manual');
+    edit(b, 'Mine B'); T.google.edit(g(b), { title: 'Google B' }); await T.refresh('auto');
+    $('#cfApply').click(); await sleep(50);
+    check(T.S.records[b.key]?.changes.title === 'Mine B' && $('#csheet').classList.contains('open') && T.S.conflicts.length === 1 && /Mine B/.test($('#cfList').textContent), 'a conflict found while the dialog is open: kept, and shown next');
+    $('#cfApply').click(); await sleep(50);
+    check(!T.S.conflicts.length && T.S.records[b.key] && !$('#csheet').classList.contains('open'), 'then resolved too');
+    T.setRecords({}); await T.refresh('auto');
+    // G on a task deleted in Google: "Keep mine" sends it as a new one
+    const c = T.S.tasks.find(t => !t.pending && t.status !== 'completed' && !t.repeat);
+    T.select(c.key); edit(c, 'Kept after all'); T.S.sampleStore = T.S.sampleStore.filter(x => x.id !== c.id);
+    $('#dSync').click(); await sleep(300);
+    check($('#csheet').classList.contains('open') && /Deleted in Google/.test($('#cfList').textContent), 'G on a task deleted in Google: the conflict dialog');
+    $('#cfApply').click(); await sleep(400);
+    check(T.S.sampleStore.some(x => x.title === 'Kept after all') && !Object.keys(T.S.records).length, 'Apply and sync makes it again in Google');
+  }
+  // ---------- sample tasks are not started while a sync runs
+  {
+    const t = await addTask('Sent once'), p = T.sync(); await T.trySample(true); await p;
+    check(!T.S.trying && T.S.sampleStore.filter(x => x.title === 'Sent once').length === 1 && !T.S.records[t.key], 'Try Sample Tasks waits for a running sync');
+  }
+  // ---------- past midnight the window follows the new day
+  {
+    const Real = w.Date, day = 864e5;
+    w.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + day); } static now() { return Real.now() + day; } };
+    w.dispatchEvent(new w.Event('focus')); await sleep(50);
+    const y = T.addDays(T.todayKey(), -1);
+    check(![...d.querySelectorAll(`.day[data-day="${y}"] h2`)].some(h => h.textContent === 'Today'), 'the day before is no longer called Today');
+    w.Date = Real; w.dispatchEvent(new w.Event('focus')); await sleep(50);
+  }
+  // ---------- windows left open during a sync follow the ids it changed
+  {
+    const l = T.E.createList(T.S.records, 'Made by a sync'); T.setRecords(l.records);
+    const t = await addTask('Draft being edited');
+    T.openSheet(T.S.tasks.find(x => x.key === t.key)); $('#fList').value = l.listId; $('#fTitle').value = 'Edited across the sync';
+    await T.sync(); await sleep(50);
+    $('#form').requestSubmit(); await sleep(50);
+    const made = T.S.lists.find(x => x.title === 'Made by a sync'), e = T.S.tasks.find(x => x.title === 'Edited across the sync');
+    check(!!e && !e.isNew && e.listId === made.id && !$('#sheet').classList.contains('open'), 'the edit window, open while its new task and new list were synced: Save changes that task');
+    await T.sync(); await sleep(50);
+    check(!T.S.error && T.S.sampleStore.filter(x => /Draft being edited|Edited across/.test(x.title)).length === 1, 'and it syncs, once');
+  }
+  // ---------- pasting into the description edited in place: plain text, as in the edit window
+  {
+    const t = T.S.tasks.find(x => x.title === 'Edited across the sync'), was = d.execCommand, got = [];
+    d.execCommand = (...a) => { got.push(a); return true; };
+    T.select(t.key); $('#detail .notes').click();
+    const ev = new w.Event('paste', { bubbles: true, cancelable: true }); ev.clipboardData = { getData: k => k === 'text/plain' ? 'a\nb' : '<h1>a</h1><p>b</p>' };
+    $('#detail .notes').dispatchEvent(ev);
+    check(ev.defaultPrevented && got[0]?.[0] === 'insertText' && got[0][2] === 'a\nb', 'a paste in the details goes in as plain text');
+    $('#detail .notes').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); d.execCommand = was;
+  }
+  // ---------- an agent's change while sync is turned on or off
+  {
+    $('#busy').classList.add('on'); let e = null; await T.agent.call('create_task', { title: 'Lost in the copy' }).catch(x => { e = x; }); $('#busy').classList.remove('on');
+    check(/busy/.test(e?.message), 'an agent\'s change waits while Tasker copies the tasks');
+  }
   // in the app the Settings button is hidden; the [hidden] rule must beat .ib{display:grid}
   $('#settingsBtn').hidden = true;
   check(w.getComputedStyle($('#settingsBtn')).display === 'none', 'hidden toolbar button really is hidden');

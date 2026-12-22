@@ -225,6 +225,13 @@ async function scenario(name, fn) {
       eq(E.upcoming(E.view(await G.recentRepeats([LIST]), {})).filter(u => u.title === 'Stop me'), [], 'no next occurrence');
     });
 
+    await scenario('stop repeating and set a deadline at once: refused whole, not half done', async () => {
+      const t = await make({ title: 'Stop, deadline', due: D(2), repeat: 'FREQ=DAILY' });
+      const v = E.view([t], {})[0], r = await E.push(E.edit({}, v, { ...v, repeat: null, deadline: D(5) }), G);
+      ok(!r.results[0].ok && /deadline/.test(r.results[0].error) && Object.keys(r.records).length === 1, 'the change stays, with the reason');
+      eq(E.fieldsOf(await G.get(LIST, t.id)).repeat, 'FREQ=DAILY', 'the series goes on');
+    });
+
     await scenario('delete: a one-off task, and one Google deleted already', async () => {
       const t = await make({ title: 'Delete me', due: D(1), time: '10:00' });
       const gone = await make({ title: 'Gone already', due: D(1) });

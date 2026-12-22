@@ -101,6 +101,17 @@ function fakeDesktop({ home, files = [], exec = {}, real = {}, answers = null })
     P.setDesktop(fakeDesktop({ home: '/Users/pat', files: ['/opt/homebrew/bin/gws'] }));
     check(await P.findGws() === '/opt/homebrew/bin/gws', 'Mac: still finds gws from Homebrew');
   }
+  {   // many gws commands at once take turns; one that writes a file runs in the file's folder
+    const { T } = await boot('');
+    const fd = fakeDesktop({ home: '/Users/pat', files: ['/opt/homebrew/bin/gws'], answers: () => '{}' }); let now = 0, most = 0;
+    const spawn = fd.childProcess.spawn;
+    fd.childProcess.spawn = (...a) => { most = Math.max(most, ++now); const p = spawn(...a), on = p.on; p.on = (ev, cb) => on(ev, ev === 'close' ? c => { now--; cb(c); } : cb); return p; };
+    T.platform.setDesktop(fd); await T.platform.initGws();
+    await Promise.all(Array.from({ length: 60 }, () => T.platform.run(['tasks', 'tasks', 'list'])));
+    check(most <= 16 && now === 0 && fd.spawned.length >= 60, 'gws: never more than 16 at once, and all of them run (most: ' + most + ')');
+    await T.platform.run(['drive', 'files', 'get', '-o', '/tmp/tasker-x/file']);
+    check(fd.spawned.at(-1).opts?.cwd === '/tmp/tasker-x', 'gws: a download runs in the folder it writes to');
+  }
   // ---------- signing in from inside Tasker: from then on gws runs with Tasker's profile
   {
     const { T, errors } = await boot('');

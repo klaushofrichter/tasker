@@ -166,6 +166,8 @@ function fakeGoogle({ user = 'tester@example.com', lists = [] } = {}) {
         if (a.recurrenceRule && !t.rule) throw tool('The task is not recurring. Making a non-recurring task recurring is not supported; the user can make it repeat in the Google Tasks app.');
         if (a.recurrenceRule && !a.updateSeries) throw tool('recurrenceRule requires updateSeries to be true.');
         if (a.updateSeries && t.rule && t.completed) throw tool('Cannot update the recurrence series through a completed task. Call update_task with the taskId of an uncompleted occurrence of the series, or call uncomplete_task first.');
+        { const end = a.recurrenceRule?.endDate, day = a.scheduledDate || t.scheduledDate;   // (Google checks this since December 2026)
+          if (end && end < day) throw tool(`recurrenceRule.endDate (${end}) must not be before scheduledDate (${day}).`); }
         if (a.scheduledDate === '' && t.rule) throw tool('A recurring task must have a scheduled date.');
         const date = a.scheduledDate !== undefined ? a.scheduledDate : t.scheduledDate;
         if (a.scheduledTime && !date) throw tool('Cannot set scheduledTime on a task without a scheduled date. Set scheduledDate first, or provide scheduledDate in the same request.');

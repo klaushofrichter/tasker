@@ -12,6 +12,7 @@ eq(R.norm('FREQ=YEARLY;INTERVAL=2;UNTIL=20300101'), 'FREQ=YEARLY;INTERVAL=2;UNTI
 eq(R.norm('FREQ=MONTHLY;BYMONTHDAY=-1'), 'FREQ=MONTHLY;BYMONTHDAY=-1', 'the last day of the month');
 eq(R.norm('FREQ=HOURLY'), null, 'an unknown frequency is no rule');
 eq(R.norm(''), null, 'no rule');
+eq(R.norm('FREQ=DAILY;UNTIL=20261231T235959Z'), 'FREQ=DAILY;UNTIL=20261231', 'UNTIL with a time, as iCalendar has it: its day');
 eq(R.parse('FREQ=WEEKLY;BYDAY=MO;COUNT=3;UNTIL=20270101').until, undefined, 'COUNT wins over UNTIL (Google allows one end)');
 
 // ---- Google's form, both ways

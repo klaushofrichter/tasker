@@ -36,6 +36,16 @@ const titles = ts => ts.map(t => t.title).sort();
     eq((await rows(s2, recs2)).map(x => x.listId === C), [true], 'a task on its way into a deleted list stays where it was');
   }
 
+  // ---------- a file that could not be written: the change is not kept in memory, to be made twice
+  {
+    let json = null, full = false;
+    const s = E.localStore({ read: async () => json && JSON.parse(json), write: async d => { if (full) throw new Error('ENOSPC'); json = JSON.stringify(d); } });
+    const A = (await s.insertList('A')).id, { records } = E.create({}, task({ title: 'Once' }, A));
+    full = true; const r1 = await E.push(records, s); full = false;
+    const r2 = await E.push(r1.records, s);
+    eq([r1.results[0].ok, r2.results[0].ok, titles(await all(s))], [false, true, ['Once']], 'a new task whose write failed is there once after the next try');
+  }
+
   // ---------- a change of two calls whose second one fails is not sent twice
   {
     const s = store(), A = (await s.insertList('A')).id, B = (await s.insertList('B')).id;

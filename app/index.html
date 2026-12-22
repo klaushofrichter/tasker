@@ -39,7 +39,6 @@ header{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;backg
 .chip.dlate{box-shadow:inset 0 0 0 1.5px var(--late-ink)}
 .chip.has{font-weight:800}.chip.has:not([aria-pressed=true]){color:var(--ink)}.chip.srch svg{vertical-align:-1px;margin-right:5px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.chip[aria-pressed=true]:hover{background:var(--ink);color:var(--bg)}
 .chip .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--hover);color:var(--ink);font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
 .chip[aria-pressed=true] .n{background:color-mix(in srgb,var(--bg) 22%,transparent);color:var(--bg)}
 .chip.late .n,.chip.late[aria-pressed=true] .n{background:#c2410c;color:#fff}
@@ -634,8 +633,16 @@ const shownPath = name => '~/.config/tasker' + (S.trying ? '/sample' : '') + '/'
 const inFiles = () => !!DIR || S.appLook;
 /* Files in ~/.config/tasker when installed; this browser's storage otherwise. */
 async function readJSON(name, fallback) {
-  try { const raw = DIR ? await desktop.fs.readFile(`${DIR}/${name}`, 'utf8') : localStorage.getItem(lsKey(name)); return raw ? JSON.parse(raw) : fallback; }
-  catch { return fallback; }
+  let raw;
+  try { raw = DIR ? await desktop.fs.readFile(`${DIR}/${name}`, 'utf8') : localStorage.getItem(lsKey(name)); } catch { return fallback; }
+  if (!raw) return fallback;
+  try { return JSON.parse(raw); } catch {}
+  /* Not valid JSON (edited by hand, say): put aside, or the next save would replace it for good. */
+  try {
+    if (DIR) await desktop.fs.rename(`${DIR}/${name}`, `${DIR}/${name}.damaged`); else localStorage.setItem(lsKey(name + '.damaged'), raw);
+    if (name !== 'google-cache.json') S.info = `${name} is damaged and could not be read, so Tasker started without it. It is kept as ${name}.damaged.`;
+  } catch {}
+  return fallback;
 }
 const WRITES = new Map();   // file -> its last write
 function writeJSON(name, value) {
@@ -754,10 +761,10 @@ function resolveFilters() {
 const nPending = () => Object.keys(S.records).length;
 /* The unsynced changes by name, the latest first: up to five, then how many more (the tooltips of Discard and Sync). */
 const CHANGE_WORD = { create: 'new', update: 'changed', delete: 'deleted', list: 'new list', dellist: 'list deleted' };
+const recTitle = r => S.tasks.find(t => t.key === r.key)?.title ?? r.changes?.title ?? r.base?.title ?? '';
 function changeLines(max = 5) {
   const recs = Object.values(S.records).reverse().sort((a, b) => (b.at || 0) - (a.at || 0));
-  const name = r => r.kind === 'list' ? r.changes.title : r.kind === 'dellist' ? lname(S.remoteLists.find(l => l.id === r.listId) || { title: '' })
-    : S.tasks.find(t => t.key === r.key)?.title ?? r.changes?.title ?? r.base?.title ?? '';
+  const name = r => r.kind === 'dellist' ? lname(S.remoteLists.find(l => l.id === r.listId) || { title: '' }) : recTitle(r);
   const out = recs.slice(0, max).map(r => `• ${name(r) || '(untitled)'} (${CHANGE_WORD[r.kind] || r.kind})`);
   if (recs.length > max) out.push(`…and ${recs.length - max} more`);
   return out.join('\n');
@@ -782,13 +789,23 @@ function recompute() {
    gws gets the full environment (read once with `set`) plus Tasker's settings. */
 let WIN_ENV = null;
 function gwsSpawn(args, env = ENV) {
-  if (PLATFORM !== 'win32') return desktop.childProcess.spawn('/usr/bin/env', [...env, GWS, ...args]);
+  /* gws writes a file (-o) only inside the folder it runs in. */
+  const o = args.indexOf('-o'), cwd = o < 0 ? {} : { cwd: args[o + 1].replace(/[\\/][^\\/]*$/, '') };
+  if (PLATFORM !== 'win32') return desktop.childProcess.spawn('/usr/bin/env', [...env, GWS, ...args], cwd);
   const extra = Object.fromEntries(env.map(e => [e.slice(0, e.indexOf('=')), e.slice(e.indexOf('=') + 1)]));
-  return desktop.childProcess.spawn(GWS, args, { env: { ...WIN_ENV, ...extra } });
+  return desktop.childProcess.spawn(GWS, args, { env: { ...WIN_ENV, ...extra }, ...cwd });
 }
 const parseSet = out => Object.fromEntries(out.split(/\r?\n/).map(l => l.match(/^([^=\s][^=]*)=(.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
+/* The desktop app lets Tasker have 32 processes at once (its menu and menu-bar item count too) and
+   refuses the next one. A refresh starts up to three per list, so they take turns. */
+const MAX_PROCS = 16, WAITING = [];
+let PROCS = 0;
+async function inTurn(fn) {
+  if (PROCS >= MAX_PROCS) await new Promise(r => WAITING.push(r)); else PROCS++;
+  try { return await fn(); } finally { const next = WAITING.shift(); if (next) next(); else PROCS--; }
+}
 function run(args) {
-  return new Promise((resolve, reject) => {
+  return inTurn(() => new Promise((resolve, reject) => {
     let out = '', err = '', done = false;
     const p = gwsSpawn(args);
     p.stdout.on('data', c => out += c);
@@ -799,7 +816,7 @@ function run(args) {
       if (code === 0) resolve(out);
       else reject(new Error(gwsText(err + out) || `gws exited with code ${code}`));
     });
-  });
+  }));
 }
 /* Tasker's own gws profile, apart from the user's everyday gws login. */
 const profileDir = async () => (await desktop.os.homedir()) + '/.config/gws-tasker';
@@ -824,7 +841,7 @@ async function curlPost(url, headers, body) {
   const cfg = [`url = ${curlQ(url)}`, 'request = "POST"', 'silent', 'show-error', 'max-time = 60', ...headers.map(h => `header = ${curlQ(h)}`), `data-binary = ${curlQ(body)}`, `write-out = ${curlQ('\n%{http_code}')}`].join('\n') + '\n';
   const curl = PLATFORM === 'win32' ? 'curl.exe' : '/usr/bin/curl';
   let r;
-  try { r = await desktop.childProcess.exec(`${curl} -K -`, { input: cfg, timeout: 70000 }); }
+  try { r = await inTurn(() => desktop.childProcess.exec(`${curl} -K -`, { input: cfg, timeout: 70000 })); }
   catch (e) { throw unavailable('curl could not run: ' + e.message); }
   const out = r.stdout || '', i = out.lastIndexOf('\n');
   const status = +out.slice(i + 1).trim() || 0;
@@ -922,6 +939,9 @@ const googleApi = () => S.sample ? sapi : gapi;
 const signInEnded = m => /invalid_grant|expired or revoked|invalid_rapt/i.test(m || '');
 const isLocal = () => SET.backend === 'local';
 const googleBusy = () => !isLocal() && (S.syncRun || S.syncing);   // a sync with Google is running
+const working = () => !!(S.syncRun || S.syncing || S.loading);   // any sync, save or refresh, with sync off too
+/* Says so, and answers true, while Tasker reads or writes Google. */
+function busyNow() { if (!googleBusy() && !S.loading) return false; toast('Wait until Tasker has finished with Google', $('#syncBtn')); return true; }
 const api = () => isLocal() ? localStore() : googleApi();
 
 /* Where gws is: the usual install folders first (an app doesn't get the PATH of your shell), then
@@ -933,30 +953,32 @@ const GWS_INSTALL = {
   linux: 'Install it with npm install -g @googleworkspace/cli, or with Homebrew, or put the gws program from github.com/googleworkspace/cli/releases in ~/.local/bin',
   win32: 'Install it with npm install -g @googleworkspace/cli, or put gws.exe from github.com/googleworkspace/cli/releases in a folder on your PATH',
 };
+const fileThere = p => desktop.fs.exists(p).catch(() => false);
+const cmdOut = async cmd => (await desktop.childProcess.exec(cmd).catch(() => null))?.stdout || '';
+/* A program's path as the login shell knows it (a shell may print other lines too), or undefined. */
+async function shellFind(name, shells) {
+  for (const sh of shells) { const p = (await cmdOut(`${sh} "command -v ${name}"`)).split('\n').map(l => l.trim()).filter(l => l.startsWith('/')).pop(); if (p) return p; }
+}
 async function findGws() {
-  const home = await desktop.os.homedir(), exists = p => desktop.fs.exists(p).catch(() => false);
-  const out = async cmd => (await desktop.childProcess.exec(cmd).catch(() => null))?.stdout || '';
+  const home = await desktop.os.homedir();
   if (PLATFORM === 'win32') {
     const npm = `${home}/AppData/Roaming/npm`;
-    for (const p of [npm + NPM_GWS + '.exe', `${home}/.cargo/bin/gws.exe`]) if (await exists(p)) return p;
-    for (const p of (await out('where gws')).split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
+    for (const p of [npm + NPM_GWS + '.exe', `${home}/.cargo/bin/gws.exe`]) if (await fileThere(p)) return p;
+    for (const p of (await cmdOut('where gws')).split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
       if (/\.exe$/i.test(p)) return p;
       const exe = p.replace(/[\\/][^\\/]+$/, '') + NPM_GWS + '.exe';   // gws.cmd from npm: its program
-      if (await exists(exe)) return exe;
+      if (await fileThere(exe)) return exe;
     }
   } else {
     const dirs = PLATFORM === 'linux'
       ? [`${home}/.local/bin`, `${home}/.cargo/bin`, '/home/linuxbrew/.linuxbrew/bin', `${home}/.npm-global/bin`, '/usr/local/bin', '/usr/bin']
       : ['/opt/homebrew/bin', '/usr/local/bin', `${home}/.cargo/bin`];
     let p = null;
-    for (const d of dirs) if (await exists(d + '/gws')) { p = d + '/gws'; break; }
-    if (!p) for (const sh of PLATFORM === 'linux' ? ['bash -lc', 'bash -ic'] : ['/bin/zsh -lc']) {
-      p = (await out(`${sh} "command -v gws"`)).split('\n').map(l => l.trim()).filter(l => l.startsWith('/')).pop();
-      if (p) break;
-    }
+    for (const d of dirs) if (await fileThere(d + '/gws')) { p = d + '/gws'; break; }
+    p ||= await shellFind('gws', PLATFORM === 'linux' ? ['bash -lc', 'bash -ic'] : ['/bin/zsh -lc']);
     if (p) {
       const real = await desktop.fs.realpath(p).catch(() => p);
-      if (real.endsWith('/run.js') && await exists(real.replace(/run\.js$/, 'bin/gws'))) return real.replace(/run\.js$/, 'bin/gws');
+      if (real.endsWith('/run.js') && await fileThere(real.replace(/run\.js$/, 'bin/gws'))) return real.replace(/run\.js$/, 'bin/gws');
       return p;
     }
   }
@@ -965,7 +987,7 @@ async function findGws() {
 
 async function initGws() {
   if (S.sample || GWS) return;
-  if (PLATFORM === 'win32' && !WIN_ENV) WIN_ENV = parseSet((await desktop.childProcess.exec('set').catch(() => null))?.stdout || '');
+  if (PLATFORM === 'win32' && !WIN_ENV) WIN_ENV = parseSet(await cmdOut('set'));
   GWS = await findGws();
   const dir = await profileDir();
   if (await desktop.fs.exists(dir + '/credentials.enc').catch(() => false)) ENV = profileEnv(dir);
@@ -1106,9 +1128,15 @@ function setProg(p) {
   S.prog = p; const gb = $('#syncBtn');
   gb.style.setProperty('--p', String(p ?? 0)); gb.classList.toggle('det', googleBusy() && p != null);
 }
+/* The first step of a sync that sends: Google is read, shown on the Google button. */
+async function readFirst(mode) {
+  S.syncRun = true; setProg(.03); render();
+  try { return await refresh(mode); } finally { S.syncRun = false; }
+}
 async function sync() {
   if (S.firstRun) return false;   // the welcome choice comes first
   if (S.syncing || S.loading) return;
+  endInline();
   /* Nothing to send: only a refresh, but it shows on the Google button (Sync was pressed). */
   if (!nPending()) {
     if (S.needsAccess) return false;
@@ -1116,9 +1144,7 @@ async function sync() {
     S.syncRun = true; render();
     try { return await refresh('manual'); } finally { S.syncRun = false; render(); }
   }
-  S.syncRun = true; setProg(.03); render();
-  let ok;
-  try { ok = await refresh('sync'); } finally { S.syncRun = false; }
+  const ok = await readFirst('sync');
   if (!ok || S.conflicts.length) { setProg(null); render(); return; }     // the dialog continues with push()
   setProg(.15);
   await push();
@@ -1128,9 +1154,8 @@ async function sync() {
    synced yet). Changed in Google too: the conflict dialog, whose Apply and sync sends this task only. */
 async function syncTask(key) {
   if (S.firstRun || isLocal() || S.syncing || S.loading || S.syncRun || S.needsAccess) return;
-  S.syncRun = true; setProg(.03); render();
-  let ok;
-  try { ok = await refresh('auto'); } finally { S.syncRun = false; }
+  endInline();
+  const ok = await readFirst('auto');
   if (ok && S.conflicts.some(c => c.key === key)) { setProg(null); render(); return openConflicts(key); }
   if (!ok || !S.records[key]) { setProg(null); render(); if (ok) toast('This task has nothing to sync', $('#syncBtn')); return; }
   setProg(.15);
@@ -1145,7 +1170,16 @@ async function push(only) {
   S.syncRun = true;
   try { await pushRun(only); } finally { S.syncRun = false; setProg(null); render(); }
 }
-async function pushRun(only) {   // only: some of the records (one task's); all of them by default
+/* Windows left open during a sync (⌘S, an agent's) follow the ids it changed: a list or task made
+   here has Google's id from then on. */
+function followIds({ made, results }) {
+  if (Object.keys(made).length) {
+    for (const o of document.querySelectorAll('#fList option, #lmPick option')) if (made[o.value]) o.value = made[o.value];
+    if (feOpen) { for (const f of FD) f.lists = f.lists.map(x => made[x] || x); for (const b of document.querySelectorAll('#feLists [data-lid]')) if (made[b.dataset.lid]) b.dataset.lid = made[b.dataset.lid]; }
+  }
+  for (const x of [S.editing, DUE_FOR]) { const to = x && results.find(r => r.key === x.key)?.to; if (to) x.key = to; }
+}
+async function pushRun(only) {   // only: some of the records (one task's); all of them by default. push() renders at the end
   S.syncing = true; S.error = null; render();
   const snap = only || S.records;
   if (S.prog == null) setProg(.15);                     // continued from the conflict dialog
@@ -1159,6 +1193,7 @@ async function pushRun(only) {   // only: some of the records (one task's); all 
   if (FILTERS.some(f => f.lists.some(x => r.made[x]))) {
     FILTERS = relist(x => r.made[x] || x); saveFilters().catch(() => {});
   }
+  followIds(r);
   /* The task shown in the details stays selected under the key it has from now on. */
   const to = r.results.find(x => x.key === S.sel)?.to;
   if (to) { if (S.anchor === S.sel) S.anchor = to; S.sel = to; }
@@ -1170,10 +1205,11 @@ async function pushRun(only) {   // only: some of the records (one task's); all 
   setProg(1);
   if (fails.length) S.error = `${plural(fails.length, 'change')} could not be ${isLocal() ? 'saved' : 'synced'} and ${fails.length === 1 ? 'is' : 'are'} kept for the next ${isLocal() ? 'try' : 'sync'}. ${fails[0].error}`;
   else if (!isLocal()) toast(`Synced ${plural(r.results.length, 'change')}`, $('#syncBtn'));   // a short note, nothing to acknowledge
-  render();
 }
 
 /* ---------- local edits ---------- */
+/* Everything that shows tasks. */
+function redraw() { render(); updateTray(); if ($('#lsheet').classList.contains('open')) renderLoad(); }
 /* Every edit goes through here. While a sync with Google runs, none is taken: an edit to a task
    being sent would come back as a conflict with itself at the refresh that follows. With sync off
    edits go on during a save; what is left to save afterwards is worked out by E.settle. */
@@ -1183,11 +1219,13 @@ function setRecords(recs) {
   /* A selected task an edit removed (deleted, or a new one reverted) is no longer selected. */
   if (S.sel && !findTask(S.sel)) S.sel = null;
   for (const k of S.picked) if (!findTask(k)) S.picked.delete(k);
-  render(); updateTray(); if ($('#lsheet').classList.contains('open')) renderLoad();
+  redraw();
   if (isLocal() && nPending()) queueMicrotask(saveLocal);
 }
 /* With tasks stored on this Mac there is nobody else to sync with: changes are written straight away. */
 async function saveLocal() { if (isLocal() && nPending() && !S.syncing && !S.loading && S.records !== S.failedRecords) await push(); }
+/* Waits until no sync with Google runs, for changes that must not be refused (see setRecords). */
+const googleIdle = async () => { while (googleBusy()) await new Promise(r => setTimeout(r, 200)); };
 function setDone(t, done) { setRecords(E.edit(S.records, t, { ...t, status: done ? 'completed' : 'needsAction' })); }
 /* The Delete button in the details, after a confirmation. With Google sync on the task is hidden
    at once and deleted at the next sync (Discard brings it back until then); a repeating task can
@@ -1289,15 +1327,24 @@ function plain(md) {
 /* ---------- rendering ---------- */
 /* Dates name the year only when it isn't this year. */
 const yearOpt = k => keyDate(k).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' };
-const fmtLong = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...yearOpt(k) });
-const fmtShort = k => keyDate(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...yearOpt(k) });
+/* Dates and times as text, remembered: the browser makes a formatter for each call, which was most
+   of the time a long list took to draw. The current year is part of the key (yearOpt). */
+const DATE_TEXTS = new Map();
+const remembered = (kind, make) => k => {
+  const id = `${kind} ${new Date().getFullYear()} ${k}`; let s = DATE_TEXTS.get(id);
+  if (s === undefined) { if (DATE_TEXTS.size > 5000) DATE_TEXTS.clear(); DATE_TEXTS.set(id, s = make(k)); }
+  return s;
+};
+const fmtLong = remembered('long', k => keyDate(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...yearOpt(k) }));
+const fmtShort = remembered('short', k => keyDate(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...yearOpt(k) }));
+const fmtWeekday = remembered('weekday', k => keyDate(k).toLocaleDateString(undefined, { weekday: 'long' }));
 function dayName(k) {
   const t = todayKey();
   if (k === t) return 'Today';
   if (k === addDays(t, 1)) return 'Tomorrow';
   if (k === addDays(t, -1)) return 'Yesterday';
   const diff = (keyDate(k) - keyDate(t)) / 864e5;
-  if (diff > 1 && diff < 7) return keyDate(k).toLocaleDateString(undefined, { weekday: 'long' });
+  if (diff > 1 && diff < 7) return fmtWeekday(k);
   return fmtShort(k);
 }
 /* By place. Within a day: tasks placed by their deadline, then those with a time, in time order. */
@@ -1305,7 +1352,7 @@ const byDue = (a, b) => (placeOf(a) || '9999').localeCompare(placeOf(b) || '9999
 /* The tasks a filter shows, with the next occurrences of repeating tasks (E.upcoming). */
 const visible = () => { const f = curF(); return [...S.tasks, ...S.upcoming].filter(t => matchF(f, t)).sort(byDue); };
 const findTask = key => S.tasks.find(x => x.key === key) || S.upcoming.find(x => x.key === key);
-const fmtTime = hm => { const [h, m] = hm.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+const fmtTime = remembered('time', hm => { const [h, m] = hm.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); });
 const repeatText = r => E.R.text(r, fmtShort);
 /* A repeat that has ended with this occurrence (how Google stops one) counts as none. */
 const repeats = t => !!t.repeat && (!dueOf(t) || !!E.R.next(t.repeat, dueOf(t)));
@@ -1339,9 +1386,9 @@ const arrowBtns = (due, tk) => `<span class="qa ar">${ARROWS.map(([n, sign, what
   const to = addDays(due, n), k = to < tk ? tk : to, say = to < tk ? 'To today' : what;
   return `<button type="button" data-mv="${k}" aria-label="${say}" title="${say}: ${esc(fmtLong(k))}">${sign}</button>`; }).join('')}</span>`;
 /* What every row of one render shares: today and the quick-move buttons (the arrows, once per day). */
-function rowCtx(ck) {
+function rowCtx() {
   const tk = todayKey();
-  return { ck, tk, ar: new Map(),
+  return { ck: conflictKeys(), tk, ar: new Map(),
     /* Quick moves, counted from today: an overdue task +0 (today), +1, +2 or +7; one due today the same without +0. */
     late: moveBtns(tk, [0, 1, 2, 7], 'mv', '', ''), today: moveBtns(tk, [1, 2, 7], 'mv', '', '') };
 }
@@ -1376,6 +1423,7 @@ function toolbarTips() {
   $('#addBtn').title = `New task (${keyName('N')}): due today unless you pick another day.`;
   $('#acct').title = S.trying ? 'Sample tasks: made-up tasks to try Tasker with; nothing reaches Google.' : isLocal() ? `Google sync is off: your tasks are kept on ${here()}.` : S.account ? `Signed in to Google Tasks as ${S.account}.` : '';
 }
+let chipFrame = 0;
 function render() {
   document.body.classList.toggle('gsync', googleBusy());
   document.body.classList.toggle('first', S.firstRun && !S.needsAccess);
@@ -1387,7 +1435,8 @@ function render() {
     return `<button class="chip${c.overdue ? ' late' : ''}${c.deadline ? ' dlate' : ''}" data-f="${esc(f.id)}" aria-pressed="${f.id === F.id}" title="${esc(filterTip(f, c))}">${esc(f.name)}${c.due ? `<span class="n" aria-label="${c.due} due">${c.due}</span>` : ''}</button>`;
   }).join('') + `<button class="chip srch" id="searchChip" aria-pressed="${F.id === SEARCH_ID}" title="${S.search ? `Search: ${esc(S.search)}. Click to change the words.` : `Search the titles and descriptions of all tasks (${keyName('F')})`}">${SEARCH_ICON}Search</button>`;
   markFilters();
-  $('#filters [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); filterEdges();
+  /* Once per frame: it needs the layout, and a sync renders several times in a row. */
+  chipFrame ||= requestAnimationFrame(() => { chipFrame = 0; $('#filters [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); filterEdges(); });
   const np = nPending();
   /* Google mode: Sync is always there; a dot marks that a sync is needed (local changes, or Google
      changed since the last sync, as found by the background check). */
@@ -1405,7 +1454,7 @@ function render() {
   gb.setAttribute('aria-label', googleBusy() ? 'Syncing with Google' : np ? `Sync ${plural(np, 'change')} with Google` : need ? 'Sync needed' : 'Sync with Google');
   gb.disabled = $('#discard').disabled = S.syncing || S.loading;
   $('#briefBtn').hidden = !briefOn();
-  const items = visible(), tk = todayKey(), ck = conflictKeys();
+  const items = visible(), tk = todayKey();
   let html = '';
   if (S.sample && !S.appLook) html += `<div class="note"><span><b>Sample tasks.</b> Install Tasker as an app from the Claude desktop app to see and edit your Google Tasks.</span><span id="inst"></span></div>`;
   if (S.trying) html += `<div class="note"><span><b>You're trying Tasker with sample tasks.</b> Change anything you like: your own tasks and settings are not touched, and nothing is sent to Google.</span><button class="btn pri" id="startUsing">Start using Tasker</button></div>`;
@@ -1422,7 +1471,7 @@ function render() {
     <button type="button" class="wopt" data-start="sample"><b>Try it with sample tasks</b><span>Look around with made-up tasks first. When you're done, choose where your own tasks live.</span></button></div>`;
   if (!items.length && !S.loading && !S.needsAccess && !S.firstRun) html += F.id === SEARCH_ID ? `<div class="empty"><b>Nothing matches “${esc(S.search)}”</b>Click Search to change the words.</div>` : `<div class="empty"><b>Nothing in ${esc(F.name)}</b>${S.lastLoad || S.sample ? 'Press + to add a task.' : ''}</div>`;
   /* Rows by day: each task's place (byDue sorts them); tasks without one last, under "Without Due Date". */
-  const rc = rowCtx(ck);
+  const rc = rowCtx();
   const groups = new Map();
   for (const t of items) { const k = placeOf(t) || 'none'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
   for (const [k, ts] of groups) {
@@ -1786,7 +1835,7 @@ function renderDetail() {
      each one's quick moves. */
   const dlTag = movable(t) && extrasOk() ? ['button type="button"', 'button', ' duebtn', '. Click to change it'] : ['span', 'span', '', ''];   // a click opens the date window
   const deadline = t.deadline ? `<${dlTag[0]} class="pill dlp${dlTag[2]}${dlClass(t, tk)}${dot('deadline')}" id="dDl" title="Deadline: ${esc(fmtLong(t.deadline))}${dlNote(t, tk) ? ' · ' + esc(dlNote(t, tk)) : ''}${dlTag[3]}"${dlTag[2] && ' aria-haspopup="dialog"'}>${FLAG_ICON} ${esc(fmtShort(t.deadline))}</${dlTag[1]}>` : '';
-  const moves = quickMoves(t, k, rowCtx(new Set())) + deadlineMoves(t, tk);
+  const moves = quickMoves(t, k, rowCtx()) + deadlineMoves(t, tk);
   /* In conflict: said here, with Align (the due date to the deadline, unless that day has passed). */
   const dwarn = !conflict(t) ? '' : `<div class="dwarn"><span><b>Deadline before due date</b>Due ${esc(fmtShort(k))}, deadline ${esc(fmtShort(t.deadline))}${t.deadline < tk ? ', which has passed' : ''}.</span>${t.deadline < tk ? '' : `<button type="button" class="btn" id="dAlign" title="Set the due date to the deadline, ${esc(fmtShort(t.deadline))}">Align</button>`}</div>`;
   const files = (t.extra?.attachments || []).map(a => `<a class="srcl" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open in Google Drive">${LINK_ICON}<span><b>Attached file</b><small>${esc(a.url)}</small></span></a>`).join('');
@@ -1888,25 +1937,31 @@ $('#cfAllMine').onclick = () => { for (const c of S.conflicts) CF.keep[c.key] = 
 $('#cfAllGoogle').onclick = () => { for (const c of S.conflicts) CF.keep[c.key] = false; renderConflicts(); };
 $('#cfLater').onclick = () => $('#csheet').classList.remove('open');
 $('#cfApply').onclick = async () => {
+  if (busyNow()) return;   // an agent's sync, a refresh from the menu bar
   $('#csheet').classList.remove('open');
-  const recs = E.resolve(S.records, S.conflicts, CF.keep);
-  S.conflicts = []; setRecords(recs);
-  if (typeof CF.andSync === 'string') { if (S.records[CF.andSync]) await push(taskRecs(CF.andSync)); }   // G: this task only
-  else if (CF.andSync && nPending()) await push();
+  /* Only what the dialog showed is resolved: a refresh meanwhile may have found more, shown next. */
+  const shown = S.conflicts.filter(c => c.key in CF.keep), to = {}, recs = E.resolve(S.records, shown, CF.keep, to);
+  let next = to[CF.andSync] || CF.andSync;   // deleted in Google and kept: it is a new task now, under a new key
+  if (typeof next === 'string' && !recs[next]) next = '';
+  S.conflicts = S.conflicts.filter(c => !shown.includes(c)); setRecords(recs);
+  if (S.conflicts.length) return openConflicts(next);
+  if (typeof next === 'string') { if (S.records[next]) await push(taskRecs(next)); }   // G: this task only
+  else if (next && nPending()) await push();
 };
 
 /* ---------- task editor sheet ---------- */
 let savedRange = null;
+const listOptions = ls => ls.map(l => `<option value="${esc(l.id)}">${esc(lname(l))}${l.pending ? ' (new)' : ''}</option>`).join('');
 function openSheet(t) {
   if (S.firstRun) return false;   // the welcome choice comes first
-  S.editing = t || null;
+  S.editing = t ? { ...t } : null;   // (its key may change: followIds)
   $('#shTitle').textContent = t ? 'Edit task' : 'New task';
   $('#save').textContent = t ? 'Save' : 'Add task';
   $('#fSync').hidden = isLocal();
   $('#fTitle').value = t?.title || '';
   $('#fDue').value = t ? (dueOf(t) || '') : todayKey();
   const lists = shownLists();
-  $('#fList').innerHTML = lists.map(l => `<option value="${esc(l.id)}">${esc(lname(l))}${l.pending ? ' (new)' : ''}</option>`).join('') + `<option value="${NEW_LIST}">New list…</option>`;
+  $('#fList').innerHTML = listOptions(lists) + `<option value="${NEW_LIST}">New list…</option>`;
   $('#fNewList').value = ''; $('#fNewList').hidden = true;
   const f = curF();
   $('#fList').value = t?.listId || (f.lists.length === 1 ? f.lists[0] : (lists.find(l => lname(l) === 'Current') || lists[0])?.id) || '';
@@ -1914,7 +1969,6 @@ function openSheet(t) {
   S.notesShown = $('#fNotes').innerHTML;
   $('#fTime').value = t?.time || '';
   $('#fDeadline').value = t?.deadline || '';
-  RP = { rule: t?.repeat || null };
   fillRepeat(t?.repeat || '');
   $('#rpBox').hidden = true;
   extrasUi();
@@ -1931,7 +1985,6 @@ const onGoogle = () => !isLocal() && !S.sample;
 const extrasOk = () => !onGoogle() || S.mcp?.ok !== false;
 const { DAYS: DAYS2, dow: dowOf } = E.R;   // rule day codes; weekday of a date key (0 = Monday)
 const dayLong = i => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'long' });   // 2024-01-01 was a Monday
-let RP = { rule: null };
 /* Repeat choices for the date in the editor, as rules; the task's own rule if it's none of them. */
 function repeatChoices(k) {
   const d = keyDate(k).getDate(), w = Math.ceil(d / 7), last = d + 7 > new Date(keyDate(k).getFullYear(), keyDate(k).getMonth() + 1, 0).getDate();
@@ -2023,7 +2076,7 @@ $('#fDue').addEventListener('change', () => {
   if (!$('#fDue').value) $('#fTime').value = '';
   extrasUi();
 });
-$('#fRepeat').addEventListener('change', () => { if ($('#fRepeat').value === 'custom') openCustom(RP.rule || null); else $('#rpBox').hidden = true; if (chosenRepeat()) $('#fDeadline').value = ''; extrasUi(); });
+$('#fRepeat').addEventListener('change', () => { if ($('#fRepeat').value === 'custom') openCustom(S.editing?.repeat); else $('#rpBox').hidden = true; if (chosenRepeat()) $('#fDeadline').value = ''; extrasUi(); });
 $('#rpBox').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); extrasUi(); } });
 $('#rpBox').addEventListener('change', () => { customUi(); extrasUi(); });
 $('#rpBox').addEventListener('input', () => { customUi(); });
@@ -2096,7 +2149,7 @@ function openLists(mode) {
   $('#lmOk').textContent = del ? 'Delete list' : 'Create list';
   if (del) {
     const ls = deletableLists();
-    $('#lmPick').innerHTML = ls.map(l => `<option value="${esc(l.id)}">${esc(lname(l))}${l.pending ? ' (new)' : ''}</option>`).join('');
+    $('#lmPick').innerHTML = listOptions(ls);
     $('#lmPick').value = ls.find(l => l.id === findTask(S.sel)?.listId)?.id || ls[0]?.id || '';
     lmText();
   } else {
@@ -2139,7 +2192,8 @@ $('#fNotes').addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); showLink(); }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'u') e.preventDefault();   // no underline: Google's apps show plain text
 });
-$('#fNotes').addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+/* Pasted as plain text, in the edit window and in the details (edited in place). */
+document.addEventListener('paste', e => { if (!e.target.closest?.('#fNotes, #detail .notes.ed')) return; e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
 
 /* ---------- filter editor ---------- */
 let FD = [], FSel = null, feOpen = false;   // the editor is open: the window previews its draft
@@ -2210,7 +2264,7 @@ $('#fform').addEventListener('submit', async e => {
   e.preventDefault();
   for (const f of FD) { f.name = f.name.trim().slice(0, MAX_FILTER_NAME) || 'Untitled'; f.words = (f.words || '').split(',').map(w => w.trim()).filter(Boolean).join(', '); if (!f.words) delete f.words; }
   FILTERS = FD; S.filter = FSel;
-  try { await saveFilters(); feOpen = false; $('#fsheet').classList.remove('open'); try { localStorage.setItem('tasker.filter', S.filter); } catch {} render(); updateTray(); appMenu(); }
+  try { await saveFilters(); feOpen = false; $('#fsheet').classList.remove('open'); setFilter(S.filter); updateTray(); appMenu(); }
   catch (err) { $('#feMsg').textContent = 'Not saved: ' + err.message; }
 });
 
@@ -2391,9 +2445,12 @@ async function clearSample() {
 /* Sample tasks live in their own folder (~/.config/tasker/sample) with their own filters and
    settings, on this Mac only; Tasker's real files are not read or written until Start Using. */
 async function trySample(asked) {
-  if (S.trying) return;
+  /* Not during a sync or refresh: it would end on the sample tasks, and what it sent would still
+     count as unsynced in Tasker's own files, to be sent again. */
+  if (S.trying || busyNow()) return;
   if (!asked && !(await ask('Try Tasker with sample tasks?', 'Tasker switches to made-up tasks you can change freely. Your own tasks, filters and settings stay as they are, and nothing is sent to Google. Start Using Tasker (File menu) brings you back.',
     [{ label: 'Cancel', value: false }, { label: 'Try sample tasks', value: true, pri: true }]))) return;
+  if (busyNow()) return;
   const theme = SET.theme;
   await clearSample();
   S.trying = true; S.firstRun = false; if (ROOT) DIR = `${ROOT}/sample`;
@@ -2409,7 +2466,7 @@ async function trySample(asked) {
    own tasks; someone new chooses where tasks live. choice: 'back', 'google' or 'local' (asks if left out). */
 async function startUsing(choice) {
   if (!S.trying) return;
-  const before = await (async () => { const t = S.trying; S.trying = false; const r = await hasRealData(); S.trying = t; return r; })();
+  const before = await hasRealData();
   choice ||= await ask('Start using Tasker?', before
       ? 'The sample tasks are deleted and your own tasks, filters and settings come back.'
       : 'The sample tasks are deleted. Where should your tasks live? You can change this later in Settings.',
@@ -2503,7 +2560,6 @@ const MENU_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" s
 function platformLook() {
   document.body.classList.toggle('notmac', !isMac());
   for (const el of document.querySelectorAll('[title*="⌘"]')) el.title = el.title.replace(/⌘/g, isMac() ? '⌘' : 'Ctrl+');
-  for (const el of document.querySelectorAll('.here')) el.textContent = here();
   if (!isMac()) {
     const b = $('#settingsBtn'); b.hidden = false; b.title = 'Menu'; b.setAttribute('aria-label', 'Menu'); b.innerHTML = MENU_ICON;
   }
@@ -2579,6 +2635,7 @@ async function exportToFile() {
     render(); desktop.shell.showItemInFolder(path).catch(() => {});
   } catch (e) { S.error = 'Export failed: ' + e.message; render(); }
 }
+let RS_PICK = 0;   // counts the picks: a slow download gives way to a later one
 let RS = null, RS_DRIVE = null;   // the export picked; Tasker's backups in Drive, as read for this opening
 const backupsShown = () => shownPath('backups');   // where restore backs up (DIR/backups)
 const EXPORT_NAME = /^Tasker \d{4}-\d\d-\d\d-\d\d-\d\d( \(\d+\))?\.json(\.gz)?$/, DRIVE_BACKUP = /^Tasker backup .*\.json\.gz$/;
@@ -2595,7 +2652,7 @@ async function driveBackups(folder) {
 /* The dialog lists shortcuts: the newest exports in Downloads, and the newest backup of each kind
    (made before a restore, and before a sync in Google Drive); "Backups in Google Drive…" lists them all. */
 async function openRestore() {
-  RS = null; $('#rsPrev').innerHTML = ''; $('#rsGo').disabled = true; $('#rsFile').value = '';
+  RS = null; RS_PICK++; $('#rsPrev').innerHTML = ''; $('#rsGo').disabled = true; $('#rsFile').value = '';
   $('#rsMsg').textContent = DIR ? `Your current data is backed up first, to ${backupsShown()}.` : '';
   const list = $('#rsRecent'); list.innerHTML = ''; list.classList.remove('long');
   $('#rsDrive').hidden = !usesDrive();
@@ -2643,14 +2700,16 @@ function restorePlan(google, current, currentLists) {
 async function previewRestore(text, name, error) {
   const r = error ? { error } : readExport(text);
   if (r.error) { RS = null; $('#rsGo').disabled = true; $('#rsPrev').innerHTML = `<div class="rprev bad"><b>${esc(name)}</b><br>${esc(r.error)}</div>`; return; }
-  RS = r.data; RS.plan = null;
+  const d = RS = r.data; RS.plan = null; $('#rsGo').disabled = true;
   const n = Object.keys(RS.state.records).length, cur = nPending(), g = RS.google;
   let tasksPart = '';
   if (g) {
     $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><p class="lsum">Comparing with ${backendName()}…</p></div>`;
-    try { RS.plan = restorePlan(g, await fetchRemote({ completed: true }), S.lists); }
+    let p = null;
+    try { p = restorePlan(g, await fetchRemote({ completed: true }), S.lists); }
     catch (e) { tasksPart = `<p style="margin:8px 0 0;color:var(--acc-ink)">${backendName()} could not be read, so tasks cannot be restored now: ${esc(e.message)}</p>`; }
-    const p = RS.plan;
+    if (RS !== d) return;   // another file was picked meanwhile
+    RS.plan = p;
     if (p) tasksPart = `<label><input type="checkbox" id="rsTasks" ${p.tasks.length ? 'checked' : 'disabled'}><span>${p.tasks.length
       ? `Put back ${plural(p.tasks.length, 'open task')} missing from ${isLocal() ? here() : 'Google'}<small>${isLocal() ? 'Added straight away.' : 'Added here as new tasks; Sync writes them to Google.'}${p.createLists.length ? ` Creates ${plural(p.createLists.length, 'missing list')} ${isLocal() ? `on ${here()}` : 'in Google'} now: ${esc(p.createLists.map(l => l.title).join(', '))}.` : ''} Subtasks come back as ordinary tasks.</small>`
       : `No tasks to put back<small>Every open task in this export is still in ${isLocal() ? 'Tasker' : 'Google Tasks'}.</small>`}</span></label>`;
@@ -2670,6 +2729,7 @@ async function previewRestore(text, name, error) {
 async function restoreTasks(plan) {
   const map = { ...plan.listMap };
   for (const l of plan.createLists) map[l.id] = (await api().insertList(l.title)).id;
+  await googleIdle();
   let recs = S.records;
   const waiting = new Set(Object.values(recs).filter(r => r.kind === 'create').map(r => sig(r.listId, r.changes)));
   const tasks = plan.tasks.filter(t => !waiting.has(sig(map[t.listId], t)));   // restored local data may hold them already
@@ -2678,6 +2738,7 @@ async function restoreTasks(plan) {
   return tasks.length;
 }
 async function applyImport(d) {
+  await googleIdle();
   // the Google sync setting stays as it is: turning it on or off goes through Settings (copy and confirmation)
   FILTERS = fitFilters(d.filters); SET = { ...SETTINGS_DEFAULT, ...d.settings, backend: SET.backend }; S.records = d.state.records; S.conflicts = [];
   await Promise.all([saveFilters(), saveSettings(), writeJSON('state.json', { records: S.records })]);
@@ -2686,18 +2747,19 @@ async function applyImport(d) {
 $('#rsRecent').addEventListener('click', async e => {
   const b = e.target.closest('[data-path],[data-drive]'); if (!b) return;
   document.querySelectorAll('#rsRecent button').forEach(x => x.setAttribute('aria-current', x === b));
-  const name = b.querySelector('span').textContent;
+  const name = b.querySelector('span').textContent, pick = ++RS_PICK, stale = () => pick !== RS_PICK;
   let bytes;
+  RS = null; $('#rsGo').disabled = true;
   if (b.dataset.drive) {
     $('#rsPrev').innerHTML = `<div class="rprev"><b>${esc(name)}</b><p class="lsum">Downloading from Google Drive…</p></div>`;
-    try { bytes = await drive().get(b.dataset.drive); } catch (err) { return previewRestore('', name, 'The backup could not be downloaded from Google Drive: ' + err.message); }
+    try { bytes = await drive().get(b.dataset.drive); } catch (err) { return stale() ? undefined : previewRestore('', name, 'The backup could not be downloaded from Google Drive: ' + err.message); }
   } else {
     try { bytes = await readBytes(b.dataset.path); } catch (err) { return previewRestore('', name, 'The file could not be read: ' + err.message); }
   }
-  readExportBytes(bytes, name);
+  if (!stale()) readExportBytes(bytes, name);   // unless another was picked meanwhile
 });
 $('#rsChoose').onclick = () => $('#rsFile').click();
-$('#rsFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) readExportBytes(new Uint8Array(await f.arrayBuffer()), f.name); });
+$('#rsFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; RS_PICK++; readExportBytes(new Uint8Array(await f.arrayBuffer()), f.name); });
 $('#rsCancel').onclick = () => $('#rsheet').classList.remove('open');
 $('#rsGo').onclick = async () => {
   if (!RS) return;
@@ -2923,10 +2985,11 @@ const b64Of = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x80
 async function driveBackup() {
   if (!usesDrive()) return null;
   let all = null;
+  const at = driveFolder('backups'); at.catch(() => {});   // looked up meanwhile; a failure is reported below
   try {
     all = await fetchAll();
     const b64 = b64Of(await gzip(JSON.stringify(exportData(all))));
-    const folder = await driveFolder('backups');
+    const folder = await at;
     const when = new Date().toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-');
     const d = drive();
     await d.put(`Tasker backup ${when}.json.gz`, b64, folder);
@@ -3009,6 +3072,7 @@ async function dropFiles(files) {
   }
   finally { busy(); }
   if (done.length) {
+    await googleIdle();   // a sync may have started meanwhile: the links must not be refused
     const cur = findTask(t.key) || t, add = done.map(d => `${d.name} (${d.url})`).join('\n');
     setRecords(E.edit(S.records, cur, { ...cur, notes: (cur.notes ? cur.notes.replace(/\s+$/, '') + '\n' : '') + add }));
   }
@@ -3024,15 +3088,18 @@ $('#detail').addEventListener('drop', e => { if (!fileDrag(e)) return; e.prevent
 /* The description, edited in place: a click makes it an editor (as in the edit window); leaving it
    keeps the text, as one change (Undo changes takes it back); Esc leaves it as it was. */
 let notesEd = null;   // { key, shown } while the description is edited in place
+/* The caret where it was clicked. */
+function caretAt(el, e) {
+  const r = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+  if (r && el.contains(r.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+}
 function startNotes(e) {
   const el = $('#detail .notes'), t = findTask(S.sel);
   if (!el || !t || t.virtual || googleBusy()) return;
   el.innerHTML = t.notes ? mdToHtml(t.notes, true) : '';
   notesEd = { key: t.key, shown: el.innerHTML };
   el.setAttribute('contenteditable', 'true'); el.tabIndex = -1; el.classList.add('ed', 'inl'); el.dataset.ph = 'Add a description…'; el.removeAttribute('title');
-  el.focus();
-  const r = document.caretRangeFromPoint?.(e.clientX, e.clientY);   // the caret where it was clicked
-  if (r && el.contains(r.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  el.focus(); caretAt(el, e);
 }
 function endNotes(keep) {
   const ed = notesEd, el = $('#detail .notes'); if (!ed) return;
@@ -3058,9 +3125,7 @@ function startTitle(e) {
   titleEd = { key: t.key };
   el.textContent = t.title || '';
   el.setAttribute('contenteditable', 'plaintext-only'); el.tabIndex = -1; el.classList.add('inl'); el.removeAttribute('title');
-  el.focus();
-  const r = document.caretRangeFromPoint?.(e.clientX, e.clientY);
-  if (r && el.contains(r.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  el.focus(); caretAt(el, e);
 }
 function endTitle(keep) {
   const ed = titleEd, el = $('#detail h3'); if (!ed) return;
@@ -3069,6 +3134,9 @@ function endTitle(keep) {
   if (keep && t && title && title !== t.title && setRecords(E.edit(S.records, t, { ...t, title })) !== false) return;
   renderDetail();
 }
+/* Keeps what is being typed in the details, before a sync starts (⌘S leaves the focus there): no
+   edit is taken while one runs, so the text would be lost. */
+function endInline() { if (notesEd) endNotes(true); if (titleEd) endTitle(true); }
 // clicking the backdrop closes a dialog (not the ask and conflict dialogs: they need an answer)
 for (const m of document.querySelectorAll('.modal')) if (m.id !== 'asheet' && m.id !== 'csheet') m.addEventListener('mousedown', e => { if (e.target === m) closeModal(m); });
 document.addEventListener('keydown', e => {
@@ -3085,9 +3153,15 @@ document.addEventListener('keydown', e => {
     : k === 'f' ? () => openSearch() : /^[1-9]$/.test(k) && FILTERS[+k - 1] ? () => setFilter(FILTERS[+k - 1].id) : null;
   if (act && !$('.modal.open, #asheet.open, #csheet.open')) { e.preventDefault(); act(); }
 });
+/* Past midnight, "Today", the counts and the next occurrences are drawn again (Tasker may stay open for days). */
+let DAY = todayKey();
+function newDay() {
+  if (DAY === todayKey() || dragging.length) return;
+  DAY = todayKey(); recompute(); redraw();
+}
 /* Back at the window: a check after a minute, or with an interval of an hour or more, after that interval. */
-window.addEventListener('focus', () => { if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) > (SET.autoRefresh >= 60 ? SET.autoRefresh : 1) * 60e3) checkGoogle(); });
-setInterval(() => { if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) >= SET.autoRefresh * 60e3) checkGoogle(); }, 30e3);
+window.addEventListener('focus', () => { newDay(); if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) > (SET.autoRefresh >= 60 ? SET.autoRefresh : 1) * 60e3) checkGoogle(); });
+setInterval(() => { newDay(); if (SET.autoRefresh && Date.now() - (S.checkedAt || 0) >= SET.autoRefresh * 60e3) checkGoogle(); }, 30e3);
 
 /* Quit with unsynced changes: the platform offers no quit hook, so the page
    holds the unload and asks in its own dialog. Changes are kept on disk either way. */
@@ -3143,7 +3217,6 @@ function drawTrayColor(n) {
   }
   return TRAY_COLOR[n] = c.toDataURL('image/png');
 }
-let APP_ICON = null;
 async function showTask(key) {
   await desktop.window.show().catch(() => {});
   reveal(key);
@@ -3300,7 +3373,7 @@ function sampleData() {
   add('Weekly review: inbox, calendar, next week', addDays(tk, 1), 'a', '', { time: '16:00', repeat: 'FREQ=WEEKLY' });
   ex('Renew car registration', { deadline: addDays(tk, 9) });
   /* More repeating tasks, and dates in the next year (always next year, whatever today is). */
-  const ny = keyDate(tk).getFullYear() + 1, firstOfMonth = (() => { const d = keyDate(tk); return `${d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()}-${String((d.getMonth() + 1) % 12 + 1).padStart(2, '0')}-01`; })();
+  const ny = keyDate(tk).getFullYear() + 1, firstOfMonth = addMonths(tk, 1).slice(0, 8) + '01';
   const weekday = k => { while ([0, 6].includes(keyDate(k).getDay())) k = addDays(k, 1); return k; };
   add('Pay the rent', firstOfMonth, 'b', '', { repeat: 'FREQ=MONTHLY;BYMONTHDAY=1' });
   add('Take out the recycling', addDays(tk, 3), 'b', 'Blue bin: paper and cans.', { repeat: 'FREQ=WEEKLY', time: '19:00' });
@@ -3370,10 +3443,12 @@ function agentFind(id) {
   if (!t) throw new Error('No task with that id. The id changes when a task made here is first synced, or the task is gone: find it with list_tasks.');
   return t;
 }
-const agentWritable = () => { if (googleBusy()) throw new Error('A sync is running: wait a few seconds and call again.'); };
+/* Sync being turned on or off, a sign-in, an upload: a change made now could miss the copy. */
+const agentNotBusy = () => { if ($('#busy').classList.contains('on')) throw new Error('Tasker is busy with something the person started: wait a few seconds and call again.'); };
+const agentWritable = () => { agentNotBusy(); if (googleBusy()) throw new Error('A sync is running: wait a few seconds and call again.'); };
 const agentIdle = () => {
-  if (S.firstRun || S.needsAccess) throw new Error('Tasker is not set up yet: the person has to finish that in its window.');
-  if (S.syncRun || S.syncing || S.loading) throw new Error('A sync is running: wait a few seconds and call again.');
+  if (working()) throw new Error('A sync is running: wait a few seconds and call again.');
+  agentNotBusy();
 };
 function agentApply(recs, key) {
   if (setRecords(recs) === false) throw new Error('A sync is running: wait a few seconds and call again.');
@@ -3394,7 +3469,13 @@ function agentFields(t, a) {
     time = a.scheduledTime;
   }
   if (has('recurrenceRule')) {
-    if (a.recurrenceRule !== null && !E.R.parse(text('recurrenceRule'))) throw new Error(`"${a.recurrenceRule}" is not a repeat rule Tasker knows. Examples: FREQ=DAILY, FREQ=WEEKLY;BYDAY=MO,FR, FREQ=MONTHLY;BYMONTHDAY=8, FREQ=YEARLY.`);
+    if (a.recurrenceRule !== null) {
+      if (!E.R.parse(text('recurrenceRule'))) throw new Error(`"${a.recurrenceRule}" is not a repeat rule Tasker knows. Examples: FREQ=DAILY, FREQ=WEEKLY;BYDAY=MO,FR, FREQ=MONTHLY;BYMONTHDAY=8, FREQ=YEARLY.`);
+      /* Parts Tasker would leave out make another repeat than the one asked for. */
+      const keys = s => s.toUpperCase().split(';').map(p => p.split('=')[0].trim()).filter(Boolean), kept = keys(E.R.norm(a.recurrenceRule));
+      const lost = keys(a.recurrenceRule).filter(k => !kept.includes(k) && k !== 'INTERVAL' && k !== 'WKST');
+      if (lost.length) throw new Error(`Tasker can't use ${lost.join(', ')} in "${a.recurrenceRule}". It takes FREQ with INTERVAL, BYDAY (weekly: MO,FR; monthly: 2TU or -1FR), BYMONTHDAY (monthly) and COUNT or UNTIL=YYYYMMDD.`);
+    }
     repeat = a.recurrenceRule;
   }
   if (has('deadlineDate')) deadline = agentDay(a, 'deadlineDate');
@@ -3429,11 +3510,10 @@ function agentFields(t, a) {
   return next;
 }
 function agentStatus() {
-  const change = { create: 'new', update: 'changed', delete: 'deleted', list: 'new list', dellist: 'list deleted' };
   return JSON.parse(JSON.stringify({
     today: todayKey(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, syncWithGoogle: !isLocal(),
-    syncing: !!(S.syncRun || S.syncing || S.loading),
-    unsynced: Object.values(S.records).filter(agentSeenRec).map(r => ({ id: r.key, title: S.tasks.find(t => t.key === r.key)?.title ?? r.changes?.title ?? r.base?.title ?? '', change: change[r.kind] || r.kind, ...(agentTouched(r.key) && { byAgent: true }) })),
+    syncing: working(),
+    unsynced: Object.values(S.records).filter(agentSeenRec).map(r => ({ id: r.key, title: recTitle(r), change: CHANGE_WORD[r.kind] || r.kind, ...(agentTouched(r.key) && { byAgent: true }) })),
     conflicts: agentConflicts().length, lastRead: S.lastLoad ? new Date(S.lastLoad).toISOString() : undefined,
     timesAndDeadlines: extrasOk(),
   }));
@@ -3515,10 +3595,10 @@ const AGENT_TOOLS = {
   /* The Sync button's steps, without its dialog: conflicts stop it and stay for the person. */
   async sync() {
     agentIdle();
+    if (notesEd || titleEd) throw new Error('The person is typing in a task right now: wait a few seconds and call again.');
     const none = { sent: 0, failed: [], ids: [], stillUnsynced: 0 };
     if (!nPending()) { S.syncRun = true; render(); try { if (!(await refresh('auto'))) throw new Error('Google could not be read: ' + (S.error || 'try again.')); } finally { S.syncRun = false; render(); } return none; }
-    S.syncRun = true; setProg(.03); render();
-    let ok; try { ok = await refresh('auto'); } finally { S.syncRun = false; }
+    const ok = await readFirst('auto');
     if (!ok || S.conflicts.length) {
       setProg(null); render();
       if (!ok) throw new Error('Google could not be read, so nothing was sent: ' + (S.error || 'try again.'));
@@ -3554,7 +3634,7 @@ const fitPort = p => Number.isInteger(+p) && +p >= 1024 && +p <= 65535 ? +p : nu
 const fitHost = s => { const h = String(s || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, ''); return !h ? '' : /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(h) ? h : null; };
 function agentToken() {
   const b = crypto.getRandomValues(new Uint8Array(32));
-  return 'tsk_' + btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return 'tsk_' + b64Of(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 /* One save at a time, in the order asked for: the file ends as the last change left it. */
 let agentSaving = Promise.resolve();
@@ -3580,17 +3660,14 @@ async function agentLoad() {
   agentUi();
 }
 async function findNode() {
-  const home = await desktop.os.homedir(), exists = p => desktop.fs.exists(p).catch(() => false);
-  const out = async cmd => (await desktop.childProcess.exec(cmd).catch(() => null))?.stdout || '';
+  const home = await desktop.os.homedir();
   if (PLATFORM === 'win32') {
-    const p = (await out('where node')).split(/\r?\n/).map(l => l.trim()).find(l => /\.exe$/i.test(l));
+    const p = (await cmdOut('where node')).split(/\r?\n/).map(l => l.trim()).find(l => /\.exe$/i.test(l));
     if (p) return p;
   } else {
-    for (const d of ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', `${home}/.local/bin`, `${home}/.volta/bin`, '/home/linuxbrew/.linuxbrew/bin']) if (await exists(d + '/node')) return d + '/node';
-    for (const sh of PLATFORM === 'linux' ? ['bash -lc', 'bash -ic'] : ['/bin/zsh -lc', '/bin/zsh -ic']) {
-      const p = (await out(`${sh} "command -v node"`)).split('\n').map(l => l.trim()).filter(l => l.startsWith('/')).pop();
-      if (p) return p;
-    }
+    for (const d of ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', `${home}/.local/bin`, `${home}/.volta/bin`, '/home/linuxbrew/.linuxbrew/bin']) if (await fileThere(d + '/node')) return d + '/node';
+    const p = await shellFind('node', PLATFORM === 'linux' ? ['bash -lc', 'bash -ic'] : ['/bin/zsh -lc', '/bin/zsh -ic']);
+    if (p) return p;
   }
   throw new Error('Node.js was not found. Agent access needs it: install it from nodejs.org, then choose Start again.');
 }
@@ -3803,7 +3880,7 @@ async function sample() {
   S.account = 'alex.rivera@example.com';
   ({ lists: S.sampleLists, tasks: S.sampleStore } = sampleData());
   const real = fn => () => { const sm = S.sample; S.sample = false; return fn().finally(() => { S.sample = sm; }); };   // run as outside the preview
-  window.__taskerSample = { S, E, TIP, matchWords, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, google: { advance: sampleAdvance, edit: (t, body) => gStamp(E.applyPatch(t, body)), add: t => S.sampleStore.push(gStamp(t)) }, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, copies: agentCopies, open: openAgent, logged: agentLog } };   // browser preview only: lets tests reach the sample data
+  window.__taskerSample = { S, E, TIP, matchWords, trayModel, fmtShort, todayKey, addDays, openSheet, openDue, select, rowEl, openLists, TOAST_MS, get SAMPLE() { return SAMPLE; }, set SAMPLE(x) { SAMPLE = x; }, platform: { findGws, run, menuPopup, here, keyName, setDesktop: d => { desktop = d; GWS = null; WIN_ENV = null; }, initGws: real(initGws), signIn: real(signIn), get token() { return TOKEN; }, set token(x) { TOKEN = x; } }, trySample, startUsing, signIn, refresh, sync, checkGoogle, google: { advance: sampleAdvance, edit: (t, body) => gStamp(E.applyPatch(t, body)), add: t => S.sampleStore.push(gStamp(t)) }, openAbout, switchBackend, setRecords, localStore, openSettings, get api() { return api(); }, exportData, readExport, applyImport, openRestore, previewRestore, inline, mdToHtml, demoSetup, demoConflict, readExportBytes, fetchAll, get FILTERS() { return FILTERS; }, get SET() { return SET; }, dropFiles, set DRIVE(f) { DRIVE = f; }, pushRun: () => pushRun(), deleteTask, agent: { call: agentCall, tools: AGENT_TOOLS, touched: agentTouched, get config() { return AGENT; }, get bridge() { return BRIDGE; }, set defaultPort(p) { AGENT_DEFAULT_PORT = p; }, setRoot: r => { ROOT = r; }, load: agentLoad, stop: agentStop, snippet: agentSnippet, copies: agentCopies, open: openAgent, logged: agentLog } };   // browser preview only: lets tests reach the sample data
   try { S.trying = !!localStorage.getItem('tasker.sample.tasks.json'); } catch {}
   await loadLocal();
   await launch();
@@ -3815,7 +3892,7 @@ render();
   window.claude?.use?.('sample').then(x => { if (x) { SAMPLE = x; render(); appMenu(); } }).catch(() => {});
   desktop = await window.claude?.use?.('desktop').catch(() => null);
   if (!desktop?.fs) return sample();
-  desktop.app.dock.setIcon(APP_ICON ||= drawIcon()).catch(() => {});
+  desktop.app.dock.setIcon(drawIcon()).catch(() => {});
   PLATFORM = await desktop.os.platform().catch(() => 'darwin');
   platformLook();
   updateGear();

@@ -126,33 +126,34 @@
        the second fails, the task made by the first is deleted again: the change stays whole for
        the next sync, which would otherwise make the task a second time. A repeating one has its
        series ended first, or deleting it would only skip to the next occurrence. */
-    async function undo(listId, id, ended) {
-      if (ended) await api.patch(listId, id, { extra: { repeat: ended } }).catch(() => {});
-      await api.del(listId, id).catch(() => {});
+    async function undo(listId, id, series = {}) {
+      await E.delSeries(api, listId, id, series).catch(() => {});
     }
 
+    /* Every page of a list: --page-all alone stops after gws's default of 10, without saying so. */
+    const listAll = async (what, params, key = 'items') =>
+      pages(await gws([...what, 'list', '--page-all', '--page-limit', '100000', '--params', P(params)])).flatMap(p => p[key] || []);
     const api = {
       kind: 'google',
       canAddRepeat: false,
       /* mismatch: lists where the MCP server didn't list tasks that REST did (their extras are unknown). */
       mcpState: () => ({ ok: state.ok, error: state.error, mismatch: [...state.missing].map(([listId, v]) => ({ listId, ...v })) }),
       retryMcp() { state.at = 0; },
-      async lists() { return pages(await gws(['tasks', 'tasklists', 'list', '--page-all', '--params', P({ maxResults: 100 })])).flatMap(p => p.items || []); },
+      lists: () => listAll(['tasks', 'tasklists'], { maxResults: 100 }),
       /* REST's tasks with the MCP server's extras joined in (extras: false, REST only: a quick check). When the server can't be reached the
          tasks come without (extra: null, "not known"), and the engine leaves those fields alone. */
       async list(listId, completed, { extras = true } = {}) {
-        const [out0, ms] = await Promise.all([   // both at once; the MCP server's failure only loses the extras
-          gws(['tasks', 'tasks', 'list', '--page-all', '--params', P({ tasklist: listId, maxResults: 100, showCompleted: !!completed, showHidden: !!completed })]),
+        const [tasks, ms] = await Promise.all([   // both at once; the MCP server's failure only loses the extras
+          listAll(['tasks', 'tasks'], { tasklist: listId, maxResults: 100, showAssigned: true, showCompleted: !!completed, showHidden: !!completed }),
           extras ? mcpList(listId, { state: completed ? 'ALL' : 'UNCOMPLETED' }).catch(() => null) : null,
         ]);
-        const tasks = pages(out0).flatMap(p => p.items || []);
         if (!ms) return tasks.map(t => ({ ...t, extra: null }));   // (extras: false leaves the mismatch warning as it is)
         const more = new Map(ms.map(m => [m.id, m]));
         /* A task the MCP server didn't list: its extras are not known (null), as when the server is
            down. One such task can be a task made between the two reads; more, or a whole list, means
            the two interfaces disagree, as they did over the default list's id. Settings warns then. */
         const out = tasks.map(t => { const m = more.get(toMcp(t.id)); return m ? merge(t, m) : { ...t, extra: null }; });
-        const missing = out.filter(t => t.extra === null).length;
+        const missing = out.filter(t => t.extra === null && !t.assignmentInfo).length;   // (assigned in Docs or Chat: not known to be listed there)
         if (missing >= 2 || (missing && missing === tasks.length)) state.missing.set(listId, { missing, total: tasks.length });
         else state.missing.delete(listId);
         return out;
@@ -178,7 +179,7 @@
             m = await call('create_task', { taskListId: listToMcp(listId), title: b.title || '', description: b.notes || '', scheduledDate: due, ...(x.time && { scheduledTime: timeArg(x.time) }), recurrenceRule: R.toGoogle(x.repeat, due), timeZone: tz() });
             if (b.status === 'completed') await call('complete_task', { taskId: m.id });
           } catch (e) {
-            if (m) await undo(listId, toRest(m.id), R.endBefore(x.repeat, due));
+            if (m) await undo(listId, toRest(m.id), { repeat: x.repeat, due });
             throw e.unavailable ? needMcp(e) : e;
           }
           return { ...b, id: toRest(m.id), extra: extraOf(m) };   // as written; a refresh reads Google's own view
@@ -204,6 +205,8 @@
           try {
             const cur = await call('get_task', { taskId: mid });
             const rule = cur.recurrenceRule ? R.fromGoogle(cur.recurrenceRule) : null;
+            /* A stopped repeat keeps its (ended) rule in Google, so a deadline isn't taken then either. */
+            if (rule && x.deadline) throw new Error("Google doesn't allow a deadline on a task that repeats, or did until now. Remove the deadline, or make a new task with it.");
             let taskId = mid;
             if (rule && (has('repeat') || has('time'))) {
               const series = { taskId, updateSeries: true, timeZone: tz() };
@@ -248,7 +251,7 @@
       },
       async files(folderId) {
         const q = `'${folderId}' in parents and trashed = false and mimeType != '${FOLDER}'`;
-        return pages(await gws(['drive', 'files', 'list', '--page-all', '--params', P({ q, fields: 'nextPageToken,files(id,name,createdTime)', pageSize: 1000 })])).flatMap(p => p.files || []);
+        return listAll(['drive', 'files'], { q, fields: 'nextPageToken,files(id,name,createdTime)', pageSize: 1000 }, 'files');
       },
       async download(id, path) { await gws(['drive', 'files', 'get', '--params', P({ fileId: id, alt: 'media' }), '-o', path]); },
       async trash(id) { await gws(['drive', 'files', 'update', '--params', P({ fileId: id }), '--json', P({ trashed: true })]); },

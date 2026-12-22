@@ -32,6 +32,7 @@ const A = require('../app/agent.js');
   await fails('list_tasks', { taskListId: 'nope' }, /No list/, 'an unknown list is refused');
   await fails('list_tasks', { filterId: 'nope' }, /No filter/, 'an unknown filter is refused');
   await fails('list_tasks', { from: 'tomorrow' }, /YYYY-MM-DD/, 'a date that is not YYYY-MM-DD is refused');
+  await fails('create_task', { title: 'x', scheduledDate: day(1), recurrenceRule: 'FREQ=DAILY;BYDAY=MO,TU' }, /can't use BYDAY/, 'a repeat rule with a part Tasker would leave out is refused');
   // ---------- searching, with a filter's criteria, so that no agent has to fetch everything
   { const ids = r => r.tasks.map(t => t.id).sort().join(), keys = f => open.filter(f).map(t => t.key).sort().join(), tk = T.todayKey(), S5 = { limit: 500 };
     const word = open.find(t => /^[A-Za-z]{5,}/.test(t.title)).title.match(/^[A-Za-z]+/)[0], hit = (words, t) => T.matchWords({ words }, t);

@@ -189,9 +189,10 @@ the offline tests hold the code to them.
   the open occurrence (`updateSeries`) shows on the completed occurrences too (`get_task` on one
   returns the new rule, `endDate` included). Renaming the open occurrence renames only that one.
   The MCP server gives the occurrences of a series nothing else in common (no series id). A rule
-  may end before its open occurrence's date; that occurrence stays until it is deleted. Tasker's
-  Delete → All does that: it ends the rule the day before the occurrence (`R.endBefore`), so the
-  completed occurrences have no next one, then deletes it. (Measured on a test list.)
+  can't end before its open occurrence's date ("endDate must not be before scheduledDate"; Google
+  took it until December 2026). Tasker's Delete → All (`delSeries`) therefore moves the occurrence
+  to the day before, ends the rule there (`R.endBefore`), so the completed occurrences have no next
+  one, then deletes it. (Measured on a test list, December 22, 2026.)
 - **Stars** are in neither API: a starred task has no extra field in REST or MCP, and no MCP tool
   mentions them. Google's apps reach them through internal, cookie-authenticated interfaces, which
   Tasker deliberately doesn't use. (Google's issue tracker has an open request for API support.)
@@ -355,7 +356,7 @@ the live tests, a function for the fake.
 | `tests/repeat.test.cjs` | none | the encoding, Google's form both ways, next dates, plain words, `E.upcoming` |
 | `tests/engine.test.cjs` | the local store, in memory | deleting a list, changes that fail halfway (`push`, `settle`), repeats with sync off, when a next occurrence is left out |
 | `tests/sync.test.cjs` | in-memory REST fake, or live (through `google.js`'s `restPatch`) | the sync engine, conflicts, local store, `copyAll` |
-| `tests/google.test.cjs` | **`tests/fake-google.cjs`**, or live with `TASKER_LIVE=1` | `google.js` and the engine together: 33 scenarios for times, repeats, deadlines, series edits, stopping, replacing, completed series and next occurrences, moves, conflicts on the new fields, the MCP server out of reach, and copying Google ⇄ this computer |
+| `tests/google.test.cjs` | **`tests/fake-google.cjs`**, or live with `TASKER_LIVE=1` | `google.js` and the engine together: 34 scenarios for times, repeats, deadlines, series edits, stopping, replacing, completed series and next occurrences, moves, conflicts on the new fields, the MCP server out of reach, and copying Google ⇄ this computer |
 | `tests/ui.test.cjs` | the preview's mock | rows, details, the editor (presets, custom rule, notes, refusals), virtual rows, the MCP-unavailable state |
 
 ### The fake Google (CI)
@@ -375,7 +376,7 @@ offline run fails the same way, and the code is fixed against both.
 
 ### Live tests
 
-`TASKER_LIVE=1 node tests/google.test.cjs` (part of `npm run test:live`) runs the same 33 scenarios
+`TASKER_LIVE=1 node tests/google.test.cjs` (part of `npm run test:live`) runs the same 34 scenarios
 against the real Google Tasks, through `gws` and through the MCP server with Node's `fetch`. It
 uses the `~/.config/gws-tasker` profile and touches only the "Tasker Testing" lists:
 
