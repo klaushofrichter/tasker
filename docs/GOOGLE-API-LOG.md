@@ -19,7 +19,58 @@ Tasker uses two interfaces (see [ARCHITECTURE.md](ARCHITECTURE.md)):
 - The published description: `https://tasks.googleapis.com/$discovery/rest?version=v1`; its
   `revision` is a date.
 
+## How to look for changes
+
+- `npm run google-api` compares what Google publishes now, for both interfaces, with the record in
+  `tests/google-api.json`: methods, tools, fields, types, and whether a description was reworded
+  (rules are often only in the texts). No sign-in and no quota. GitHub runs it every day
+  (`.github/workflows/google-api.yml`) and it fails while there is a difference.
+- `npm run google-api:live` asks the real service about the behavior Tasker relies on: ids,
+  deadlines, dates and times, ending a series. It works only on "Tasker Testing", removes what it made,
+  and takes about 15 seconds. Google can change behavior without changing what it publishes, so run
+  this before a release and whenever a sync fails in a new way.
+- `npm run test:live` is the full run of all scenarios. It uses much of the MCP server's daily limit.
+
+After a change: log it below, decide what Tasker does, then `node scripts/google-api.cjs --save`.
+
 ## Log
+
+### 2026-12-22: a series can't end before its open occurrence
+
+- **Seen:** the MCP server refuses a `recurrenceRule.endDate` before the open occurrence's
+  `scheduledDate` ("must not be before scheduledDate"). It accepted that when Tasker was written.
+  Deleting a whole series failed because of it. Found by the live tests.
+- **Documentation:** not there, neither in the release notes nor in the tool's description.
+- **What Tasker did:** v2026.12.22.1 moves the occurrence a day back, ends the rule there, then
+  deletes it. The fake Google in the tests refuses it as well.
+- **Still so:** `delete_task` with `deleteSeries` is described, but refused (`ACTION_BLOCKED`).
+
+### 2026-12-22: `deadline` is documented and can be written through the Tasks API
+
+- **Seen:** Google's release notes have it as generally available since December 16; the published
+  description, revision `20261220`, has the field. This answers what was open on 2026-12-08, tried
+  on the test list:
+  - `insert` and `patch` set it, with or without a due date; it may be before the due date.
+  - `patch` with an empty `deadline` (`{}`) leaves it as it is. `update` with `{}` clears it;
+    `update` without the field leaves it.
+  - Changing it keeps the task's date and time.
+  - On a repeating task it is refused ("Request contains an invalid argument").
+- **What Tasker did:** nothing yet; deadlines still go through the MCP server, which works.
+- **Open:** deadlines could go through the Tasks API: fewer calls to the MCP server, and they
+  would work while it can't be reached. Times and repeats still need the MCP server.
+
+### 2026-12-22: the MCP server has new tools and fields
+
+- **Seen:** in its tool list, and in Google's release notes of December 15 (generally available
+  since November 24): `create_task_list`, `update_task_list`, `move_task`; `starred`;
+  `precedingTaskId`; email attachments (`emailAttachment.emailUrl`) that can be added to a task;
+  the `source` a task was made from. Its descriptions say that its ids "are not interchangeable"
+  with the Tasks API's.
+- **What Tasker relies on:** converting ids between the two (base64). It still works for all lists
+  and for tasks, but Google doesn't promise it. If it ends, times, repeats and deadlines can't be
+  joined to their tasks. `npm run google-api:live` checks it.
+- **What Tasker did:** nothing yet.
+- **Open:** stars, linking a task to an email, and another way to join the two interfaces.
 
 ### 2026-12-08: the Tasks API returns a `deadline` field, undocumented
 

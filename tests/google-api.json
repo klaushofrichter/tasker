@@ -1,0 +1,1610 @@
+{
+ "seen": "2026-12-22",
+ "revision": "20261220",
+ "items": {
+  "MCP complete_task": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":false,\"title\":\"Complete task\"}}",
+   "982b5791c188"
+  ],
+  "MCP complete_task answer.assignmentInfo": [
+   "{\"$ref\":\"#/$defs/AssignmentInfo\",\"readOnly\":true,\"required\":false}",
+   "4dc58d14eb44"
+  ],
+  "MCP complete_task answer.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"readOnly\":true,\"required\":false,\"type\":\"array\"}",
+   "da7026e47280"
+  ],
+  "MCP complete_task answer.completed": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "d59717c7fd88"
+  ],
+  "MCP complete_task answer.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "4f8f1815cd34"
+  ],
+  "MCP complete_task answer.deleted": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "4c18379916d0"
+  ],
+  "MCP complete_task answer.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "b2b0d1fe3087"
+  ],
+  "MCP complete_task answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "cba065572d01"
+  ],
+  "MCP complete_task answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP complete_task answer.link": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e766fbbcb6c1"
+  ],
+  "MCP complete_task answer.parentTaskId": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e07c21129b97"
+  ],
+  "MCP complete_task answer.position": [
+   "{\"format\":\"int32\",\"readOnly\":true,\"required\":false,\"type\":\"integer\"}",
+   "8cb0b77a02c6"
+  ],
+  "MCP complete_task answer.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "03a17a1da933"
+  ],
+  "MCP complete_task answer.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "c9f583483a81"
+  ],
+  "MCP complete_task answer.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "a5b7a295687e"
+  ],
+  "MCP complete_task answer.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "2f5eb6803449"
+  ],
+  "MCP complete_task answer.taskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0f5200f78d45"
+  ],
+  "MCP complete_task answer.timeZone": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "4aff43cd8746"
+  ],
+  "MCP complete_task answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0d2f46a5805c"
+  ],
+  "MCP complete_task.taskId": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "78430e0011ea"
+  ],
+  "MCP create_task": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false,\"readOnlyHint\":false,\"title\":\"Create task\"}}",
+   "40f3d153bec5"
+  ],
+  "MCP create_task answer.assignmentInfo": [
+   "{\"$ref\":\"#/$defs/AssignmentInfo\",\"readOnly\":true,\"required\":false}",
+   "4dc58d14eb44"
+  ],
+  "MCP create_task answer.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"readOnly\":true,\"required\":false,\"type\":\"array\"}",
+   "da7026e47280"
+  ],
+  "MCP create_task answer.completed": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "d59717c7fd88"
+  ],
+  "MCP create_task answer.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "4f8f1815cd34"
+  ],
+  "MCP create_task answer.deleted": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "4c18379916d0"
+  ],
+  "MCP create_task answer.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "b2b0d1fe3087"
+  ],
+  "MCP create_task answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "cba065572d01"
+  ],
+  "MCP create_task answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP create_task answer.link": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e766fbbcb6c1"
+  ],
+  "MCP create_task answer.parentTaskId": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e07c21129b97"
+  ],
+  "MCP create_task answer.position": [
+   "{\"format\":\"int32\",\"readOnly\":true,\"required\":false,\"type\":\"integer\"}",
+   "8cb0b77a02c6"
+  ],
+  "MCP create_task answer.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "03a17a1da933"
+  ],
+  "MCP create_task answer.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "c9f583483a81"
+  ],
+  "MCP create_task answer.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "a5b7a295687e"
+  ],
+  "MCP create_task answer.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "2f5eb6803449"
+  ],
+  "MCP create_task answer.taskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0f5200f78d45"
+  ],
+  "MCP create_task answer.timeZone": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "4aff43cd8746"
+  ],
+  "MCP create_task answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0d2f46a5805c"
+  ],
+  "MCP create_task.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"required\":false,\"type\":\"array\"}",
+   "940bc366e223"
+  ],
+  "MCP create_task.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "d00683810ef1"
+  ],
+  "MCP create_task.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "d07f595c3e21"
+  ],
+  "MCP create_task.precedingTaskId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "89fdfed3a753"
+  ],
+  "MCP create_task.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "d3cebb7cc724"
+  ],
+  "MCP create_task.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "6ad0b20d4877"
+  ],
+  "MCP create_task.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "c9e174f2327f"
+  ],
+  "MCP create_task.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "7b1015827169"
+  ],
+  "MCP create_task.taskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "2ee9550cec11"
+  ],
+  "MCP create_task.timeZone": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0c0d3e57efdb"
+  ],
+  "MCP create_task.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "156cedf17134"
+  ],
+  "MCP create_task_list": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false,\"readOnlyHint\":false,\"title\":\"Create task list\"}}",
+   "37f81bac8f74"
+  ],
+  "MCP create_task_list answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "94c6117fdb38"
+  ],
+  "MCP create_task_list answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP create_task_list answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "1cef64f54d70"
+  ],
+  "MCP create_task_list.title": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "0a7f2d8305c9"
+  ],
+  "MCP delete_task": [
+   "{\"annotations\":{\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":false,\"title\":\"Delete task\"}}",
+   "9c28e4b6c321"
+  ],
+  "MCP delete_task answer.assignmentInfo": [
+   "{\"$ref\":\"#/$defs/AssignmentInfo\",\"readOnly\":true,\"required\":false}",
+   "4dc58d14eb44"
+  ],
+  "MCP delete_task answer.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"readOnly\":true,\"required\":false,\"type\":\"array\"}",
+   "da7026e47280"
+  ],
+  "MCP delete_task answer.completed": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "d59717c7fd88"
+  ],
+  "MCP delete_task answer.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "4f8f1815cd34"
+  ],
+  "MCP delete_task answer.deleted": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "4c18379916d0"
+  ],
+  "MCP delete_task answer.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "b2b0d1fe3087"
+  ],
+  "MCP delete_task answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "cba065572d01"
+  ],
+  "MCP delete_task answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP delete_task answer.link": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e766fbbcb6c1"
+  ],
+  "MCP delete_task answer.parentTaskId": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e07c21129b97"
+  ],
+  "MCP delete_task answer.position": [
+   "{\"format\":\"int32\",\"readOnly\":true,\"required\":false,\"type\":\"integer\"}",
+   "8cb0b77a02c6"
+  ],
+  "MCP delete_task answer.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "03a17a1da933"
+  ],
+  "MCP delete_task answer.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "c9f583483a81"
+  ],
+  "MCP delete_task answer.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "a5b7a295687e"
+  ],
+  "MCP delete_task answer.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "2f5eb6803449"
+  ],
+  "MCP delete_task answer.taskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0f5200f78d45"
+  ],
+  "MCP delete_task answer.timeZone": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "4aff43cd8746"
+  ],
+  "MCP delete_task answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0d2f46a5805c"
+  ],
+  "MCP delete_task.deleteSeries": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "30a380ec86ea"
+  ],
+  "MCP delete_task.taskId": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "4168c9f9e97b"
+  ],
+  "MCP get_task": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":true,\"title\":\"Get task\"}}",
+   "0dddf6dc6e43"
+  ],
+  "MCP get_task answer.assignmentInfo": [
+   "{\"$ref\":\"#/$defs/AssignmentInfo\",\"readOnly\":true,\"required\":false}",
+   "4dc58d14eb44"
+  ],
+  "MCP get_task answer.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"readOnly\":true,\"required\":false,\"type\":\"array\"}",
+   "da7026e47280"
+  ],
+  "MCP get_task answer.completed": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "d59717c7fd88"
+  ],
+  "MCP get_task answer.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "4f8f1815cd34"
+  ],
+  "MCP get_task answer.deleted": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "4c18379916d0"
+  ],
+  "MCP get_task answer.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "b2b0d1fe3087"
+  ],
+  "MCP get_task answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "cba065572d01"
+  ],
+  "MCP get_task answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP get_task answer.link": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e766fbbcb6c1"
+  ],
+  "MCP get_task answer.parentTaskId": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e07c21129b97"
+  ],
+  "MCP get_task answer.position": [
+   "{\"format\":\"int32\",\"readOnly\":true,\"required\":false,\"type\":\"integer\"}",
+   "8cb0b77a02c6"
+  ],
+  "MCP get_task answer.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "03a17a1da933"
+  ],
+  "MCP get_task answer.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "c9f583483a81"
+  ],
+  "MCP get_task answer.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "a5b7a295687e"
+  ],
+  "MCP get_task answer.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "2f5eb6803449"
+  ],
+  "MCP get_task answer.taskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0f5200f78d45"
+  ],
+  "MCP get_task answer.timeZone": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "4aff43cd8746"
+  ],
+  "MCP get_task answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0d2f46a5805c"
+  ],
+  "MCP get_task.taskId": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "c5ec76a65bed"
+  ],
+  "MCP list_task_lists": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":true,\"title\":\"List task lists\"}}",
+   "974e11e6432a"
+  ],
+  "MCP list_task_lists answer.hasMoreItems": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "53236ae5d3d8"
+  ],
+  "MCP list_task_lists answer.taskLists": [
+   "{\"items\":{\"$ref\":\"#/$defs/TaskList\"},\"required\":false,\"type\":\"array\"}",
+   "73177fb2861f"
+  ],
+  "MCP list_task_lists.pageSize": [
+   "{\"format\":\"int32\",\"required\":false,\"type\":\"integer\"}",
+   "26e9d8ea8809"
+  ],
+  "MCP list_tasks": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":true,\"title\":\"List tasks\"}}",
+   "6d07050745f5"
+  ],
+  "MCP list_tasks answer.nextPageToken": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "9f053331b07e"
+  ],
+  "MCP list_tasks answer.tasks": [
+   "{\"items\":{\"$ref\":\"#/$defs/Task\"},\"required\":false,\"type\":\"array\"}",
+   "74549f13b665"
+  ],
+  "MCP list_tasks.filter": [
+   "{\"$ref\":\"#/$defs/TaskFilter\",\"required\":false}",
+   "25b6b53e9a84"
+  ],
+  "MCP list_tasks.pageSize": [
+   "{\"format\":\"int32\",\"required\":false,\"type\":\"integer\"}",
+   "3d9b22ab82ba"
+  ],
+  "MCP list_tasks.pageToken": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "4bb62419c03f"
+  ],
+  "MCP move_task": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":false,\"title\":\"Move task\"}}",
+   "c127caf7518e"
+  ],
+  "MCP move_task answer.assignmentInfo": [
+   "{\"$ref\":\"#/$defs/AssignmentInfo\",\"readOnly\":true,\"required\":false}",
+   "4dc58d14eb44"
+  ],
+  "MCP move_task answer.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"readOnly\":true,\"required\":false,\"type\":\"array\"}",
+   "da7026e47280"
+  ],
+  "MCP move_task answer.completed": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "d59717c7fd88"
+  ],
+  "MCP move_task answer.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "4f8f1815cd34"
+  ],
+  "MCP move_task answer.deleted": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "4c18379916d0"
+  ],
+  "MCP move_task answer.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "b2b0d1fe3087"
+  ],
+  "MCP move_task answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "cba065572d01"
+  ],
+  "MCP move_task answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP move_task answer.link": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e766fbbcb6c1"
+  ],
+  "MCP move_task answer.parentTaskId": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e07c21129b97"
+  ],
+  "MCP move_task answer.position": [
+   "{\"format\":\"int32\",\"readOnly\":true,\"required\":false,\"type\":\"integer\"}",
+   "8cb0b77a02c6"
+  ],
+  "MCP move_task answer.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "03a17a1da933"
+  ],
+  "MCP move_task answer.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "c9f583483a81"
+  ],
+  "MCP move_task answer.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "a5b7a295687e"
+  ],
+  "MCP move_task answer.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "2f5eb6803449"
+  ],
+  "MCP move_task answer.taskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0f5200f78d45"
+  ],
+  "MCP move_task answer.timeZone": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "4aff43cd8746"
+  ],
+  "MCP move_task answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0d2f46a5805c"
+  ],
+  "MCP move_task.destinationTaskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "be5a45072cdf"
+  ],
+  "MCP move_task.precedingTaskId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "342546d1c4d3"
+  ],
+  "MCP move_task.taskId": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "70182409e900"
+  ],
+  "MCP type Attachment": [
+   "{\"type\":\"object\"}",
+   "1844840e296d"
+  ],
+  "MCP type Attachment.attachmentId": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "dbdc32ed60d1"
+  ],
+  "MCP type Attachment.chatMessageAttachment": [
+   "{\"$ref\":\"#/$defs/ChatMessageAttachment\",\"readOnly\":true}",
+   "c116d8ec8f58"
+  ],
+  "MCP type Attachment.driveAttachment": [
+   "{\"$ref\":\"#/$defs/DriveAttachment\"}",
+   "63cfde3e2c68"
+  ],
+  "MCP type Attachment.emailAttachment": [
+   "{\"$ref\":\"#/$defs/EmailAttachment\"}",
+   "3a64eb5e7795"
+  ],
+  "MCP type Attachment.keepNoteAttachment": [
+   "{\"$ref\":\"#/$defs/KeepNoteAttachment\",\"readOnly\":true}",
+   "bb6f9373b61e"
+  ],
+  "MCP type Attachment.source": [
+   "{\"readOnly\":true,\"type\":\"boolean\"}",
+   "c302a8e63e60"
+  ],
+  "MCP type ChatMessageAttachment": [
+   "{\"type\":\"object\"}",
+   "2cc39bd783db"
+  ],
+  "MCP type ChatMessageAttachment.messageUrl": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "f4212ebf5f03"
+  ],
+  "MCP type DailySchedule": [
+   "{\"type\":\"object\"}",
+   "91ca7fa330e7"
+  ],
+  "MCP type DriveAttachment": [
+   "{\"required\":[\"fileUrl\"],\"type\":\"object\"}",
+   "e9c84f5df97e"
+  ],
+  "MCP type DriveAttachment.fileUrl": [
+   "{\"type\":\"string\"}",
+   "5200d3206853"
+  ],
+  "MCP type DriveAttachment.mimeType": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "058920de99a3"
+  ],
+  "MCP type EmailAttachment": [
+   "{\"required\":[\"emailUrl\"],\"type\":\"object\"}",
+   "3c79c7f07786"
+  ],
+  "MCP type EmailAttachment.emailUrl": [
+   "{\"type\":\"string\"}",
+   "7be1cde454de"
+  ],
+  "MCP type KeepNoteAttachment": [
+   "{\"type\":\"object\"}",
+   "b95a46c03415"
+  ],
+  "MCP type KeepNoteAttachment.noteUrl": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "65159e0a1eb8"
+  ],
+  "MCP type MonthlyDayOfWeek": [
+   "{\"required\":[\"weekNumber\",\"dayOfWeek\"],\"type\":\"object\"}",
+   "763d5a75e9e5"
+  ],
+  "MCP type MonthlyDayOfWeek.dayOfWeek": [
+   "{\"enum\":[\"DAY_OF_WEEK_UNSPECIFIED\",\"MONDAY\",\"TUESDAY\",\"WEDNESDAY\",\"THURSDAY\",\"FRIDAY\",\"SATURDAY\",\"SUNDAY\"],\"type\":\"string\",\"x-google-enum-descriptions\":[\"The day of the week is unspecified.\",\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\",\"Saturday\",\"Sunday\"]}",
+   "9741cc68ae5a"
+  ],
+  "MCP type MonthlyDayOfWeek.weekNumber": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "097a587aafd6"
+  ],
+  "MCP type MonthlySchedule": [
+   "{\"type\":\"object\"}",
+   "65f5232f36e9"
+  ],
+  "MCP type MonthlySchedule.dayOfMonth": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "d4046fe5b9e6"
+  ],
+  "MCP type MonthlySchedule.monthlyDayOfWeek": [
+   "{\"$ref\":\"#/$defs/MonthlyDayOfWeek\"}",
+   "abbb94dec194"
+  ],
+  "MCP type RecurrenceRule": [
+   "{\"type\":\"object\"}",
+   "1f763d60c1f1"
+  ],
+  "MCP type RecurrenceRule.countLimit": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "9cd2ab132822"
+  ],
+  "MCP type RecurrenceRule.dailySchedule": [
+   "{\"$ref\":\"#/$defs/DailySchedule\"}",
+   "e97473967600"
+  ],
+  "MCP type RecurrenceRule.endDate": [
+   "{\"type\":\"string\"}",
+   "4abdd4141cb7"
+  ],
+  "MCP type RecurrenceRule.interval": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "bc43566d8ecb"
+  ],
+  "MCP type RecurrenceRule.monthlySchedule": [
+   "{\"$ref\":\"#/$defs/MonthlySchedule\"}",
+   "4099483e306a"
+  ],
+  "MCP type RecurrenceRule.weeklySchedule": [
+   "{\"$ref\":\"#/$defs/WeeklySchedule\"}",
+   "7c5e149a464d"
+  ],
+  "MCP type RecurrenceRule.yearlySchedule": [
+   "{\"$ref\":\"#/$defs/YearlySchedule\"}",
+   "9677d247c421"
+  ],
+  "MCP type TaskFilter": [
+   "{\"type\":\"object\"}",
+   "f6ac11be3718"
+  ],
+  "MCP type TaskFilter.includeDeleted": [
+   "{\"type\":\"boolean\"}",
+   "4c65d3ddf8f3"
+  ],
+  "MCP type TaskFilter.starred": [
+   "{\"type\":\"boolean\"}",
+   "38ae920ac47f"
+  ],
+  "MCP type TaskFilter.state": [
+   "{\"enum\":[\"STATE_UNSPECIFIED\",\"UNCOMPLETED\",\"COMPLETED\",\"ALL\"],\"type\":\"string\",\"x-google-enum-descriptions\":[\"Unspecified state. Invalid; omit state to use the default.\",\"Uncompleted (open) tasks. Use when answering \\\"What do I still need to do?\\\". Cannot be combined with a `COMPLETED_TIME` time filter.\",\"Completed tasks. Use when answering \\\"What did I accomplish?\\\".\",\"Both completed and uncompleted tasks. Use when the completion state doesn't matter (for example, \\\"What was scheduled for last Monday?\\\").\"]}",
+   "af5ceb210ce2"
+  ],
+  "MCP type TaskFilter.taskListId": [
+   "{\"type\":\"string\"}",
+   "0c9f0d07b5d8"
+  ],
+  "MCP type TaskFilter.timeFilter": [
+   "{\"$ref\":\"#/$defs/TimeFilter\"}",
+   "c7a4d1e7615f"
+  ],
+  "MCP type TimeFilter": [
+   "{\"required\":[\"property\"],\"type\":\"object\"}",
+   "c81e1d09d363"
+  ],
+  "MCP type TimeFilter.endDate": [
+   "{\"type\":\"string\"}",
+   "86a614bc5a98"
+  ],
+  "MCP type TimeFilter.property": [
+   "{\"enum\":[\"PROPERTY_UNSPECIFIED\",\"SCHEDULED_TIME\",\"COMPLETED_TIME\"],\"type\":\"string\",\"x-google-enum-descriptions\":[\"Unspecified property. Invalid; a property must be specified.\",\"The day the task is scheduled for (`scheduledDate`). Use when searching for tasks scheduled for a specific date or date range (such as today or next week).\",\"The day the task was completed. Use when searching for tasks completed within a timeframe (for example, finished yesterday or this month).\"]}",
+   "b814bcc22be3"
+  ],
+  "MCP type TimeFilter.startDate": [
+   "{\"type\":\"string\"}",
+   "48dd9cabe310"
+  ],
+  "MCP type TimeFilter.timeZone": [
+   "{\"type\":\"string\"}",
+   "65344d2df4d9"
+  ],
+  "MCP type WeeklySchedule": [
+   "{\"required\":[\"daysOfWeek\"],\"type\":\"object\"}",
+   "07c5b5f7bca1"
+  ],
+  "MCP type WeeklySchedule.daysOfWeek": [
+   "{\"items\":{\"enum\":[\"DAY_OF_WEEK_UNSPECIFIED\",\"MONDAY\",\"TUESDAY\",\"WEDNESDAY\",\"THURSDAY\",\"FRIDAY\",\"SATURDAY\",\"SUNDAY\"],\"type\":\"string\",\"x-google-enum-descriptions\":[\"The day of the week is unspecified.\",\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\",\"Saturday\",\"Sunday\"]},\"type\":\"array\"}",
+   "a256d32fa896"
+  ],
+  "MCP type YearlySchedule": [
+   "{\"type\":\"object\"}",
+   "8dbf77d02308"
+  ],
+  "MCP type answer AssignmentInfo": [
+   "{\"type\":\"object\"}",
+   "219d08219af0"
+  ],
+  "MCP type answer AssignmentInfo.surfaceType": [
+   "{\"enum\":[\"SURFACE_TYPE_UNSPECIFIED\",\"DOCUMENT\",\"SPACE\"],\"readOnly\":true,\"type\":\"string\",\"x-google-enum-descriptions\":[\"Unspecified surface type.\",\"The task was assigned from a document (such as Google Docs, Sheets, or Slides).\",\"The task belongs to a Google Chat space.\"]}",
+   "a866f1791fc1"
+  ],
+  "MCP type answer Attachment": [
+   "{\"type\":\"object\"}",
+   "1844840e296d"
+  ],
+  "MCP type answer Attachment.attachmentId": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "dbdc32ed60d1"
+  ],
+  "MCP type answer Attachment.chatMessageAttachment": [
+   "{\"$ref\":\"#/$defs/ChatMessageAttachment\",\"readOnly\":true}",
+   "c116d8ec8f58"
+  ],
+  "MCP type answer Attachment.driveAttachment": [
+   "{\"$ref\":\"#/$defs/DriveAttachment\"}",
+   "63cfde3e2c68"
+  ],
+  "MCP type answer Attachment.emailAttachment": [
+   "{\"$ref\":\"#/$defs/EmailAttachment\"}",
+   "3a64eb5e7795"
+  ],
+  "MCP type answer Attachment.keepNoteAttachment": [
+   "{\"$ref\":\"#/$defs/KeepNoteAttachment\",\"readOnly\":true}",
+   "bb6f9373b61e"
+  ],
+  "MCP type answer Attachment.source": [
+   "{\"readOnly\":true,\"type\":\"boolean\"}",
+   "c302a8e63e60"
+  ],
+  "MCP type answer ChatMessageAttachment": [
+   "{\"type\":\"object\"}",
+   "2cc39bd783db"
+  ],
+  "MCP type answer ChatMessageAttachment.messageUrl": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "f4212ebf5f03"
+  ],
+  "MCP type answer DailySchedule": [
+   "{\"type\":\"object\"}",
+   "91ca7fa330e7"
+  ],
+  "MCP type answer DriveAttachment": [
+   "{\"type\":\"object\"}",
+   "e9c84f5df97e"
+  ],
+  "MCP type answer DriveAttachment.fileUrl": [
+   "{\"type\":\"string\"}",
+   "5200d3206853"
+  ],
+  "MCP type answer DriveAttachment.mimeType": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "058920de99a3"
+  ],
+  "MCP type answer EmailAttachment": [
+   "{\"type\":\"object\"}",
+   "3c79c7f07786"
+  ],
+  "MCP type answer EmailAttachment.emailUrl": [
+   "{\"type\":\"string\"}",
+   "7be1cde454de"
+  ],
+  "MCP type answer KeepNoteAttachment": [
+   "{\"type\":\"object\"}",
+   "b95a46c03415"
+  ],
+  "MCP type answer KeepNoteAttachment.noteUrl": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "65159e0a1eb8"
+  ],
+  "MCP type answer MonthlyDayOfWeek": [
+   "{\"type\":\"object\"}",
+   "763d5a75e9e5"
+  ],
+  "MCP type answer MonthlyDayOfWeek.dayOfWeek": [
+   "{\"enum\":[\"DAY_OF_WEEK_UNSPECIFIED\",\"MONDAY\",\"TUESDAY\",\"WEDNESDAY\",\"THURSDAY\",\"FRIDAY\",\"SATURDAY\",\"SUNDAY\"],\"type\":\"string\",\"x-google-enum-descriptions\":[\"The day of the week is unspecified.\",\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\",\"Saturday\",\"Sunday\"]}",
+   "9741cc68ae5a"
+  ],
+  "MCP type answer MonthlyDayOfWeek.weekNumber": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "097a587aafd6"
+  ],
+  "MCP type answer MonthlySchedule": [
+   "{\"type\":\"object\"}",
+   "65f5232f36e9"
+  ],
+  "MCP type answer MonthlySchedule.dayOfMonth": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "d4046fe5b9e6"
+  ],
+  "MCP type answer MonthlySchedule.monthlyDayOfWeek": [
+   "{\"$ref\":\"#/$defs/MonthlyDayOfWeek\"}",
+   "abbb94dec194"
+  ],
+  "MCP type answer RecurrenceRule": [
+   "{\"type\":\"object\"}",
+   "1f763d60c1f1"
+  ],
+  "MCP type answer RecurrenceRule.countLimit": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "9cd2ab132822"
+  ],
+  "MCP type answer RecurrenceRule.dailySchedule": [
+   "{\"$ref\":\"#/$defs/DailySchedule\"}",
+   "e97473967600"
+  ],
+  "MCP type answer RecurrenceRule.endDate": [
+   "{\"type\":\"string\"}",
+   "4abdd4141cb7"
+  ],
+  "MCP type answer RecurrenceRule.interval": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "bc43566d8ecb"
+  ],
+  "MCP type answer RecurrenceRule.monthlySchedule": [
+   "{\"$ref\":\"#/$defs/MonthlySchedule\"}",
+   "4099483e306a"
+  ],
+  "MCP type answer RecurrenceRule.weeklySchedule": [
+   "{\"$ref\":\"#/$defs/WeeklySchedule\"}",
+   "7c5e149a464d"
+  ],
+  "MCP type answer RecurrenceRule.yearlySchedule": [
+   "{\"$ref\":\"#/$defs/YearlySchedule\"}",
+   "9677d247c421"
+  ],
+  "MCP type answer Task": [
+   "{\"type\":\"object\"}",
+   "180f82eb80ad"
+  ],
+  "MCP type answer Task.assignmentInfo": [
+   "{\"$ref\":\"#/$defs/AssignmentInfo\",\"readOnly\":true}",
+   "4dc58d14eb44"
+  ],
+  "MCP type answer Task.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"readOnly\":true,\"type\":\"array\"}",
+   "da7026e47280"
+  ],
+  "MCP type answer Task.completed": [
+   "{\"type\":\"boolean\"}",
+   "d59717c7fd88"
+  ],
+  "MCP type answer Task.deadlineDate": [
+   "{\"type\":\"string\"}",
+   "4f8f1815cd34"
+  ],
+  "MCP type answer Task.deleted": [
+   "{\"type\":\"boolean\"}",
+   "4c18379916d0"
+  ],
+  "MCP type answer Task.description": [
+   "{\"type\":\"string\"}",
+   "b2b0d1fe3087"
+  ],
+  "MCP type answer Task.id": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "cba065572d01"
+  ],
+  "MCP type answer Task.lastModified": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP type answer Task.link": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "e766fbbcb6c1"
+  ],
+  "MCP type answer Task.parentTaskId": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "e07c21129b97"
+  ],
+  "MCP type answer Task.position": [
+   "{\"format\":\"int32\",\"readOnly\":true,\"type\":\"integer\"}",
+   "8cb0b77a02c6"
+  ],
+  "MCP type answer Task.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\"}",
+   "03a17a1da933"
+  ],
+  "MCP type answer Task.scheduledDate": [
+   "{\"type\":\"string\"}",
+   "c9f583483a81"
+  ],
+  "MCP type answer Task.scheduledTime": [
+   "{\"type\":\"string\"}",
+   "a5b7a295687e"
+  ],
+  "MCP type answer Task.starred": [
+   "{\"type\":\"boolean\"}",
+   "2f5eb6803449"
+  ],
+  "MCP type answer Task.taskListId": [
+   "{\"type\":\"string\"}",
+   "0f5200f78d45"
+  ],
+  "MCP type answer Task.timeZone": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "4aff43cd8746"
+  ],
+  "MCP type answer Task.title": [
+   "{\"type\":\"string\"}",
+   "0d2f46a5805c"
+  ],
+  "MCP type answer TaskList": [
+   "{\"type\":\"object\"}",
+   "2a2b6c49c1c7"
+  ],
+  "MCP type answer TaskList.id": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "94c6117fdb38"
+  ],
+  "MCP type answer TaskList.lastModified": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP type answer TaskList.title": [
+   "{\"type\":\"string\"}",
+   "1cef64f54d70"
+  ],
+  "MCP type answer WeeklySchedule": [
+   "{\"type\":\"object\"}",
+   "07c5b5f7bca1"
+  ],
+  "MCP type answer WeeklySchedule.daysOfWeek": [
+   "{\"items\":{\"enum\":[\"DAY_OF_WEEK_UNSPECIFIED\",\"MONDAY\",\"TUESDAY\",\"WEDNESDAY\",\"THURSDAY\",\"FRIDAY\",\"SATURDAY\",\"SUNDAY\"],\"type\":\"string\",\"x-google-enum-descriptions\":[\"The day of the week is unspecified.\",\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\",\"Saturday\",\"Sunday\"]},\"type\":\"array\"}",
+   "a256d32fa896"
+  ],
+  "MCP type answer YearlySchedule": [
+   "{\"type\":\"object\"}",
+   "8dbf77d02308"
+  ],
+  "MCP uncomplete_task": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":false,\"title\":\"Uncomplete task\"}}",
+   "0f0f5c15da30"
+  ],
+  "MCP uncomplete_task answer.assignmentInfo": [
+   "{\"$ref\":\"#/$defs/AssignmentInfo\",\"readOnly\":true,\"required\":false}",
+   "4dc58d14eb44"
+  ],
+  "MCP uncomplete_task answer.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"readOnly\":true,\"required\":false,\"type\":\"array\"}",
+   "da7026e47280"
+  ],
+  "MCP uncomplete_task answer.completed": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "d59717c7fd88"
+  ],
+  "MCP uncomplete_task answer.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "4f8f1815cd34"
+  ],
+  "MCP uncomplete_task answer.deleted": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "4c18379916d0"
+  ],
+  "MCP uncomplete_task answer.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "b2b0d1fe3087"
+  ],
+  "MCP uncomplete_task answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "cba065572d01"
+  ],
+  "MCP uncomplete_task answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP uncomplete_task answer.link": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e766fbbcb6c1"
+  ],
+  "MCP uncomplete_task answer.parentTaskId": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e07c21129b97"
+  ],
+  "MCP uncomplete_task answer.position": [
+   "{\"format\":\"int32\",\"readOnly\":true,\"required\":false,\"type\":\"integer\"}",
+   "8cb0b77a02c6"
+  ],
+  "MCP uncomplete_task answer.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "03a17a1da933"
+  ],
+  "MCP uncomplete_task answer.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "c9f583483a81"
+  ],
+  "MCP uncomplete_task answer.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "a5b7a295687e"
+  ],
+  "MCP uncomplete_task answer.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "2f5eb6803449"
+  ],
+  "MCP uncomplete_task answer.taskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0f5200f78d45"
+  ],
+  "MCP uncomplete_task answer.timeZone": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "4aff43cd8746"
+  ],
+  "MCP uncomplete_task answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0d2f46a5805c"
+  ],
+  "MCP uncomplete_task.taskId": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "a2b88c3e45d7"
+  ],
+  "MCP undelete_task": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":false,\"title\":\"Restore deleted task\"}}",
+   "7c9345199836"
+  ],
+  "MCP undelete_task answer.assignmentInfo": [
+   "{\"$ref\":\"#/$defs/AssignmentInfo\",\"readOnly\":true,\"required\":false}",
+   "4dc58d14eb44"
+  ],
+  "MCP undelete_task answer.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"readOnly\":true,\"required\":false,\"type\":\"array\"}",
+   "da7026e47280"
+  ],
+  "MCP undelete_task answer.completed": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "d59717c7fd88"
+  ],
+  "MCP undelete_task answer.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "4f8f1815cd34"
+  ],
+  "MCP undelete_task answer.deleted": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "4c18379916d0"
+  ],
+  "MCP undelete_task answer.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "b2b0d1fe3087"
+  ],
+  "MCP undelete_task answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "cba065572d01"
+  ],
+  "MCP undelete_task answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP undelete_task answer.link": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e766fbbcb6c1"
+  ],
+  "MCP undelete_task answer.parentTaskId": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e07c21129b97"
+  ],
+  "MCP undelete_task answer.position": [
+   "{\"format\":\"int32\",\"readOnly\":true,\"required\":false,\"type\":\"integer\"}",
+   "8cb0b77a02c6"
+  ],
+  "MCP undelete_task answer.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "03a17a1da933"
+  ],
+  "MCP undelete_task answer.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "c9f583483a81"
+  ],
+  "MCP undelete_task answer.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "a5b7a295687e"
+  ],
+  "MCP undelete_task answer.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "2f5eb6803449"
+  ],
+  "MCP undelete_task answer.taskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0f5200f78d45"
+  ],
+  "MCP undelete_task answer.timeZone": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "4aff43cd8746"
+  ],
+  "MCP undelete_task answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0d2f46a5805c"
+  ],
+  "MCP undelete_task.taskId": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "f351cc8d6078"
+  ],
+  "MCP update_task": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":false,\"title\":\"Update task\"}}",
+   "57492a9d529a"
+  ],
+  "MCP update_task answer.assignmentInfo": [
+   "{\"$ref\":\"#/$defs/AssignmentInfo\",\"readOnly\":true,\"required\":false}",
+   "4dc58d14eb44"
+  ],
+  "MCP update_task answer.attachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"readOnly\":true,\"required\":false,\"type\":\"array\"}",
+   "da7026e47280"
+  ],
+  "MCP update_task answer.completed": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "d59717c7fd88"
+  ],
+  "MCP update_task answer.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "4f8f1815cd34"
+  ],
+  "MCP update_task answer.deleted": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "4c18379916d0"
+  ],
+  "MCP update_task answer.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "b2b0d1fe3087"
+  ],
+  "MCP update_task answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "cba065572d01"
+  ],
+  "MCP update_task answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP update_task answer.link": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e766fbbcb6c1"
+  ],
+  "MCP update_task answer.parentTaskId": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "e07c21129b97"
+  ],
+  "MCP update_task answer.position": [
+   "{\"format\":\"int32\",\"readOnly\":true,\"required\":false,\"type\":\"integer\"}",
+   "8cb0b77a02c6"
+  ],
+  "MCP update_task answer.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "03a17a1da933"
+  ],
+  "MCP update_task answer.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "c9f583483a81"
+  ],
+  "MCP update_task answer.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "a5b7a295687e"
+  ],
+  "MCP update_task answer.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "2f5eb6803449"
+  ],
+  "MCP update_task answer.taskListId": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0f5200f78d45"
+  ],
+  "MCP update_task answer.timeZone": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "4aff43cd8746"
+  ],
+  "MCP update_task answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "0d2f46a5805c"
+  ],
+  "MCP update_task.addedAttachments": [
+   "{\"items\":{\"$ref\":\"#/$defs/Attachment\"},\"required\":false,\"type\":\"array\"}",
+   "7d78c3c4f286"
+  ],
+  "MCP update_task.deadlineDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "ee9d8a0f8eca"
+  ],
+  "MCP update_task.description": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "73db3ccb33d6"
+  ],
+  "MCP update_task.recurrenceRule": [
+   "{\"$ref\":\"#/$defs/RecurrenceRule\",\"required\":false}",
+   "3c694eca6726"
+  ],
+  "MCP update_task.removedAttachmentIds": [
+   "{\"items\":{\"type\":\"string\"},\"required\":false,\"type\":\"array\"}",
+   "450e9e8db6b4"
+  ],
+  "MCP update_task.scheduledDate": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "25498dd26088"
+  ],
+  "MCP update_task.scheduledTime": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "58f552559e4c"
+  ],
+  "MCP update_task.starred": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "2adaf6c8d5ca"
+  ],
+  "MCP update_task.taskId": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "74fc93b881fd"
+  ],
+  "MCP update_task.timeZone": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "7693c324bbe0"
+  ],
+  "MCP update_task.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "b2a6f32dbf29"
+  ],
+  "MCP update_task.updateSeries": [
+   "{\"required\":false,\"type\":\"boolean\"}",
+   "8d79aa4c6a89"
+  ],
+  "MCP update_task_list": [
+   "{\"annotations\":{\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false,\"readOnlyHint\":false,\"title\":\"Update task list\"}}",
+   "105fbc19868c"
+  ],
+  "MCP update_task_list answer.id": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "94c6117fdb38"
+  ],
+  "MCP update_task_list answer.lastModified": [
+   "{\"readOnly\":true,\"required\":false,\"type\":\"string\"}",
+   "97438d237d89"
+  ],
+  "MCP update_task_list answer.title": [
+   "{\"required\":false,\"type\":\"string\"}",
+   "1cef64f54d70"
+  ],
+  "MCP update_task_list.taskListId": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "8ec957430e63"
+  ],
+  "MCP update_task_list.title": [
+   "{\"required\":true,\"type\":\"string\"}",
+   "1d529f8a8ddf"
+  ],
+  "REST AssignmentInfo.driveResourceInfo": [
+   "{\"$ref\":\"DriveResourceInfo\",\"readOnly\":true}",
+   "4ad53daaca8a"
+  ],
+  "REST AssignmentInfo.linkToTask": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "101625c49fcc"
+  ],
+  "REST AssignmentInfo.spaceInfo": [
+   "{\"$ref\":\"SpaceInfo\",\"readOnly\":true}",
+   "3399e0756cd7"
+  ],
+  "REST AssignmentInfo.surfaceType": [
+   "{\"enum\":[\"CONTEXT_TYPE_UNSPECIFIED\",\"GMAIL\",\"DOCUMENT\",\"SPACE\"],\"readOnly\":true,\"type\":\"string\"}",
+   "9ac6cc1d1674"
+  ],
+  "REST Date.day": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "e05b1ea55f12"
+  ],
+  "REST Date.month": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "3e8d3b7885aa"
+  ],
+  "REST Date.year": [
+   "{\"format\":\"int32\",\"type\":\"integer\"}",
+   "7207ef8ceda1"
+  ],
+  "REST Deadline.date": [
+   "{\"$ref\":\"Date\"}",
+   "0cceac2d6189"
+  ],
+  "REST DriveResourceInfo.driveFileId": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "193823ed5ffd"
+  ],
+  "REST DriveResourceInfo.resourceKey": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "00bc6f3acba1"
+  ],
+  "REST SpaceInfo.space": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "160cb93debff"
+  ],
+  "REST Task.assignmentInfo": [
+   "{\"$ref\":\"AssignmentInfo\",\"readOnly\":true}",
+   "dde7a9aadb6b"
+  ],
+  "REST Task.completed": [
+   "{\"type\":\"string\"}",
+   "297b5d7ddd34"
+  ],
+  "REST Task.deadline": [
+   "{\"$ref\":\"Deadline\"}",
+   "8dfa1a6831ee"
+  ],
+  "REST Task.deleted": [
+   "{\"type\":\"boolean\"}",
+   "3ff525c95b7a"
+  ],
+  "REST Task.due": [
+   "{\"type\":\"string\"}",
+   "928ed9be1bef"
+  ],
+  "REST Task.etag": [
+   "{\"type\":\"string\"}",
+   "36f7822f292a"
+  ],
+  "REST Task.hidden": [
+   "{\"type\":\"boolean\"}",
+   "211864fe9d44"
+  ],
+  "REST Task.id": [
+   "{\"type\":\"string\"}",
+   "06ad05498a79"
+  ],
+  "REST Task.kind": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "de031c45dc57"
+  ],
+  "REST Task.links": [
+   "{\"items\":{\"properties\":{\"description\":{\"description\":\"The description (might be empty).\",\"type\":\"string\"},\"link\":{\"description\":\"The URL.\",\"type\":\"string\"},\"type\":{\"description\":\"Type of the link, e.g. \\\"email\\\", \\\"generic\\\", \\\"chat_message\\\", \\\"keep_note\\\".\",\"type\":\"string\"}},\"type\":\"object\"},\"readOnly\":true,\"type\":\"array\"}",
+   "f5cdfc798ba7"
+  ],
+  "REST Task.notes": [
+   "{\"type\":\"string\"}",
+   "c40ec98b47f8"
+  ],
+  "REST Task.parent": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "c87efd563c60"
+  ],
+  "REST Task.position": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "1e68b8559aec"
+  ],
+  "REST Task.selfLink": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "5a0a5417561a"
+  ],
+  "REST Task.status": [
+   "{\"type\":\"string\"}",
+   "b73edd08fe02"
+  ],
+  "REST Task.title": [
+   "{\"type\":\"string\"}",
+   "65e3e1b7560b"
+  ],
+  "REST Task.updated": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "de4c54a07177"
+  ],
+  "REST Task.webViewLink": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "629778c28e68"
+  ],
+  "REST TaskList.etag": [
+   "{\"type\":\"string\"}",
+   "36f7822f292a"
+  ],
+  "REST TaskList.id": [
+   "{\"type\":\"string\"}",
+   "285dc3ee80bc"
+  ],
+  "REST TaskList.kind": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "b5fe629726ed"
+  ],
+  "REST TaskList.selfLink": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "e700b8c203b1"
+  ],
+  "REST TaskList.title": [
+   "{\"type\":\"string\"}",
+   "286752b786dc"
+  ],
+  "REST TaskList.updated": [
+   "{\"readOnly\":true,\"type\":\"string\"}",
+   "c05a5fc27b06"
+  ],
+  "REST TaskLists.etag": [
+   "{\"type\":\"string\"}",
+   "36f7822f292a"
+  ],
+  "REST TaskLists.items": [
+   "{\"items\":{\"$ref\":\"TaskList\"},\"type\":\"array\"}",
+   "e24c2312bf78"
+  ],
+  "REST TaskLists.kind": [
+   "{\"type\":\"string\"}",
+   "de5965e804f4"
+  ],
+  "REST TaskLists.nextPageToken": [
+   "{\"type\":\"string\"}",
+   "e4333572d987"
+  ],
+  "REST Tasks.etag": [
+   "{\"type\":\"string\"}",
+   "36f7822f292a"
+  ],
+  "REST Tasks.items": [
+   "{\"items\":{\"$ref\":\"Task\"},\"type\":\"array\"}",
+   "fb19e366097d"
+  ],
+  "REST Tasks.kind": [
+   "{\"type\":\"string\"}",
+   "e680f321c4dd"
+  ],
+  "REST Tasks.nextPageToken": [
+   "{\"type\":\"string\"}",
+   "5b3884dafecf"
+  ],
+  "REST tasklists.delete": [
+   "{\"httpMethod\":\"DELETE\",\"path\":\"tasks/v1/users/@me/lists/{tasklist}\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "51599f89d64e"
+  ],
+  "REST tasklists.delete(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "4d69b13aa712"
+  ],
+  "REST tasklists.get": [
+   "{\"httpMethod\":\"GET\",\"path\":\"tasks/v1/users/@me/lists/{tasklist}\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\",\"https://www.googleapis.com/auth/tasks.readonly\"]}",
+   "f491d958fffb"
+  ],
+  "REST tasklists.get(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "e2afddb263e6"
+  ],
+  "REST tasklists.insert": [
+   "{\"httpMethod\":\"POST\",\"path\":\"tasks/v1/users/@me/lists\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "b541168946e1"
+  ],
+  "REST tasklists.list": [
+   "{\"httpMethod\":\"GET\",\"path\":\"tasks/v1/users/@me/lists\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\",\"https://www.googleapis.com/auth/tasks.readonly\"]}",
+   "c147049c4bef"
+  ],
+  "REST tasklists.list(maxResults)": [
+   "{\"format\":\"int32\",\"location\":\"query\",\"type\":\"integer\"}",
+   "4adfe3d8197b"
+  ],
+  "REST tasklists.list(pageToken)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "3e7fdbebcca6"
+  ],
+  "REST tasklists.patch": [
+   "{\"httpMethod\":\"PATCH\",\"path\":\"tasks/v1/users/@me/lists/{tasklist}\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "41dc66deec2e"
+  ],
+  "REST tasklists.patch(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ],
+  "REST tasklists.update": [
+   "{\"httpMethod\":\"PUT\",\"path\":\"tasks/v1/users/@me/lists/{tasklist}\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "00147749d184"
+  ],
+  "REST tasklists.update(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ],
+  "REST tasks.clear": [
+   "{\"httpMethod\":\"POST\",\"path\":\"tasks/v1/lists/{tasklist}/clear\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "791547586f51"
+  ],
+  "REST tasks.clear(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ],
+  "REST tasks.delete": [
+   "{\"httpMethod\":\"DELETE\",\"path\":\"tasks/v1/lists/{tasklist}/tasks/{task}\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "8c3114576645"
+  ],
+  "REST tasks.delete(task)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "06ad05498a79"
+  ],
+  "REST tasks.delete(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ],
+  "REST tasks.get": [
+   "{\"httpMethod\":\"GET\",\"path\":\"tasks/v1/lists/{tasklist}/tasks/{task}\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\",\"https://www.googleapis.com/auth/tasks.readonly\"]}",
+   "1e02ab7affcf"
+  ],
+  "REST tasks.get(task)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "06ad05498a79"
+  ],
+  "REST tasks.get(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ],
+  "REST tasks.insert": [
+   "{\"httpMethod\":\"POST\",\"path\":\"tasks/v1/lists/{tasklist}/tasks\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "084f4c2d7974"
+  ],
+  "REST tasks.insert(parent)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "acfa1880f45e"
+  ],
+  "REST tasks.insert(previous)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "ded74a75813f"
+  ],
+  "REST tasks.insert(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ],
+  "REST tasks.list": [
+   "{\"httpMethod\":\"GET\",\"path\":\"tasks/v1/lists/{tasklist}/tasks\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\",\"https://www.googleapis.com/auth/tasks.readonly\"]}",
+   "7f644aa3967f"
+  ],
+  "REST tasks.list(completedMax)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "aa0fc75ec6db"
+  ],
+  "REST tasks.list(completedMin)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "0c9900ea7a2a"
+  ],
+  "REST tasks.list(dueMax)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "8a90ccfc55da"
+  ],
+  "REST tasks.list(dueMin)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "4b75544cc61b"
+  ],
+  "REST tasks.list(maxResults)": [
+   "{\"format\":\"int32\",\"location\":\"query\",\"type\":\"integer\"}",
+   "83b6aaf41ae3"
+  ],
+  "REST tasks.list(pageToken)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "3e7fdbebcca6"
+  ],
+  "REST tasks.list(showAssigned)": [
+   "{\"location\":\"query\",\"type\":\"boolean\"}",
+   "131ca86a8a8f"
+  ],
+  "REST tasks.list(showCompleted)": [
+   "{\"location\":\"query\",\"type\":\"boolean\"}",
+   "bd43dde7cb7b"
+  ],
+  "REST tasks.list(showDeleted)": [
+   "{\"location\":\"query\",\"type\":\"boolean\"}",
+   "1b7e89140e73"
+  ],
+  "REST tasks.list(showHidden)": [
+   "{\"location\":\"query\",\"type\":\"boolean\"}",
+   "a995a4e31d16"
+  ],
+  "REST tasks.list(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ],
+  "REST tasks.list(updatedMin)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "3f6bf99c1720"
+  ],
+  "REST tasks.move": [
+   "{\"httpMethod\":\"POST\",\"path\":\"tasks/v1/lists/{tasklist}/tasks/{task}/move\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "174e585539f3"
+  ],
+  "REST tasks.move(destinationTasklist)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "948e70b4a300"
+  ],
+  "REST tasks.move(parent)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "3d7abfbb232a"
+  ],
+  "REST tasks.move(previous)": [
+   "{\"location\":\"query\",\"type\":\"string\"}",
+   "f49693752e1a"
+  ],
+  "REST tasks.move(task)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "06ad05498a79"
+  ],
+  "REST tasks.move(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ],
+  "REST tasks.patch": [
+   "{\"httpMethod\":\"PATCH\",\"path\":\"tasks/v1/lists/{tasklist}/tasks/{task}\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "a745541077cb"
+  ],
+  "REST tasks.patch(task)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "06ad05498a79"
+  ],
+  "REST tasks.patch(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ],
+  "REST tasks.update": [
+   "{\"httpMethod\":\"PUT\",\"path\":\"tasks/v1/lists/{tasklist}/tasks/{task}\",\"scopes\":[\"https://www.googleapis.com/auth/tasks\"]}",
+   "e3fa796fb916"
+  ],
+  "REST tasks.update(task)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "06ad05498a79"
+  ],
+  "REST tasks.update(tasklist)": [
+   "{\"location\":\"path\",\"required\":true,\"type\":\"string\"}",
+   "8221e73aa44a"
+  ]
+ }
+}

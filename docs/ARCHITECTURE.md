@@ -174,9 +174,10 @@ the offline tests hold the code to them.
   The editor prevents each of these up front, and `google.js` throws a clear error if one gets
   through.
 - `scheduledTime: ''` and `deadlineDate: ''` clear those fields.
-- **Only Gmail can link a task to an email.** REST `links` (and `assignmentInfo`) are output-only:
+- **Tasker can't link a task to an email.** REST `links` (and `assignmentInfo`) are output-only:
   a REST insert or patch with `links` succeeds and drops them (tried on December 9, 2026), and the
-  MCP server's `create_task`/`update_task` have no such field (only Drive `attachments`). An
+  MCP server had no such field then (only Drive `attachments`). Since December 15, 2026 it takes
+  `emailAttachment` with a Gmail URL; Tasker doesn't use that yet. An
   agent links an email in the description instead, and Tasker shows a Gmail link there like a
   Gmail source (`sources` in `index.html`; the agent guide says how to write it).
 - MCP `delete_task` with `deleteSeries` is refused (`ACTION_BLOCKED`, "Permanently deleting

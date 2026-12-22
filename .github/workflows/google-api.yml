@@ -1,0 +1,21 @@
+name: Google API
+# Has Google changed what it publishes about its Tasks interfaces? Fails, and so notifies, until the
+# change is logged and recorded (docs/GOOGLE-API-LOG.md). No sign-in: nothing here reads any tasks.
+on:
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm run google-api

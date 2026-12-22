@@ -40,6 +40,8 @@ Node 26 (`.nvmrc`, `engines` in `package.json`):
 npm ci
 npm test            # repeat rules, engine, offline sync and Google scenarios, UI test, platform test; this is what CI runs
 npm run test:live   # the sync and Google scenarios against the real Google Tasks (REST and MCP server)
+npm run google-api  # has Google changed what it publishes about its Tasks interfaces? (no sign-in; daily on GitHub)
+npm run google-api:live   # a short check of the behavior Tasker relies on, against the real Google Tasks
 ```
 
 The offline backend in `tests/sync.test.cjs` imitates Google Tasks behind `gws` where it matters:
