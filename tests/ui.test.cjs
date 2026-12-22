@@ -429,7 +429,7 @@ const { sleep, check, boot } = require('./helpers.cjs');
     const fut = SS.sampleStore.find(t => t.status !== 'completed'); fut.futureField = { x: 1 }; fut.deadline = { date: { year: 2026, month: 12, day: 31 } };   // as the Tasks API sends a deadline since December 2026
     await T.checkGoogle(); await sleep(20);
     check(/doesn't know yet:.*futureField/.test($('#list').textContent), 'unknown Google field is reported');
-    check(!/doesn't know yet:.*deadline/.test($('#list').textContent), "the Tasks API's own deadline field is known (Tasker has deadlines from the MCP server)");
+    check(!/doesn't know yet:.*deadline/.test($('#list').textContent), "the Tasks API's own deadline field is known (Tasker reads deadlines there)");
     $('#ackFields').click(); await T.checkGoogle(); await sleep(20);
     check(!/futureField/.test($('#list').textContent) && T.SET.ackFields.includes('futureField'), 'acknowledged once, not shown again');
     delete fut.futureField;
@@ -1425,7 +1425,12 @@ const { sleep, check, boot } = require('./helpers.cjs');
     // without the MCP server, the fields are off and say why
     SS.sample = false; SS.mcp = { ok: false, error: 'no network' };
     T.openSheet(byT('Return library books')); await sleep(40);
-    check($('#xRow').classList.contains('off') && /MCP server.*no network/.test($('#xNote').textContent), 'MCP server unavailable: the fields are off, with the reason');
+    check($('#fTime').disabled && $('#fRepeat').disabled && /MCP server.*no network/.test($('#xNote').textContent), 'MCP server unavailable: time and repeat are off, with the reason');
+    check(!$('#fDeadline').disabled && !$('#fDeadline').closest('.off'), 'the deadline can still be set');
+    pick('#fDeadline', T.addDays(T.todayKey(), 30)); await save();
+    check(Object.values(SS.records).some(r => r.changes.deadline === T.addDays(T.todayKey(), 30)) && !$('#sheet').classList.contains('open'), 'and is saved');
+    { const r = Object.values(SS.records).find(r => r.changes.deadline === T.addDays(T.todayKey(), 30)); const recs = { ...SS.records }; if (r) delete recs[r.key]; SS.records = recs; w.eval('recompute();render()'); }
+    T.openSheet(byT('Return library books')); await sleep(40);
     $('#cancel').click();
     SS.mcp = { ok: true, error: null, mismatch: [{ listId: SS.lists[0].id, missing: 43, total: 43 }] };
     w.eval('openSettings()');
@@ -1539,13 +1544,13 @@ const { sleep, check, boot } = require('./helpers.cjs');
     check(fd.trashed('Ddeleted') && fd.trashed('Dunlinked') && !fd.trashed('Dkept'), 'attachments of a task deleted, or unlinked, by this sync go to the trash after it; a linked one stays');
     T.DRIVE = null; SS.sampleStore = SS.sampleStore.filter(t => t.id !== 'fb'); await T.refresh('auto');
   }
-  // turning sync off while times, repeats and deadlines can't be read: asked first, nothing copied without them unasked
+  // turning sync off while times and repeats can't be read: asked first, nothing copied without them unasked
   {
     const SS = T.S;
     T.google.add({ id: 'blind1', listId: 'a', title: 'Extras not known', status: 'completed', extra: null });
     T.openSettings(); $('#sSync').checked = false; $('#sform').requestSubmit(); await sleep(50);
     pickAsk('Turn off sync'); await sleep(200);
-    check(/Copy without times, repeats and deadlines\?/.test($('#askT').textContent) && /1 task would be copied/.test($('#askX').textContent), 'sync off with the MCP server out of reach: asks before copying without times, repeats and deadlines: ' + $('#askT').textContent);
+    check(/Copy without times and repeats\?/.test($('#askT').textContent) && /1 task would be copied/.test($('#askX').textContent), 'sync off with the MCP server out of reach: asks before copying without times and repeats: ' + $('#askT').textContent);
     pickAsk('Keep sync on'); await sleep(100);
     check(T.SET.backend === 'google' && !$('#syncBtn').hidden, 'and sync stays on');
     SS.sampleStore = SS.sampleStore.filter(t => t.id !== 'blind1');

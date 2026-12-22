@@ -391,7 +391,7 @@ tasks belong to that one Tasker; there is no sync between computers.
   tasks on this Mac, every field included. A repeating task whose current occurrence is done gets
   its next one as a real task (Google would make it on its date; with sync off, nobody else does).
   If Google can't be reached at that moment, the last copy Tasker read is used (open tasks only),
-  and Tasker says so. If only times, repeats and deadlines can't be read (Google's Tasks MCP
+  and Tasker says so. If only times and repeats can't be read (Google's Tasks MCP
   server is out of reach), Tasker asks before it copies tasks without them.
 - Filters keep their lists across a switch (matched by name). With no lists at all, sync off starts
   with "My Tasks".

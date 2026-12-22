@@ -233,7 +233,7 @@ The answer says why, and what to do. The common ones:
 - "... would be after its deadline": choose \`ifAfterDeadline\`, or another date.
 - "No task with that id": the id changed at a sync, or the task is gone. Find it with \`list_tasks\`.
 - "This token does not have the ... scope": tell the person; do not try another way.
-- "... can't be changed right now": Google's service for times, repeats and deadlines is not
+- "... can't be changed right now": Google's service for times and repeats is not
   reachable. Other fields still work.
 
 ## What these tools don't do

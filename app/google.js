@@ -1,8 +1,8 @@
 /* Tasker's Google backend: Google Tasks through two of Google's interfaces at once.
-   - The REST API (Tasks API v1), through the gws command: lists, tasks, moves, sync bookkeeping
-     (etag, updated, position, the link to an email). Everything Tasker did before it had repeats.
+   - The REST API (Tasks API v1), through the gws command: lists, tasks, deadlines, moves, sync
+     bookkeeping (etag, updated, position, the link to an email).
    - Google's Tasks MCP server (tasksmcp.googleapis.com), for what the REST API doesn't carry:
-     the time of day, the repeat rule and the deadline. It goes into task.extra (see engine.js).
+     the time of day and the repeat rule. They go into task.extra (see engine.js).
    See docs/ARCHITECTURE.md for the whole picture and the behavior of Google this relies on.
 
    googleBackend({ gws, mcp, tz })
@@ -41,21 +41,34 @@
   const FOLDER = 'application/vnd.google-apps.folder';
   const pages = out => out.split('\n').filter(l => l.trim().startsWith('{')).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   /* A patch for a REST-style transport { get, patch, update } (Google's REST API, through gws; the tests' fake too). A
-     patch that removes a value (due: null, or reopening, which drops `completed`) can't be sent as
-     a patch there: REST refuses nulls and keeps what a patch leaves out. So it becomes a full update
-     of the current task. */
+     patch that removes a value (due: null, deadline: null, or reopening, which drops `completed`)
+     can't be sent as a patch there: REST refuses nulls and keeps what a patch leaves out. So it
+     becomes a full update of the current task, where an empty deadline clears it. */
   async function restPatch(rest, listId, id, body) {
-    const undate = 'due' in body && !body.due, reopen = body.status === 'needsAction';
-    if (!undate && !reopen) return rest.patch(listId, id, body);
+    const undate = 'due' in body && !body.due, unlimit = 'deadline' in body && !body.deadline, reopen = body.status === 'needsAction';
+    if (!undate && !unlimit && !reopen) return rest.patch(listId, id, body);
     const cur = await rest.get(listId, id);
     if (!cur || cur.deleted) throw new Error('The task no longer exists in Google');
     const full = { ...cur, ...body };
     if (undate) delete full.due;
+    if (unlimit) full.deadline = {};
     if (reopen) delete full.completed;
     return rest.update(listId, id, full);
   }
   const one = out => { const i = out.indexOf('{'); return i < 0 ? null : JSON.parse(out.slice(i)); };
   const P = o => JSON.stringify(o);
+
+  /* The deadline: { date: { year, month, day } } in REST, 'YYYY-MM-DD' in Tasker. */
+  const toDate = s => { const [year, month, day] = s.split('-').map(Number); return { date: { year, month, day } }; };
+  const day = d => d?.year && d.month && d.day ? [String(d.year).padStart(4, '0'), ...[d.month, d.day].map(n => String(n).padStart(2, '0'))].join('-') : null;
+  const plain = t => {   // a REST task as the engine takes it
+    if (!t || !('deadline' in t)) return t;
+    const { deadline, ...r } = t, d = day(deadline?.date);
+    return d ? { ...r, deadline: d } : r;
+  };
+  /* Google's answer to a deadline it doesn't take says only "invalid argument". */
+  const refused = (e, d) => d && /invalid argument/i.test(e.message) ? new Error(NO_DEADLINE) : e;
+  const NO_DEADLINE = "Google doesn't allow a deadline on a task that repeats, or did until now. Remove the deadline, or make a new task with it.";
 
   /* What the MCP server says about a task, as task.extra. `date` only when REST has no due date
      (a task dated through the MCP server, by Tasker or another assistant, has none in REST). */
@@ -63,7 +76,6 @@
     const x = {};
     if (m.scheduledTime) x.time = m.scheduledTime.slice(0, 5);
     if (m.recurrenceRule) x.repeat = R.fromGoogle(m.recurrenceRule);
-    if (m.deadlineDate) x.deadline = m.deadlineDate;
     if (m.scheduledDate) x.date = m.scheduledDate;
     if (m.timeZone) x.tz = m.timeZone;
     if (m.attachments?.length) x.attachments = m.attachments.map(a => ({ url: a.driveAttachment?.fileUrl, type: a.driveAttachment?.mimeType })).filter(a => a.url?.startsWith('https://'));
@@ -95,7 +107,7 @@
         }
       }
     }
-    const needMcp = e => new Error("Times, repeats and deadlines need Google's Tasks MCP server, which can't be reached: " + e.message);
+    const needMcp = e => new Error("Times and repeats need Google's Tasks MCP server, which can't be reached: " + e.message);
     const timeArg = t => t ? t + ':00' : '';
 
     const rest = {
@@ -117,12 +129,12 @@
     const strip = ({ extra, ...b }) => b;
     /* REST and the MCP server read at once; without the server, extra is null ("not known"). */
     async function get(listId, id) {
-      const [t, m] = await Promise.all([rest.get(listId, id), call('get_task', { taskId: toMcp(id) }, true).catch(() => null)]);
+      const [t, m] = await Promise.all([rest.get(listId, id).then(plain), call('get_task', { taskId: toMcp(id) }, true).catch(() => null)]);
       if (!t || t.deleted) return t;
       return m ? merge(t, m) : { ...t, extra: null };
     }
 
-    /* A new task takes two calls when it has a time, a deadline or (made completed) a repeat. If
+    /* A new task takes two calls when it has a time or (made completed) a repeat. If
        the second fails, the task made by the first is deleted again: the change stays whole for
        the next sync, which would otherwise make the task a second time. A repeating one has its
        series ended first, or deleting it would only skip to the next occurrence. */
@@ -143,10 +155,11 @@
       /* REST's tasks with the MCP server's extras joined in (extras: false, REST only: a quick check). When the server can't be reached the
          tasks come without (extra: null, "not known"), and the engine leaves those fields alone. */
       async list(listId, completed, { extras = true } = {}) {
-        const [tasks, ms] = await Promise.all([   // both at once; the MCP server's failure only loses the extras
+        const [found, ms] = await Promise.all([   // both at once; the MCP server's failure only loses the extras
           listAll(['tasks', 'tasks'], { tasklist: listId, maxResults: 100, showAssigned: true, showCompleted: !!completed, showHidden: !!completed }),
           extras ? mcpList(listId, { state: completed ? 'ALL' : 'UNCOMPLETED' }).catch(() => null) : null,
         ]);
+        const tasks = found.map(plain);
         if (!ms) return tasks.map(t => ({ ...t, extra: null }));   // (extras: false leaves the mismatch warning as it is)
         const more = new Map(ms.map(m => [m.id, m]));
         /* A task the MCP server didn't list: its extras are not known (null), as when the server is
@@ -185,28 +198,30 @@
           return { ...b, id: toRest(m.id), extra: extraOf(m) };   // as written; a refresh reads Google's own view
         }
         /* Anything else is made through REST, so it has its due date there too; the MCP server
-           adds the time and the deadline. */
-        if ((x.time || x.deadline) && resting()) throw needMcp(new Error(state.error));   // not made, only to be taken back
-        const t = await rest.insert(listId, b);
-        if (x.time || x.deadline) {
-          try { await call('update_task', { taskId: toMcp(t.id), ...(x.time && due && { scheduledTime: timeArg(x.time) }), ...(x.deadline && { deadlineDate: x.deadline }), timeZone: tz() }); }
+           adds the time. */
+        if (x.deadline) b.deadline = toDate(x.deadline);
+        if (x.time && resting()) throw needMcp(new Error(state.error));   // not made, only to be taken back
+        const t = plain(await rest.insert(listId, b));
+        if (x.time) {
+          try { await call('update_task', { taskId: toMcp(t.id), ...(due && { scheduledTime: timeArg(x.time) }), timeZone: tz() }); }
           catch (e) { await undo(listId, t.id); throw e.unavailable ? needMcp(e) : e; }
-          return { ...t, extra: x };
+          return { ...t, extra: { time: x.time } };
         }
         return t;
       },
-      /* Title, notes and status through REST; the date, time, repeat and deadline through the MCP
+      /* Title, notes, status and deadline through REST; the date, time and repeat through the MCP
          server (a date changed through REST loses its time). A repeat change is for the whole series:
          a new rule, or stopping, which Google does by ending the series with this occurrence. */
       async patch(listId, id, body) {
         const x = body.extra || {}, b = strip(body), mid = toMcp(id), has = k => k in x;
         const due = 'due' in b ? (b.due ? String(b.due).slice(0, 10) : null) : undefined;
-        if (has('repeat') || has('time') || has('deadline') || due !== undefined) {
+        if (has('repeat') || has('time') || due !== undefined) {
           try {
             const cur = await call('get_task', { taskId: mid });
             const rule = cur.recurrenceRule ? R.fromGoogle(cur.recurrenceRule) : null;
-            /* A stopped repeat keeps its (ended) rule in Google, so a deadline isn't taken then either. */
-            if (rule && x.deadline) throw new Error("Google doesn't allow a deadline on a task that repeats, or did until now. Remove the deadline, or make a new task with it.");
+            /* A stopped repeat keeps its (ended) rule in Google, so a deadline isn't taken then either.
+               REST would say so too, but after the changes made here. */
+            if (rule && x.deadline) throw new Error(NO_DEADLINE);
             let taskId = mid;
             if (rule && (has('repeat') || has('time'))) {
               const series = { taskId, updateSeries: true, timeZone: tz() };
@@ -218,7 +233,6 @@
             const inst = { taskId };
             if (due) inst.scheduledDate = due;
             if (has('time') && !rule) inst.scheduledTime = timeArg(x.time);
-            if (has('deadline') && !rule) inst.deadlineDate = x.deadline || '';
             if (Object.keys(inst).length > 1) await call('update_task', { ...inst, timeZone: tz() });
             /* No date: a one-off task dated through the MCP server has no REST due, so it is removed
                there too (after its time). A repeating task keeps its date. */
@@ -226,15 +240,17 @@
             if (due) delete b.due;                                        // done; REST would drop the time
           } catch (e) {
             if (!e.unavailable) throw e;
-            /* Without the server the change waits for the next sync: times, repeats and deadlines, and
+            /* Without the server the change waits for the next sync: times and repeats, and
                removing a date (one set through the MCP server isn't in REST, so it would stay while
                the change counts as synced). Setting a date goes on through REST (a time is lost). */
-            if (has('repeat') || has('time') || has('deadline') || due === null) throw needMcp(e);
+            if (has('repeat') || has('time') || due === null) throw needMcp(e);
           }
         }
-        /* The rest through REST: reopening, or a date removed there, becomes a full update. */
-        if (Object.keys(b).length) await restPatch(rest, listId, id, b);
-        return { id, ...b, extra: x };   // as written; a refresh reads Google's own view
+        /* The rest through REST: reopening, or a date or deadline removed there, becomes a full update. */
+        if (has('deadline')) b.deadline = x.deadline ? toDate(x.deadline) : null;
+        if (Object.keys(b).length) try { await restPatch(rest, listId, id, b); } catch (e) { throw refused(e, x.deadline); }
+        const { deadline, ...extra } = x;
+        return { id, ...b, ...(has('deadline') && { deadline: deadline || null }), extra };   // as written; a refresh reads Google's own view
       },
       async del(listId, id) { await gws(['tasks', 'tasks', 'delete', '--params', P({ tasklist: listId, task: id })]); },
       /* Moves the task itself, time and repeat included. */

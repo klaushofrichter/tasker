@@ -8,7 +8,7 @@
 | `app/engine.js` | The sync engine: local records, conflict detection and resolution, push; the local backend (`localStore`, one JSON document; `replace` makes it a copy of another backend, used when turning Google sync off), `copyAll` (used when turning Google sync on) and `KNOWN`, every field of the Google Tasks API. No UI, no I/O of its own: the backend and the file access come in as objects. |
 | `app/agent.js` | The optional agent-access add-on ([AGENT-ACCESS.md](AGENT-ACCESS.md)): the MCP tools as an agent sees them, the guide text, and the helper process (`bridge`) that Tasker writes to a file and runs with Node. What each tool does is in `app/index.html` (`AGENT_TOOLS`) |
 | `scripts/agent-docs.mjs` | Writes `docs/llms.txt` and `docs/AGENT-TOOLS.md` from `app/agent.js` (`npm run agent-docs`); `npm test` fails when they are behind |
-| `app/google.js` | The Google backend: the REST API through `gws` joined with Google's Tasks MCP server for times, repeats and deadlines. See [ARCHITECTURE.md](ARCHITECTURE.md). |
+| `app/google.js` | The Google backend: the REST API through `gws` joined with Google's Tasks MCP server for times and repeats. See [ARCHITECTURE.md](ARCHITECTURE.md). |
 | `tests/repeat.test.cjs` | Repeat rules: the encoding, Google's form, next dates, plain words, next occurrences |
 | `tests/engine.test.cjs` | The engine with the local store: deleting a list, changes that fail halfway, repeats with sync off, next occurrences |
 | `tests/sync.test.cjs` | Sync scenarios, offline (in-memory Google) or live (real Google Tasks) |
@@ -57,7 +57,7 @@ The backend tests run the engine against the local store (kept in memory) and co
 each copy, and checking that a repeated copy adds nothing. Turning sync off in the app uses
 `localStore.replace` instead; the UI test covers that, against the sample data.
 
-Times, repeats and deadlines go through Google's Tasks MCP server as well as REST. What has been seen of
+Times and repeats go through Google's Tasks MCP server, the rest through REST. What has been seen of
 Google's interfaces, and when, is logged in [GOOGLE-API-LOG.md](GOOGLE-API-LOG.md): add an entry whenever
 Google's behaviour or its published description changes.
 `tests/google.test.cjs` covers them against `tests/fake-google.cjs`, one fake Google behind both

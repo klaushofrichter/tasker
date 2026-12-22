@@ -34,9 +34,9 @@ that holds your tasks**, then:
 
 1. **Create a project**, for example "Tasker".
 2. **Enable the Google Tasks API:** APIs & Services → Library → *Google Tasks API* → Enable.
-   Enable the **Tasks MCP API** in the same place as well. Tasker uses it for times of day,
-   repeats and deadlines, which the Tasks API doesn't carry. It uses the same sign-in and scope.
-   Without it, Tasker works but can't show or change those three.
+   Enable the **Tasks MCP API** in the same place as well. Tasker uses it for times of day
+   and repeats, which the Tasks API doesn't carry. It uses the same sign-in and scope.
+   Without it, Tasker works but can't show or change those two.
    For files dropped on a task and the backups before each sync, also enable the **Google Drive
    API**. Tasker asks only for `drive.file`: it sees the folders and files it made itself, nothing
    else in your Drive.
@@ -118,7 +118,7 @@ fine if that is the account with your tasks and it has the Tasks scope.
 | `Request body failed schema validation` | You are using an old Tasker build. Update to the latest release. |
 | Settings says Google's Tasks MCP server didn't list some tasks of a list | The two Google interfaces disagree about that list. Refresh (⌘R); if the warning stays, please report it with the list's name. |
 | Dropping a file says it needs Google Drive access | Enable the *Google Drive API* in the Cloud project (step 2.2), then **Sign in again…** in Settings. Sign-ins from before uploads existed don't include Drive. |
-| Settings says Google's Tasks MCP server can't be reached; Time, Repeat and Deadline are greyed out | Enable the *Tasks MCP API* in the Cloud project (step 2.2), check the network, then Refresh (⌘R). Everything else keeps working. |
+| Settings says Google's Tasks MCP server can't be reached; Time and Repeat are greyed out | Enable the *Tasks MCP API* in the Cloud project (step 2.2), check the network, then Refresh (⌘R). Everything else keeps working. |
 
 ## Removing it
 
